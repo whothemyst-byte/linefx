@@ -141,9 +141,10 @@ text title "MOTIF" at center size 64 color ivory
 ```motif
 canvas 640 640
 background "#f3eee4"
+let x be 100
 repeat 6 times
-  circle dot at 100 320 size 28 color coral
-  move dot by 80 0
+  circle dot at x 320 size 28 color coral
+  set x to x + 80
 end
 ```
 

@@ -2,7 +2,6 @@ canvas 640 640
 background "#101820"
 for row from 0 to 3
   for column from 0 to 3
-    circle cell at 100 100 size 24 color ivory
-    move cell by column * 120 row * 120
+    circle cell at 100 + column * 120 100 + row * 120 size 24 color ivory
   end
 end

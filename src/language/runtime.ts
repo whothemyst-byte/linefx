@@ -1,0 +1,520 @@
+import type { Expression, Program, ShapePosition, ShapeStyle, Statement } from "./ast.js";
+import { MotifError } from "./errors.js";
+
+interface DrawShape {
+  kind: "circle" | "rect" | "line" | "polygon" | "text";
+  name: string;
+  x: number;
+  y: number;
+  x2?: number;
+  y2?: number;
+  size?: number;
+  width?: number;
+  height?: number;
+  points?: Array<[number, number]>;
+  text?: string;
+  color: string;
+  strokeColor?: string;
+  strokeWidth: number;
+  opacity: number;
+  rotation: number;
+  scale: number;
+}
+
+interface AnimationTrack {
+  name: string;
+  property: string;
+  value: number;
+  line: number;
+  column: number;
+  start: number;
+  duration: number;
+  delay: number;
+  easing: string;
+  repeatPeriod?: number;
+}
+
+export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): number {
+  let instructionBudget = 50000;
+  let seed = 1;
+  let randomState = 1;
+  let background: string | null = null;
+  let totalDuration = 0;
+  const environment = new Map<string, number | string | boolean>();
+  const functions = new Map<string, Extract<Statement, { kind: "function" }>>();
+  const shapes = new Map<string, DrawShape[]>();
+  const groups = new Map<string, DrawShape[]>();
+  const groupStack: string[] = [];
+  const transforms: Array<{ kind: "move" | "rotate" | "scale"; name: string; x?: number; y?: number; value?: number }> = [];
+  const tracks: AnimationTrack[] = [];
+  const returnFrames: Array<{ returned: boolean; value?: number | string | boolean }> = [];
+
+  const fail = (node: { line: number; column: number }, message: string, suggestion: string): never => {
+    const error = new Error(message) as Error & { line: number; column: number; suggestion: string };
+    error.name = "MotifError";
+    error.line = node.line;
+    error.column = node.column;
+    error.suggestion = suggestion;
+    throw error;
+  };
+  const step = (node: { line: number; column: number }): void => {
+    instructionBudget--;
+    if (instructionBudget < 0) {
+      fail(node, "This program used too many instructions in one frame.", "Reduce the number of loop iterations or recursive calls.");
+    }
+  };
+  const number = (value: number | string | boolean, node: { line: number; column: number }, label: string): number => {
+    const result = Number(value);
+    if (!Number.isFinite(result)) fail(node, `${label} must be a finite number.`, "Use a finite numeric value.");
+    return result;
+  };
+  const expression = (node: Expression, depth = 0): number | string | boolean => {
+    switch (node.kind) {
+      case "literal":
+        return node.value;
+      case "identifier": {
+        const value = environment.get(node.name);
+        if (value !== undefined) return value;
+        return node.name;
+      }
+      case "unary": {
+        const value = expression(node.operand, depth);
+        if (node.operator === "not") return !value;
+        return node.operator === "-" ? -number(value, node, "This expression") : number(value, node, "This expression");
+      }
+      case "binary": {
+        const left = expression(node.left, depth);
+        if (node.operator === "and") return Boolean(left) && Boolean(expression(node.right, depth));
+        if (node.operator === "or") return Boolean(left) || Boolean(expression(node.right, depth));
+        const right = expression(node.right, depth);
+        if (node.operator === "+" && (typeof left === "string" || typeof right === "string")) {
+          return String(left) + String(right);
+        }
+        if (["==", "!="].includes(node.operator)) {
+          const equal = left === right;
+          return node.operator === "==" ? equal : !equal;
+        }
+        if (["<", "<=", ">", ">="].includes(node.operator)) {
+          if (typeof left === "string" && typeof right === "string") {
+            if (node.operator === "<") return left < right;
+            if (node.operator === "<=") return left <= right;
+            if (node.operator === ">") return left > right;
+            return left >= right;
+          }
+          const a = number(left, node, "This comparison");
+          const b = number(right, node, "This comparison");
+          if (node.operator === "<") return a < b;
+          if (node.operator === "<=") return a <= b;
+          if (node.operator === ">") return a > b;
+          return a >= b;
+        }
+        const a = number(left, node, "This expression");
+        const b = number(right, node, "This expression");
+        if (node.operator === "+") return a + b;
+        if (node.operator === "-") return a - b;
+        if (node.operator === "*") return a * b;
+        if (node.operator === "/") {
+          if (b === 0) fail(node, "This expression divides by zero.", "Use a non-zero divisor.");
+          return a / b;
+        }
+        if (node.operator === "%") {
+          if (b === 0) fail(node, "This expression divides by zero.", "Use a non-zero divisor.");
+          return a % b;
+        }
+        return 0;
+      }
+      case "call":
+        return call(node.name, node.arguments, node, depth);
+    }
+  };
+  const call = (
+    name: string,
+    args: Expression[],
+    node: { line: number; column: number },
+    depth: number,
+  ): number | string | boolean => {
+    if (depth >= 128) {
+      fail(node, "This function call is too deeply nested.", "Reduce recursive calls or add a base case.");
+    }
+    const values = args.map((argument) => expression(argument, depth));
+    if (name.toLowerCase() === "random") {
+      const minimum = values.length === 2 ? number(values[0]!, node, "Random bounds") : 0;
+      const maximum = values.length === 0 ? 1 : number(values[values.length - 1]!, node, "Random bounds");
+      return minimum + nextRandom() * (maximum - minimum);
+    }
+    if (name.toLowerCase() === "noise") {
+      return noise(number(values[0]!, node, "Noise input"), values.length > 1 ? number(values[1]!, node, "Noise input") : 0);
+    }
+    const fn = functions.get(name);
+    if (!fn) return name;
+    const previous = new Map(environment);
+    fn.parameters.forEach((parameter, index) => environment.set(parameter, values[index]!));
+    const frame = { returned: false, value: undefined as number | string | boolean | undefined };
+    returnFrames.push(frame);
+    runStatements(fn.body, depth + 1, 0, "parallel");
+    returnFrames.pop();
+    environment.clear();
+    for (const [key, value] of previous) environment.set(key, value);
+    return frame.value ?? 0;
+  };
+  const nextRandom = (): number => {
+    randomState += 0x6d2b79f5;
+    let value = randomState;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+  const noise = (x: number, y: number): number => {
+    const lattice = (ix: number, iy: number): number => {
+      let value = Math.imul(ix | 0, 0x1f123bb5) ^ Math.imul(iy | 0, 0x5f356495) ^ (seed | 0);
+      value = Math.imul(value ^ (value >>> 16), 0x45d9f3b);
+      value = Math.imul(value ^ (value >>> 16), 0x45d9f3b);
+      return ((value ^ (value >>> 16)) >>> 0) / 4294967295;
+    };
+    const smooth = (value: number): number => value * value * (3 - 2 * value);
+    const x0 = Math.floor(x);
+    const y0 = Math.floor(y);
+    const fx = smooth(x - x0);
+    const fy = smooth(y - y0);
+    const top = lattice(x0, y0) * (1 - fx) + lattice(x0 + 1, y0) * fx;
+    const bottom = lattice(x0, y0 + 1) * (1 - fx) + lattice(x0 + 1, y0 + 1) * fx;
+    return top * (1 - fy) + bottom * fy;
+  };
+  const position = (value: ShapePosition): [number, number] => {
+    if (value.kind === "coordinates") {
+      return [number(expression(value.x), value.x, "X coordinate"), number(expression(value.y), value.y, "Y coordinate")];
+    }
+    const width = canvas.width;
+    const height = canvas.height;
+    return [
+      value.x === "left" ? 0 : value.x === "right" ? width : width / 2,
+      value.y === "top" ? 0 : value.y === "bottom" ? height : height / 2,
+    ];
+  };
+  const style = (value: ShapeStyle, kind: string): Pick<DrawShape, "color" | "strokeColor" | "strokeWidth" | "opacity"> => ({
+    color: value.color ? String(expression(value.color)) : kind === "line" ? "coral" : "coral",
+    strokeColor: value.strokeColor ? String(expression(value.strokeColor)) : kind === "line" ? "coral" : undefined,
+    strokeWidth: value.strokeWidth ? number(expression(value.strokeWidth), value.strokeWidth, "Stroke width") : 1,
+    opacity: value.opacity ? number(expression(value.opacity), value.opacity, "Opacity") : 1,
+  });
+  const addShape = (shape: DrawShape): void => {
+    const named = shapes.get(shape.name) ?? [];
+    named.push(shape);
+    shapes.set(shape.name, named);
+    for (const group of groupStack) {
+      const members = groups.get(group) ?? [];
+      members.push(shape);
+      groups.set(group, members);
+    }
+  };
+  const valuesFor = (name: string): DrawShape[] => shapes.get(name) ?? groups.get(name) ?? [];
+
+  const runStatements = (
+    statements: Statement[],
+    depth: number,
+    start: number,
+    mode: "sequence" | "parallel",
+    repeating = false,
+  ): { duration: number; returned: boolean; value?: number | string | boolean } => {
+    let cursor = start;
+    let longest = 0;
+    for (const statement of statements) {
+      step(statement);
+      const statementStart = mode === "sequence" ? cursor : start;
+      const duration = runStatement(statement, depth, statementStart, repeating);
+      longest = Math.max(longest, statementStart - start + duration);
+      if (mode === "sequence") cursor += duration;
+      const returnFrame = returnFrames[returnFrames.length - 1];
+      if (returnFrame?.returned) {
+        return { duration: mode === "sequence" ? cursor - start : longest, returned: true, value: returnFrame.value };
+      }
+    }
+    return { duration: mode === "sequence" ? cursor - start : longest, returned: false };
+  };
+  const runStatement = (statement: Statement, depth: number, start: number, repeating: boolean): number => {
+    switch (statement.kind) {
+      case "canvas":
+        return 0;
+      case "background":
+        background = String(expression(statement.color, depth));
+        return 0;
+      case "seed":
+        seed = number(expression(statement.value, depth), statement, "Seed");
+        randomState = seed | 0;
+        return 0;
+      case "let":
+        environment.set(statement.name, expression(statement.value, depth));
+        return 0;
+      case "set":
+        environment.set(statement.name, expression(statement.value, depth));
+        return 0;
+      case "circle": {
+        const [x, y] = position(statement.position);
+        addShape({ kind: "circle", name: statement.name, x, y,
+          size: number(expression(statement.size, depth), statement.size, "Circle size"),
+          ...style(statement.style, "circle"), rotation: 0, scale: 1 });
+        return 0;
+      }
+      case "rect": {
+        const [x, y] = position(statement.position);
+        addShape({ kind: "rect", name: statement.name, x, y,
+          width: number(expression(statement.width, depth), statement.width, "Rectangle width"),
+          height: number(expression(statement.height, depth), statement.height, "Rectangle height"),
+          ...style(statement.style, "rect"), rotation: 0, scale: 1 });
+        return 0;
+      }
+      case "line": {
+        const [x, y] = position(statement.from);
+        const [x2, y2] = position(statement.to);
+        addShape({ kind: "line", name: statement.name, x, y, x2, y2,
+          ...style(statement.style, "line"), rotation: 0, scale: 1 });
+        return 0;
+      }
+      case "polygon": {
+        const [x, y] = position(statement.position);
+        addShape({ kind: "polygon", name: statement.name, x, y,
+          points: statement.points.map(([px, py]) => [
+            number(expression(px, depth), px, "Polygon point"),
+            number(expression(py, depth), py, "Polygon point"),
+          ]),
+          ...style(statement.style, "polygon"), rotation: 0, scale: 1 });
+        return 0;
+      }
+      case "text": {
+        const [x, y] = position(statement.position);
+        addShape({ kind: "text", name: statement.name, x, y, text: statement.text,
+          size: number(expression(statement.size, depth), statement.size, "Text size"),
+          ...style(statement.style, "text"), rotation: 0, scale: 1 });
+        return 0;
+      }
+      case "move":
+        transforms.push({ kind: "move", name: statement.name,
+          x: number(expression(statement.x!), statement, "X movement"),
+          y: number(expression(statement.y!), statement, "Y movement") });
+        return 0;
+      case "rotate":
+      case "scale":
+        transforms.push({ kind: statement.kind, name: statement.name,
+          value: number(expression(statement.value!), statement, statement.kind === "rotate" ? "Rotation" : "Scale") });
+        return 0;
+      case "animate": {
+        const duration = Math.max(0, number(expression(statement.duration, depth), statement.duration, "Animation duration"));
+        const delay = statement.delay ? Math.max(0, number(expression(statement.delay, depth), statement.delay, "Animation delay")) : 0;
+        const target = number(expression(statement.value, depth), statement.value, "Animation target");
+        tracks.push({ name: statement.name, property: statement.property,
+          value: target, line: statement.line, column: statement.column,
+          start, duration, delay, easing: statement.easing, ...(repeating ? { repeatPeriod: 1000 } : {}) });
+        return delay + duration;
+      }
+      case "sequence":
+        return runStatements(statement.body, depth, start, "sequence", repeating).duration;
+      case "parallel":
+        return runStatements(statement.body, depth, start, "parallel", repeating).duration;
+      case "group":
+        groupStack.push(statement.name);
+        {
+          const duration = runStatements(statement.body, depth, start, "parallel", repeating).duration;
+          groupStack.pop();
+          return duration;
+        }
+      case "loop": {
+        const firstTrack = tracks.length;
+        if (!statement.count) {
+          const duration = runStatements(statement.body, depth, start, "sequence", true).duration || 1000;
+          for (const track of tracks.slice(firstTrack)) track.repeatPeriod = duration;
+          totalDuration = Infinity;
+          return Infinity;
+        }
+        const count = Math.floor(number(expression(statement.count, depth), statement.count, "Loop count"));
+        if (count < 0 || count > 10000) fail(statement, "This loop count is outside the safe range.", "Use a count from 0 to 10,000.");
+        let duration = 0;
+        for (let index = 0; index < count; index++) {
+          step(statement);
+          const result = runStatements(statement.body, depth, start + duration, "parallel", repeating);
+          duration += result.duration;
+        }
+        return duration;
+      }
+      case "if":
+        return runStatements(expression(statement.condition, depth) ? statement.consequent : statement.alternate,
+          depth, start, "parallel", repeating).duration;
+      case "repeat": {
+        const count = Math.floor(number(expression(statement.count, depth), statement.count, "Repeat count"));
+        if (count < 0 || count > 10000) fail(statement, "This repeat count is outside the safe range.", "Use a count from 0 to 10,000.");
+        for (let index = 0; index < count; index++) {
+          step(statement);
+          runStatements(statement.body, depth, start, "parallel", repeating);
+        }
+        return 0;
+      }
+      case "for": {
+        const first = number(expression(statement.start, depth), statement.start, "For-loop start");
+        const last = number(expression(statement.end, depth), statement.end, "For-loop end");
+        const increment = number(expression(statement.step, depth), statement.step, "For-loop step");
+        if (increment === 0) fail(statement, "A for-loop step can't be zero.", "Use a positive or negative step so the loop can advance.");
+        const previous = environment.get(statement.name);
+        for (let value = first, iterations = 0;
+          increment > 0 ? value <= last : value >= last;
+          value += increment, iterations++) {
+          if (iterations >= 10000) fail(statement, "This for-loop exceeded its safe iteration limit.", "Use a smaller range or a larger step.");
+          step(statement);
+          environment.set(statement.name, value);
+          runStatements(statement.body, depth, start, "parallel", repeating);
+        }
+        if (previous === undefined) environment.delete(statement.name);
+        else environment.set(statement.name, previous);
+        return 0;
+      }
+      case "function":
+        functions.set(statement.name, statement);
+        return 0;
+      case "call":
+        call(statement.name, statement.arguments, statement, depth);
+        return 0;
+      case "return":
+        if (returnFrames.length > 0) {
+          const frame = returnFrames[returnFrames.length - 1]!;
+          frame.returned = true;
+          frame.value = statement.value ? expression(statement.value, depth) : undefined;
+        }
+        return 0;
+    }
+  };
+
+  const canvasSetup = program.statements.find(
+    (statement): statement is Extract<Statement, { kind: "canvas" }> => statement.kind === "canvas",
+  );
+  if (!canvasSetup) {
+    return fail({ line: 1, column: 1 }, "This program doesn't set up a canvas.", "Add a line such as: canvas 640 640");
+  }
+  const width = number(expression(canvasSetup.width), canvasSetup, "Canvas width");
+  const height = number(expression(canvasSetup.height), canvasSetup, "Canvas height");
+  if (width < 1 || height < 1 || width > 8192 || height > 8192) {
+    fail(canvasSetup, "Canvas dimensions must be between 1 and 8192 pixels.", "Use a positive width and height no larger than 8192.");
+  }
+  const actualWidth = Math.round(width);
+  const actualHeight = Math.round(height);
+  if (canvas.width !== actualWidth) canvas.width = actualWidth;
+  if (canvas.height !== actualHeight) canvas.height = actualHeight;
+  const context = canvas.getContext("2d") ??
+    fail(canvasSetup, "This browser couldn't create a 2D canvas.", "Try another browser or refresh the playground.");
+
+  for (const statement of program.statements) {
+    if (statement.kind === "function") functions.set(statement.name, statement);
+  }
+  const runResult = runStatements(program.statements, 0, 0, "parallel");
+  totalDuration = Math.max(totalDuration, runResult.duration);
+
+  for (const transform of transforms) {
+    for (const shape of valuesFor(transform.name)) {
+      if (transform.kind === "move") {
+        shape.x += transform.x!;
+        shape.y += transform.y!;
+        if (shape.x2 !== undefined) shape.x2 += transform.x!;
+        if (shape.y2 !== undefined) shape.y2 += transform.y!;
+      } else if (transform.kind === "rotate") {
+        shape.rotation += transform.value!;
+      } else {
+        shape.scale *= transform.value!;
+      }
+    }
+  }
+  for (const track of tracks) {
+    for (const shape of valuesFor(track.name)) {
+      const initial = getAnimatedValue(shape, track.property);
+      if (initial === undefined) {
+        return fail(track, `The "${track.property}" property isn't numeric on "${track.name}".`, "Animate a numeric property such as x, y, size, opacity, or scale.");
+      }
+      const relativeTime = time - track.start;
+      if (relativeTime < 0) continue;
+      const elapsed = track.repeatPeriod
+        ? (relativeTime % track.repeatPeriod) - track.delay
+        : relativeTime - track.delay;
+      if (elapsed < 0) continue;
+      const progress = track.duration === 0 ? 1 : Math.min(1, elapsed / track.duration);
+      setAnimatedValue(shape, track.property, initial + (track.value - initial) * ease(track.easing, progress));
+    }
+  }
+
+  context.clearRect(0, 0, actualWidth, actualHeight);
+  if (background !== null) {
+    context.fillStyle = background;
+    context.fillRect(0, 0, actualWidth, actualHeight);
+  }
+  for (const shapeList of shapes.values()) {
+    for (const shape of shapeList) draw(context, shape);
+  }
+  return totalDuration;
+
+  function ease(kind: string, value: number): number {
+    if (kind === "ease in") return value * value;
+    if (kind === "ease out") return 1 - (1 - value) * (1 - value);
+    if (kind === "ease in out") return value < 0.5 ? 2 * value * value : 1 - Math.pow(-2 * value + 2, 2) / 2;
+    if (kind === "back") return 1 + 2.70158 * Math.pow(value - 1, 3) + 1.70158 * Math.pow(value - 1, 2);
+    if (kind === "bounce") {
+      const n = 7.5625;
+      const d = 2.75;
+      if (value < 1 / d) return n * value * value;
+      if (value < 2 / d) return n * (value -= 1.5 / d) * value + 0.75;
+      if (value < 2.5 / d) return n * (value -= 2.25 / d) * value + 0.9375;
+      return n * (value -= 2.625 / d) * value + 0.984375;
+    }
+    return value;
+  }
+
+  function getAnimatedValue(shape: DrawShape, property: string): number | undefined {
+    if (property === "x" || property === "y" || property === "size" || property === "width" ||
+        property === "height" || property === "opacity" || property === "rotation" || property === "scale") {
+      const value = shape[property];
+      return typeof value === "number" ? value : undefined;
+    }
+    return undefined;
+  }
+
+  function setAnimatedValue(shape: DrawShape, property: string, value: number): void {
+    if (property === "x" || property === "y" || property === "size" || property === "width" ||
+        property === "height" || property === "opacity" || property === "rotation" || property === "scale") {
+      shape[property] = value;
+    }
+  }
+
+  function draw(ctx: CanvasRenderingContext2D, shape: DrawShape): void {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, shape.opacity));
+    ctx.translate(shape.x, shape.y);
+    ctx.rotate(shape.rotation * Math.PI / 180);
+    ctx.scale(shape.scale, shape.scale);
+    ctx.fillStyle = shape.color;
+    ctx.strokeStyle = shape.strokeColor ?? shape.color;
+    ctx.lineWidth = shape.strokeWidth;
+    ctx.beginPath();
+    if (shape.kind === "circle") {
+      ctx.arc(0, 0, Math.max(0, shape.size! / 2), 0, Math.PI * 2);
+      if (shape.color) ctx.fill();
+      if (shape.strokeColor) ctx.stroke();
+    } else if (shape.kind === "rect") {
+      ctx.rect(-shape.width! / 2, -shape.height! / 2, shape.width!, shape.height!);
+      ctx.fill();
+      if (shape.strokeColor) ctx.stroke();
+    } else if (shape.kind === "line") {
+      ctx.moveTo(0, 0);
+      ctx.lineTo(shape.x2! - shape.x, shape.y2! - shape.y);
+      ctx.stroke();
+    } else if (shape.kind === "polygon") {
+      shape.points!.forEach(([x, y], index) => {
+        if (index === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.closePath();
+      ctx.fill();
+      if (shape.strokeColor) ctx.stroke();
+    } else {
+      ctx.font = `${shape.size}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(shape.text!, 0, 0);
+      if (shape.strokeColor) ctx.strokeText(shape.text!, 0, 0);
+    }
+    ctx.restore();
+  }
+}
