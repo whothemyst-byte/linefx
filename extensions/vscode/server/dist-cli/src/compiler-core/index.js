@@ -1,0 +1,10 @@
+export * from "./ast.js";
+export * from "./assets.js";
+export { compileProgram, compileSource } from "./compiler.js";
+export { linkProject } from "./modules.js";
+export { generateProgram } from "./codegen.js";
+export { diagnosticCodes, isDiagnosticCode, MotifError, errorFromDiagnostics, } from "./errors.js";
+export { lowerToIR } from "./ir.js";
+export { lex, lexRecovering } from "./lexer.js";
+export { parse, parseTokensRecovering, Parser } from "./parser.js";
+export { check, validate } from "./semantic.js";

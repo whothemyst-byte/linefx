@@ -101,6 +101,18 @@
   and reloads browsers through SSE. The server and preview use Node/browser
   built-ins only and have no runtime dependency.
 
+- The Phase 4 language server is a minimal JSON-RPC LSP over stdin/stdout.
+  It uses Node built-ins and the existing compiler core, publishes compiler
+  diagnostics, and provides hover, completion, document symbols, and
+  formatting. It deliberately has no runtime dependency and no general
+  workspace/project index; completion is keyword/built-in focused and
+  document symbols come from the compiler AST.
+- The VS Code extension uses the VS Code API directly rather than
+  `vscode-languageclient`, keeping the extension dependency-free. It launches
+  the workspace `dist-cli/tools/lsp.js` when present and otherwise uses a
+  bundled `server/dist-cli` copy. The extension contributes syntax grammar,
+  snippets, and the LSP-backed providers.
+
 ## Phase 2 architecture
 
 - The portable compiler pipeline lives in `src/compiler-core/`; canvas

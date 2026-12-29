@@ -1,0 +1,57 @@
+{
+  "name": "motif-vscode",
+  "displayName": "Motif",
+  "description": "Motif language support with diagnostics, hover, completion, symbols, and formatting.",
+  "version": "1.0.0",
+  "private": true,
+  "publisher": "motif",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "activationEvents": [
+    "onLanguage:motif"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "motif",
+        "aliases": [
+          "Motif",
+          "motif"
+        ],
+        "extensions": [
+          ".motif"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "motif",
+        "scopeName": "source.motif",
+        "path": "./syntaxes/motif.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "motif",
+        "path": "./snippets/motif.json"
+      }
+    ]
+  },
+  "scripts": {
+    "build:server": "node build-server.js"
+  },
+  "files": [
+    "extension.js",
+    "language-configuration.json",
+    "server/dist-cli",
+    "syntaxes",
+    "snippets",
+    "README.md"
+  ]
+}
