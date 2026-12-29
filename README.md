@@ -381,6 +381,13 @@ records a five-second looping clip; PNG export uses the canvas image encoder.
 If a browser doesn't support WebM recording, the playground reports it and
 keeps PNG export available.
 
+Local raster images use `image name "assets/poster.webp" at center width 480
+height 640`. The playground file input supplies project-relative files through
+an asset map. CLI builds resolve relative assets beneath the project root and
+standalone HTML embeds validated raster data URLs. PNG, JPEG, and WebP are
+accepted; each file is limited to 10 MiB and the total image set to 25 MiB.
+Remote URLs, root escapes, SVG, and unsupported formats are rejected.
+
 ## Project commands
 
 | Command | Purpose |

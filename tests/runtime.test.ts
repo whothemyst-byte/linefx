@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { compile } from "../src/compiler-api.js";
 import { execute } from "../src/runtime/canvas.js";
 
@@ -53,7 +53,7 @@ function createCanvas(): {
         };
       }
       if (typeof key === "string" && ["clearRect", "fillRect", "save", "restore", "rotate", "scale",
-        "beginPath", "arc", "fill", "stroke", "rect", "moveTo", "lineTo", "closePath", "fillText", "strokeText"].includes(key)) {
+        "beginPath", "arc", "fill", "stroke", "rect", "moveTo", "lineTo", "closePath", "fillText", "strokeText", "drawImage"].includes(key)) {
         return () => calls.push(key);
       }
       return undefined;
@@ -72,6 +72,30 @@ function createCanvas(): {
 }
 
 describe("canvas runtime and compiler", () => {
+  it("draws validated local raster assets with aspect-preserving bounds", async () => {
+    class MockImage {
+      complete = false;
+      naturalWidth = 3;
+      naturalHeight = 4;
+      onload: (() => void) | null = null;
+      _src = "";
+      get src(): string {
+        return this._src;
+      }
+      set src(value: string) {
+        this._src = value;
+        queueMicrotask(() => this.onload?.());
+      }
+    }
+    vi.stubGlobal("Image", MockImage);
+    const source = 'canvas 100 100\nimage poster "assets/poster.webp" at center width 80 height 60';
+    const assets = { "assets/poster.webp": "data:image/webp;base64,UklGRgAAAABXRUJQ" };
+    const { canvas, calls } = createCanvas();
+    expect(compile(source, "<input>", assets).render(canvas)).toBe(0);
+    await Promise.resolve();
+    expect(calls).toContain("drawImage");
+    vi.unstubAllGlobals();
+  });
   it("reads, writes, appends, and nests list values", () => {
     const source = [
       "canvas 100 100",
@@ -416,23 +440,30 @@ describe("canvas runtime and compiler", () => {
 
   it("compiles and renders each documented example", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
-    expect(examples).toHaveLength(18);
+    expect(examples).toHaveLength(19);
     for (const example of examples) {
       if (example === "brand.motif" || example === "14-modules.motif") continue;
       const source = readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8");
       const { canvas } = createCanvas();
-      expect(() => compile(source).render(canvas), example).not.toThrow();
+      const compiled = example === "18-images.motif"
+        ? compile(source, "<input>", {
+            "assets/poster.webp": `data:image/webp;base64,${readFileSync(new URL("../assets/poster.webp", import.meta.url)).toString("base64")}`,
+          })
+        : compile(source);
+      expect(() => compiled.render(canvas), example).not.toThrow();
     }
   });
 
-  it("compiles and renders the thirteen programs embedded in SPEC.md", () => {
+  it("compiles and renders the documented programs embedded in SPEC.md", () => {
     const spec = readFileSync(new URL("../SPEC.md", import.meta.url), "utf8");
     const programs = [...spec.matchAll(/```motif\r?\n([\s\S]*?)\r?\n```/g)].map((match) => match[1]!);
-    expect(programs).toHaveLength(17);
+    expect(programs).toHaveLength(18);
+    const posterDataUrl = `data:image/webp;base64,${readFileSync(new URL("../assets/poster.webp", import.meta.url)).toString("base64")}`;
     programs.forEach((source, index) => {
       if (source.trimStart().startsWith("export {")) return;
       const { canvas } = createCanvas();
-      expect(() => compile(source).render(canvas), `SPEC example ${index + 1}`).not.toThrow();
+      const compiled = compile(source, "<input>", { "assets/poster.webp": posterDataUrl });
+      expect(() => compiled.render(canvas), `SPEC example ${index + 1}`).not.toThrow();
     });
   });
 });

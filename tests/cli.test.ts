@@ -18,6 +18,9 @@ describe("standalone HTML output", () => {
     it("checks the module example through relative project loading", async () => {
       expect(await runCli(["check", "examples/14-modules.motif"])).toBe(0);
     });
+    it("checks the local image example through relative project asset loading", async () => {
+      expect(await runCli(["check", "examples/18-images.motif"])).toBe(0);
+    });
   });
 
   it("escapes file titles used in HTML", () => {

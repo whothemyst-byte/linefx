@@ -59,6 +59,20 @@ export async function runCli(args: string[]): Promise<number> {
       } catch {
         return undefined;
       }
+    }, (name) => {
+      const resolved = path.resolve(projectRoot, ...name.split("/"));
+      const relative = path.relative(projectRoot, resolved);
+      if (relative.startsWith("..") || path.isAbsolute(relative)) return undefined;
+      try {
+        const bytes = readFileSync(resolved);
+        const extension = path.extname(resolved).toLowerCase();
+        const mime = extension === ".png" ? "image/png"
+          : extension === ".jpg" || extension === ".jpeg" ? "image/jpeg"
+            : extension === ".webp" ? "image/webp" : "application/octet-stream";
+        return `data:${mime};base64,${bytes.toString("base64")}`;
+      } catch {
+        return undefined;
+      }
     });
     if (command === "check") {
       console.log(`OK ${path.relative(process.cwd(), input) || path.basename(input)}`);

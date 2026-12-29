@@ -47,6 +47,17 @@ removed during the 1.x line; new codes may be added in compatible releases.
 | `MOTIF-S031` | Semantic | A program declares more than one frame rate. |
 | `MOTIF-S032` | Semantic | Frame rate is not a positive finite numeric literal. |
 | `MOTIF-S033` | Semantic | A read-only time or frame name is declared or assigned. |
+| `MOTIF-S034` | Semantic | Gradient name is declared more than once. |
+| `MOTIF-S035` | Semantic | Gradient name is not declared. |
+| `MOTIF-S036` | Semantic | Gradient stop offset is invalid. |
+| `MOTIF-S037` | Semantic | Gradient stop color is invalid. |
+| `MOTIF-S038` | Semantic | Gradient coordinate is invalid. |
+| `MOTIF-S039` | Semantic | Remote image URL is not supported. |
+| `MOTIF-S040` | Semantic | Image path escapes the project root. |
+| `MOTIF-S041` | Semantic | Image asset is SVG or unsupported. |
+| `MOTIF-S042` | Semantic | A single image asset exceeds 10 MiB. |
+| `MOTIF-S043` | Semantic | Project image assets exceed 25 MiB. |
+| `MOTIF-S044` | Semantic | Referenced image asset is missing. |
 | `MOTIF-R001` | Runtime | Program exceeded its per-frame instruction budget. |
 | `MOTIF-R002` | Runtime | Numeric operation received a non-number value. |
 | `MOTIF-R003` | Runtime | Numeric operation produced or received a non-finite value. |
@@ -63,3 +74,7 @@ removed during the 1.x line; new codes may be added in compatible releases.
 | `MOTIF-R014` | Runtime | List or nested data exceeds the 10,000-value budget. |
 | `MOTIF-R015` | Runtime | Record field does not exist. |
 | `MOTIF-R016` | Runtime | Value used as a record is not a record. |
+| `MOTIF-R017` | Runtime | Gradient stop offset is invalid. |
+| `MOTIF-R018` | Runtime | Gradient stop color is invalid. |
+| `MOTIF-R019` | Runtime | Gradient coordinate is invalid. |
+| `MOTIF-R020` | Runtime | Referenced image asset is missing from the runtime asset map. |

@@ -19,6 +19,8 @@ import moduleExample from "../examples/14-modules.motif?raw";
 import timeFrameExample from "../examples/15-time-frame.motif?raw";
 import inputExample from "../examples/16-input.motif?raw";
 import gradientExample from "../examples/17-gradients.motif?raw";
+import imageExample from "../examples/18-images.motif?raw";
+import posterDataUrl from "../assets/poster.webp?inline";
 import brandModule from "../examples/brand.motif?raw";
 
 const examples = [
@@ -39,6 +41,7 @@ const examples = [
   { title: "Time and frames", tag: "TIME", source: timeFrameExample },
   { title: "Mouse and keyboard", tag: "INPUT", source: inputExample },
   { title: "Gradient sunset", tag: "COLOR", source: gradientExample },
+  { title: "Local poster", tag: "IMAGES", source: imageExample },
 ];
 
 const app = document.querySelector<HTMLDivElement>("#app")!;
@@ -46,11 +49,11 @@ app.innerHTML = `
   <header class="topbar">
     <a class="wordmark" href="#" aria-label="Motif home">motif<span class="wordmark-dot">.</span></a>
     <div class="topbar-center"><span class="live-pip"></span><span>THE MOTION LANGUAGE</span><i></i><span>V 1.0</span></div>
-    <div class="topbar-actions"><span class="local-badge">LOCAL BY DESIGN</span></div>
+    <div class="topbar-actions"><span class="local-badge">LOCAL BY DESIGN</span><button id="load-assets" class="asset-button" type="button">LOAD ASSETS</button><input id="asset-files" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" hidden></div>
   </header>
   <main class="workbench">
     <aside class="library">
-      <div class="library-heading"><span class="eyebrow">YOUR MATERIALS</span><span class="library-count">17</span></div>
+      <div class="library-heading"><span class="eyebrow">YOUR MATERIALS</span><span class="library-count">18</span></div>
       <div class="library-title">Examples</div>
       <nav class="example-list" aria-label="Example programs"></nav>
       <div class="library-note"><span class="note-mark">↳</span><span>Every shape starts<br>as a few good lines.</span></div>
@@ -103,7 +106,7 @@ app.innerHTML = `
       <div id="toast" class="toast" role="status"></div>
     </section>
   </main>
-  <footer class="app-footer"><span>MADE OF SHAPES &amp; TIME</span><span><b>●</b> RUNNING ENTIRELY IN YOUR BROWSER</span><span>01 <i>/</i> 16</span></footer>
+  <footer class="app-footer"><span>MADE OF SHAPES &amp; TIME</span><span><b>●</b> RUNNING ENTIRELY IN YOUR BROWSER</span><span>01 <i>/</i> 18</span></footer>
 `;
 
 const textarea = document.querySelector<HTMLTextAreaElement>("#source")!;
@@ -123,6 +126,8 @@ const playhead = document.querySelector<HTMLElement>("#playhead")!;
 const timelineProgress = document.querySelector<HTMLElement>("#timeline-progress")!;
 const toast = document.querySelector<HTMLElement>("#toast")!;
 const exportWebm = document.querySelector<HTMLButtonElement>("#export-webm")!;
+const assetFiles = document.querySelector<HTMLInputElement>("#asset-files")!;
+const loadAssets = document.querySelector<HTMLButtonElement>("#load-assets")!;
 
 let compiled: CompiledMotif | undefined;
 let duration = 0;
@@ -138,6 +143,7 @@ let recorder: MediaRecorder | undefined;
 let recordingFailed = false;
 const inputSnapshot: InputSnapshot = { mouse: { x: 0, y: 0 }, keys: new Set() };
 let inputListening = false;
+const assetMap: Record<string, string> = { "assets/poster.webp": posterDataUrl };
 
 const resetInput = (): void => {
   inputSnapshot.mouse.x = 0;
@@ -313,8 +319,8 @@ function compileAndRender(): void {
     compiled = activeExample === 13
       ? compileProject(textarea.value, "examples/14-modules.motif", {
           "examples/brand.motif": brandModule,
-        })
-      : compile(textarea.value);
+        }, assetMap)
+      : compile(textarea.value, "<input>", assetMap);
     duration = compiled.render(canvas, 0, inputSnapshot);
     pausedAt = 0;
     startedAt = performance.now();
@@ -328,6 +334,31 @@ function compileAndRender(): void {
   } catch (error) {
     showDiagnostic(error);
   }
+
+  assetFiles.setAttribute("webkitdirectory", "");
+  assetFiles.multiple = true;
+  loadAssets.addEventListener("click", () => assetFiles.click());
+  assetFiles.addEventListener("change", async () => {
+    const files = Array.from(assetFiles.files ?? []);
+    if (files.length === 0) return;
+    try {
+      await Promise.all(files.map((file) => new Promise<void>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === "string") {
+            assetMap[file.webkitRelativePath || file.name] = reader.result;
+          }
+          resolve();
+        };
+        reader.onerror = () => reject(reader.error ?? new Error("Could not read asset."));
+        reader.readAsDataURL(file);
+      })));
+      notify(`${files.length} local asset${files.length === 1 ? "" : "s"} loaded.`);
+      compileAndRender();
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Could not load assets.", true);
+    }
+  });
 }
 
 function notify(message: string, isError = false): void {

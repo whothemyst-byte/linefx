@@ -82,6 +82,17 @@ describe("portable compiler core", () => {
     expect(compiled.program.statements.some((statement) => statement.kind === "gradient")).toBe(true);
   });
 
+  it("validates image asset maps and rejects missing or unsupported raster assets", () => {
+    const source = 'canvas 100 100\nimage poster "assets/poster.webp" at center width 80 height 60';
+    const webp = "data:image/webp;base64,UklGRgAAAABXRUJQ";
+    const compiled = compileProject(source, "entry.motif", {}, { "assets/poster.webp": webp });
+    expect(compiled.assets["assets/poster.webp"]).toBe(webp);
+    expect(() => compileProject(source, "entry.motif", {}, {})).toThrow(/isn't available/);
+    expect(() => compileProject(source, "entry.motif", {}, {
+      "assets/poster.webp": "data:image/svg+xml;base64,PHN2Zz4=",
+    })).toThrow(/supported validated raster/);
+  });
+
   it("rejects duplicate exports, missing exports, cycles, remote URLs, and root escapes", () => {
     const duplicate = 'let palette be coral\nexport { palette }\nexport { palette }';
     expect(() => compileProject(duplicate, "brand.motif", {})).toThrow(MotifError);

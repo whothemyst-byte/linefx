@@ -196,3 +196,19 @@
   runtime diagnostics.
 - Gradients resolve in fill/stroke paint, including line stroke and text
   fill/stroke. Shape bounds are local to each shape instance.
+
+## Phase 3 images
+
+- `image name "assets/poster.webp" at center width 480 height 640` declares a
+  named raster shape. Width/height are target bounds and aspect ratio is
+  preserved by fitting the raster inside them.
+- Asset paths are project-root-relative. Remote URLs, absolute paths, and
+  paths containing root escapes are rejected. The browser asset map supplies
+  local files; CLI builds read beneath `process.cwd()`; standalone HTML embeds
+  validated data URLs.
+- PNG, JPEG, and WebP are accepted only after base64 data URL signature
+  validation. SVG and unsupported formats are rejected. A file is limited to
+  10 MiB and the project image set to 25 MiB.
+- Missing assets are compile failures. A direct runtime IR with missing assets
+  reports `MOTIF-R020`. Image loading is asynchronous in browsers; loaded
+  rasters are cached per canvas and redraw on load.

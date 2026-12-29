@@ -52,7 +52,7 @@ const gatherNames = (statements: Statement[]): Set<string> => {
     if (statement.kind === "let" || statement.kind === "for" ||
         statement.kind === "function" || statement.kind === "component" ||
         statement.kind === "group" || statement.kind === "place" || statement.kind === "gradient" ||
-        ["circle", "rect", "line", "polygon", "text"].includes(statement.kind)) {
+        ["circle", "rect", "line", "polygon", "text", "image"].includes(statement.kind)) {
       if ("name" in statement && typeof statement.name === "string") names.add(statement.name);
     }
     if (statement.kind === "function" || statement.kind === "component") {
@@ -103,7 +103,7 @@ const namespaceProgram = (
     }
     if (allowStatement && typeof record.kind === "string" && [
       "canvas", "gradient", "background", "seed", "let", "set", "setIndex", "setField", "add",
-      "circle", "rect", "line", "polygon", "text", "move", "rotate", "scale", "animate",
+      "circle", "rect", "line", "polygon", "text", "image", "move", "rotate", "scale", "animate",
       "sequence", "parallel", "loop", "group", "if", "repeat", "for", "function", "call",
       "return", "component", "place", "import", "export",
     ].includes(record.kind)) {

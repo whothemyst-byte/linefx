@@ -45,6 +45,12 @@ export const diagnosticCodes = {
   invalidGradientOffset: "MOTIF-S036",
   invalidGradientColor: "MOTIF-S037",
   invalidGradientCoordinate: "MOTIF-S038",
+  remoteAsset: "MOTIF-S039",
+  assetEscape: "MOTIF-S040",
+  unsupportedAsset: "MOTIF-S041",
+  assetTooLarge: "MOTIF-S042",
+  assetTotalTooLarge: "MOTIF-S043",
+  missingAsset: "MOTIF-S044",
   runtimeInstructionBudget: "MOTIF-R001",
   runtimeNumberType: "MOTIF-R002",
   runtimeNonFinite: "MOTIF-R003",
@@ -64,6 +70,7 @@ export const diagnosticCodes = {
   runtimeInvalidGradientOffset: "MOTIF-R017",
   runtimeInvalidGradientColor: "MOTIF-R018",
   runtimeInvalidGradientCoordinate: "MOTIF-R019",
+  runtimeMissingAsset: "MOTIF-R020",
 } as const;
 
 export type DiagnosticCode = typeof diagnosticCodes[keyof typeof diagnosticCodes];

@@ -58,6 +58,7 @@ button { cursor: pointer; }
 .topbar-actions { justify-content: flex-end; gap: 18px; }
 .local-badge, .docs-link { font: 9px var(--mono); letter-spacing: .8px; }
 .local-badge { color: #98a2a3; border: 1px solid #334249; padding: 6px 8px; }
+.asset-button { color: #98a2a3; background: transparent; border: 1px solid #334249; padding: 6px 8px; font: 9px var(--mono); letter-spacing: .8px; }
 .docs-link { color: #d7d0c4; text-decoration: none; }
 .docs-link:hover { color: var(--coral); }
 

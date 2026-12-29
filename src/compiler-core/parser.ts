@@ -122,6 +122,8 @@ export class Parser {
         return this.parsePolygon(start);
       case "text":
         return this.parseText(start);
+      case "image":
+        return this.parseImage(start);
       case "move":
       case "rotate":
       case "scale":
@@ -284,12 +286,27 @@ export class Parser {
     if (this.checkKind("identifier") && this.peek(1).kind === "string") {
       name = this.advance().value as string;
     }
+
     const text = this.consumeKind("string", "Expected quoted text after text.", 'Write text "Hello" at center size 32.');
     this.requireWord("at");
     const position = this.position();
     this.requireWord("size");
     const size = this.expression();
     return { kind: "text", ...this.location(start), name, text: text.value as string, position, size, style: this.style() };
+  }
+
+  private parseImage(start: Token): Statement {
+    this.advance();
+    const name = this.optionalShapeName();
+    const source = this.consumeKind("string", "Expected a quoted local asset path after image.", 'Write image poster "assets/poster.webp" at center width 480 height 640.');
+    this.requireWord("at");
+    const position = this.position();
+    this.requireWord("width");
+    const width = this.expression();
+    this.requireWord("height");
+    const height = this.expression();
+    return { kind: "image", ...this.location(start), name, source: source.value as string,
+      position, width, height };
   }
 
   private parseTransform(start: Token, kind: "move" | "rotate" | "scale"): Statement {

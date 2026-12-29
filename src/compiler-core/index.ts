@@ -1,4 +1,5 @@
 export * from "./ast.js";
+export * from "./assets.js";
 export { compileProgram, compileSource, type CompileFailure, type CompileResult, type CompileSuccess } from "./compiler.js";
 export { linkProject, type ProjectLoader } from "./modules.js";
 export { generateProgram, type GeneratedProgram, type SourceMapV3 } from "./codegen.js";

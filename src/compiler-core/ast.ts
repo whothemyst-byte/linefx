@@ -23,6 +23,7 @@ export type Statement =
   | LineStatement
   | PolygonStatement
   | TextStatement
+  | ImageStatement
   | TransformStatement
   | AnimateStatement
   | SequenceStatement
@@ -166,6 +167,15 @@ export interface TextStatement extends BaseShapeStatement {
   kind: "text";
   text: string;
   size: Expression;
+}
+
+export interface ImageStatement extends BaseStatement {
+  kind: "image";
+  name: string;
+  source: string;
+  position: ShapePosition;
+  width: Expression;
+  height: Expression;
 }
 
 export interface TransformStatement extends BaseStatement {

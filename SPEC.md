@@ -31,7 +31,7 @@ set           = "set", name, ("to", expression
               | "at", expression, "to", expression
               | ".", name, "to", expression) ;
 add           = "add", expression, "to", name ;
-shape         = circle | rect | line | polygon | text ;
+shape         = circle | rect | line | polygon | text | image ;
 circle        = "circle", [name], "at", position, "size", expression, style ;
 rect          = "rect", [name], "at", position, "width", expression,
                 "height", expression, style ;
@@ -40,6 +40,8 @@ polygon       = "polygon", [name], "at", position, "points",
                 point, {",", point}, style ;
 text          = "text", [name], string, "at", position, "size", expression,
                 style ;
+image         = "image", [name], string, "at", position, "width", expression,
+                "height", expression ;
 style         = { fill-style | stroke-style | opacity-style } ;
 fill-style    = ("color" | "fill"), color ;
 stroke-style  = "stroke", color, [expression] ;
@@ -387,3 +389,19 @@ dimension. Coordinates are local to each shape, so a named gradient can be
 reused on different-sized shapes. Stops are added in ascending offset order;
 source stop order does not affect rendering. Offsets must be finite values
 from 0 to 1. Invalid offsets and stop colors produce diagnostics.
+
+### 17. Local raster images
+
+```motif
+canvas 640 640
+background "#101820"
+image poster "assets/poster.webp" at center width 480 height 640
+```
+
+The quoted asset path is relative to the project root. PNG, JPEG, and WebP
+are accepted. Each file is limited to 10 MiB and the total image asset set is
+limited to 25 MiB. The editor supplies local files through an asset map; the
+CLI resolves relative files beneath the project root; standalone HTML embeds
+validated data URLs. Remote URLs, paths escaping the project root, SVG, and
+unsupported formats are rejected. The requested width and height are bounds;
+the raster aspect ratio is preserved while fitting inside them.

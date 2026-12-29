@@ -5,6 +5,7 @@ import type {
   ShapePosition,
   Statement,
 } from "./ast.js";
+import { assetPathError } from "./assets.js";
 import { diagnosticCodes, MotifError, type Diagnostic, type DiagnosticCode } from "./errors.js";
 
 const namedColors = new Set(
@@ -326,6 +327,19 @@ export function check(program: Program): Diagnostic[] {
           checkExpression(statement.size, scope);
           checkStyle(statement.style, scope);
           break;
+        case "image":
+          {
+            const pathError = assetPathError(statement.source);
+            if (pathError === "remote") {
+              report(statement, "Remote image URLs aren't supported.", "Use a relative raster asset path beneath the project root.", diagnosticCodes.remoteAsset);
+            } else if (pathError === "escape") {
+              report(statement, "This image path escapes the project root.", "Use a relative path such as assets/poster.webp.", diagnosticCodes.assetEscape);
+            }
+          }
+          checkPosition(statement.position, scope);
+          checkExpression(statement.width, scope);
+          checkExpression(statement.height, scope);
+          break;
         case "move":
           checkShape(statement, statement.name, shapeTargets, report);
           checkExpression(statement.x!, scope);
@@ -532,8 +546,8 @@ export function validate(program: Program): void {
   }
 }
 
-function isShape(statement: Statement): statement is Extract<Statement, { kind: "circle" | "rect" | "line" | "polygon" | "text" }> {
-  return ["circle", "rect", "line", "polygon", "text"].includes(statement.kind);
+function isShape(statement: Statement): statement is Extract<Statement, { kind: "circle" | "rect" | "line" | "polygon" | "text" | "image" }> {
+  return ["circle", "rect", "line", "polygon", "text", "image"].includes(statement.kind);
 }
 
 function nestedStatements(statement: Statement): Statement[][] {

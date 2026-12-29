@@ -6,7 +6,7 @@ import { MotifError } from "../src/compiler-core/errors.js";
 describe("parse", () => {
   it("parses all documented programs", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
-    expect(examples).toHaveLength(18);
+    expect(examples).toHaveLength(19);
     for (const example of examples) {
       expect(() => parse(readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8")), example).not.toThrow();
     }
@@ -25,6 +25,22 @@ describe("parse", () => {
 
     expect(program.statements[3]).toMatchObject({
       kind: "animate", duration: { kind: "frame", value: 24 },
+    });
+
+  });
+
+  it("parses local raster image statements", () => {
+    const program = parse([
+      "canvas 100 100",
+      'image poster "assets/poster.webp" at center width 480 height 640',
+    ].join("\n"));
+    expect(program.statements[1]).toMatchObject({
+      kind: "image",
+      name: "poster",
+      source: "assets/poster.webp",
+      position: { kind: "anchor", x: "center", y: "center" },
+      width: { kind: "literal", value: 480 },
+      height: { kind: "literal", value: 640 },
     });
   });
 

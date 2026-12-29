@@ -1,5 +1,6 @@
 import type { Expression, Program, ShapePosition, ShapeStyle, Statement } from "../compiler-core/ast.js";
 import type { IRProgram } from "../compiler-core/ir.js";
+import type { AssetMap } from "../compiler-core/assets.js";
 import type { Canvas2DContext, CanvasSurface, InputSnapshot } from "./canvas-types.js";
 
 const emptyIterator = <T>(): IterableIterator<T> =>
@@ -19,7 +20,7 @@ export const NEUTRAL_INPUT_SNAPSHOT: InputSnapshot = Object.freeze({
 });
 
 interface DrawShape {
-  kind: "circle" | "rect" | "line" | "polygon" | "text";
+  kind: "circle" | "rect" | "line" | "polygon" | "text" | "image";
   name: string;
   x: number;
   y: number;
@@ -30,6 +31,8 @@ interface DrawShape {
   height?: number;
   points?: Array<[number, number]>;
   text?: string;
+  source?: string;
+  aspect?: number;
   color: string | object;
   strokeColor?: string | object;
   strokeWidth: number;
@@ -57,6 +60,7 @@ export function execute(
   source: Program | IRProgram,
   time = 0,
   input?: InputSnapshot,
+  assets?: AssetMap,
 ): number {
   const inputSnapshot = input ?? NEUTRAL_INPUT_SNAPSHOT;
   const program = "format" in source ? source.ast : source;
@@ -520,6 +524,19 @@ export function execute(
           ...style(statement.style, "text"), rotation: 0, scale: 1 });
         return 0;
       }
+      case "image": {
+        const [x, y] = position(statement.position);
+        const source = statement.source.replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+/g, "/");
+        const dataUrl = assets?.[source];
+        if (!dataUrl) {
+          fail(statement, `The image asset "${source}" isn't available.`, "Add the local raster file to the project asset map.", "MOTIF-R020");
+        }
+        addShape({ kind: "image", name: statement.name, x, y, source: dataUrl,
+          width: number(expression(statement.width, depth), statement.width, "Image width"),
+          height: number(expression(statement.height, depth), statement.height, "Image height"),
+          aspect: 1, color: "", strokeWidth: 1, opacity: 1, rotation: 0, scale: 1 });
+        return 0;
+      }
       case "move":
         transforms.push({ kind: "move", name: statement.name,
           x: number(expression(statement.x!), statement, "X movement"),
@@ -793,6 +810,38 @@ export function execute(
       ctx.closePath();
       ctx.fill();
       if (shape.strokeColor) ctx.stroke();
+    } else if (shape.kind === "image") {
+      const cache = (canvas as CanvasSurface & {
+        __motifImageCache?: Map<string, { image: unknown; loaded: boolean; aspect: number }>;
+      }).__motifImageCache ??= new Map();
+      let entry = cache.get(shape.source!);
+      if (!entry) {
+        const ImageConstructor = (globalThis as { Image?: new () => {
+          src: string;
+          complete: boolean;
+          naturalWidth: number;
+          naturalHeight: number;
+          onload: (() => void) | null;
+        } }).Image;
+        if (!ImageConstructor) return;
+        const image = new ImageConstructor();
+        entry = { image, loaded: false, aspect: 1 };
+        cache.set(shape.source!, entry);
+        image.onload = () => {
+          entry!.loaded = true;
+          entry!.aspect = image.naturalWidth > 0 && image.naturalHeight > 0
+            ? image.naturalWidth / image.naturalHeight : 1;
+          draw(ctx, shape);
+        };
+        image.src = shape.source!;
+      }
+      if (!entry.loaded) return;
+      shape.aspect = entry.aspect;
+      const width = Math.max(0, shape.width!);
+      const height = Math.max(0, shape.height!);
+      const drawWidth = entry.aspect >= width / height ? width : height * entry.aspect;
+      const drawHeight = entry.aspect >= width / height ? width / entry.aspect : height;
+      ctx.drawImage(entry.image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
     } else {
       ctx.font = `${shape.size}px sans-serif`;
       ctx.textAlign = "center";
