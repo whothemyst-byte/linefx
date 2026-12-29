@@ -45,6 +45,23 @@
   own locals only, never outer or caller variables. Function declarations are
   hoisted across the whole program, including nested and unexecuted blocks.
 
+## Phase 1 proposal status
+
+- `PHASE-1-PROPOSALS.md` contains recommendations for the ten requested
+  language additions. They remain proposals, not accepted grammar or runtime
+  behavior; no feature implementation should start until its proposal is
+  approved.
+- Recommended 1.x promise: patch releases fix defects, minor releases add
+  compatible syntax/API, and breaking changes require 2.0. Existing valid
+  post-Phase-0 programs remain compatible throughout 1.x, except for
+  documented security fixes. Do not remove deprecated syntax during 1.x.
+  This compatibility proposal is awaiting review with the Phase 1 proposals.
+- The user confirmed MIT for the Phase 7 license file. No license file is
+  added during Phase 1.
+- Keep the current product/package name until the Phase 7 availability report
+  and user choice. Release preparation is authorized; public npm publishing
+  is not authorized and requires a separate approval.
+
 ## Tooling and interface
 
 - TypeScript, Vite, and Vitest are the only project dependencies; TypeScript,
