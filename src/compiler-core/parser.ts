@@ -8,7 +8,7 @@ import type {
   ShapeStyle,
   Statement,
 } from "./ast.js";
-import { MotifError } from "./errors.js";
+import { diagnosticCodes, MotifError, type Diagnostic } from "./errors.js";
 import { lex, type Token } from "./lexer.js";
 
 const binaryPrecedence: Record<string, number> = {
@@ -35,9 +35,11 @@ export class Parser {
   private readonly tokens: Token[];
   private current = 0;
   private anonymousShape = 0;
+  private recovering = false;
+  private readonly diagnostics: Diagnostic[] = [];
 
-  constructor(source: string) {
-    this.tokens = lex(source);
+  constructor(source: string | Token[]) {
+    this.tokens = typeof source === "string" ? lex(source) : source;
   }
 
   parse(): Program {
@@ -46,13 +48,34 @@ export class Parser {
     return { statements };
   }
 
+  parseRecovering(): { program: Program; diagnostics: Diagnostic[] } {
+    this.recovering = true;
+    const program = { statements: this.parseBlock([]) };
+    return { program, diagnostics: this.diagnostics };
+  }
+
   private parseBlock(stops: string[]): Statement[] {
     const statements: Statement[] = [];
     this.skipNewlines();
     while (!this.isAtEnd() && !stops.some((stop) => this.isWord(stop))) {
-      statements.push(this.parseStatement());
-      if (!this.isAtEnd() && !this.checkKind("newline") && !this.isBlockStop()) {
-        this.fail(this.peek(), "Only one statement is allowed on each line.", "Move this statement to a new line.");
+      try {
+        statements.push(this.parseStatement());
+        if (!this.isAtEnd() && !this.checkKind("newline") && !this.isBlockStop()) {
+          this.fail(this.peek(), "Only one statement is allowed on each line.", "Move this statement to a new line.");
+        }
+      } catch (error) {
+        if (!this.recovering || !(error instanceof MotifError)) throw error;
+        this.diagnostics.push({
+          code: error.code,
+          line: error.line,
+          column: error.column,
+          message: error.message,
+          suggestion: error.suggestion,
+        });
+        while (!this.isAtEnd() && !this.checkKind("newline") &&
+            !stops.some((stop) => this.isWord(stop))) {
+          this.advance();
+        }
       }
       this.skipNewlines();
     }
@@ -499,10 +522,14 @@ export class Parser {
   }
 
   private fail(token: Token, message: string, suggestion: string): never {
-    throw new MotifError(message, token.line, token.column, suggestion);
+    throw new MotifError(message, token.line, token.column, suggestion, diagnosticCodes.parseSyntax);
   }
 }
 
 export function parse(source: string): Program {
   return new Parser(source).parse();
+}
+
+export function parseTokensRecovering(tokens: Token[]): { program: Program; diagnostics: Diagnostic[] } {
+  return new Parser(tokens).parseRecovering();
 }

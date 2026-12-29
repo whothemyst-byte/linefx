@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compile } from "../src/language/compiler.js";
+import { compile } from "../src/compiler-api.js";
 import { standaloneHtml } from "../src/cli/standalone.js";
 
 describe("standalone HTML output", () => {

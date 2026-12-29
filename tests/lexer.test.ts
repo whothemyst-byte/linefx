@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { lex } from "../src/language/lexer.js";
-import { MotifError } from "../src/language/errors.js";
+import { lex } from "../src/compiler-core/lexer.js";
+import { MotifError } from "../src/compiler-core/errors.js";
 
 describe("lex", () => {
   it("recognizes words, numbers, punctuation, and operators with locations", () => {

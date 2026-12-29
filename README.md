@@ -26,6 +26,14 @@ npm test
 npm run build
 ```
 
+The compiler core is checked separately without browser DOM or Node ambient
+types. Diagnostic identifiers are documented in [`ERROR-CODES.md`](ERROR-CODES.md).
+CI also runs the compiler and mock-canvas frame budgets in [`BENCHMARKS.md`](BENCHMARKS.md):
+
+```sh
+npm run benchmark
+```
+
 The playground is written to `dist/`. The compiled Node CLI is written to
 `dist-cli/`. To check a program or create a standalone HTML file:
 

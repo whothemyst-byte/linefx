@@ -1,5 +1,6 @@
-import type { Expression, Program, ShapePosition, ShapeStyle, Statement } from "./ast.js";
-import { MotifError } from "./errors.js";
+import type { Expression, Program, ShapePosition, ShapeStyle, Statement } from "../compiler-core/ast.js";
+import type { IRProgram } from "../compiler-core/ir.js";
+import type { Canvas2DContext, CanvasSurface } from "./canvas-types.js";
 
 interface DrawShape {
   kind: "circle" | "rect" | "line" | "polygon" | "text";
@@ -35,7 +36,8 @@ interface AnimationTrack {
   repeatPeriod?: number;
 }
 
-export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): number {
+export function execute(canvas: CanvasSurface, source: Program | IRProgram, time = 0): number {
+  const program = "format" in source ? source.ast : source;
   let instructionBudget = 50000;
   let seed = 1;
   let randomState = 1;
@@ -52,12 +54,18 @@ export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): 
   const tracks: AnimationTrack[] = [];
   const returnFrames: Array<{ returned: boolean; value?: number | string | boolean }> = [];
 
-  const fail = (node: { line: number; column: number }, message: string, suggestion: string): never => {
-    const error = new Error(message) as Error & { line: number; column: number; suggestion: string };
+  const fail = (
+    node: { line: number; column: number },
+    message: string,
+    suggestion: string,
+    code = "MOTIF-R010",
+  ): never => {
+    const error = new Error(message) as Error & { line: number; column: number; suggestion: string; code: string };
     error.name = "MotifError";
     error.line = node.line;
     error.column = node.column;
     error.suggestion = suggestion;
+    error.code = code;
     throw error;
   };
   const variable = (name: string): Value | undefined => {
@@ -83,14 +91,14 @@ export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): 
   const step = (node: { line: number; column: number }): void => {
     instructionBudget--;
     if (instructionBudget < 0) {
-      fail(node, "This program used too many instructions in one frame.", "Reduce the number of loop iterations or recursive calls.");
+      fail(node, "This program used too many instructions in one frame.", "Reduce the number of loop iterations or recursive calls.", "MOTIF-R001");
     }
   };
   const number = (value: Value, node: { line: number; column: number }, label: string): number => {
     if (typeof value !== "number") {
-      return fail(node, `${label} must be a number, not a ${typeof value}.`, "Use a numeric expression here.");
+      return fail(node, `${label} must be a number, not a ${typeof value}.`, "Use a numeric expression here.", "MOTIF-R002");
     }
-    if (!Number.isFinite(value)) fail(node, `${label} must be a finite number.`, "Use a finite numeric value.");
+    if (!Number.isFinite(value)) fail(node, `${label} must be a finite number.`, "Use a finite numeric value.", "MOTIF-R003");
     return value;
   };
   const expression = (node: Expression, depth = 0): number | string | boolean => {
@@ -139,11 +147,11 @@ export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): 
         if (node.operator === "-") return a - b;
         if (node.operator === "*") return a * b;
         if (node.operator === "/") {
-          if (b === 0) fail(node, "This expression divides by zero.", "Use a non-zero divisor.");
+          if (b === 0) fail(node, "This expression divides by zero.", "Use a non-zero divisor.", "MOTIF-R004");
           return a / b;
         }
         if (node.operator === "%") {
-          if (b === 0) fail(node, "This expression divides by zero.", "Use a non-zero divisor.");
+          if (b === 0) fail(node, "This expression divides by zero.", "Use a non-zero divisor.", "MOTIF-R004");
           return a % b;
         }
         return 0;
@@ -159,7 +167,7 @@ export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): 
     depth: number,
   ): number | string | boolean => {
     if (depth >= 128) {
-      fail(node, "This function call is too deeply nested.", "Reduce recursive calls or add a base case.");
+      fail(node, "This function call is too deeply nested.", "Reduce recursive calls or add a base case.", "MOTIF-R005");
     }
     const values = args.map((argument) => expression(argument, depth));
     if (name.toLowerCase() === "random") {
@@ -335,7 +343,7 @@ export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): 
         const delay = statement.delay ? Math.max(0, number(expression(statement.delay, depth), statement.delay, "Animation delay")) : 0;
         const target = number(expression(statement.value, depth), statement.value, "Animation target");
         if (!statement.name && !mostRecentShape) {
-          fail(statement, "There's no earlier shape for this animation to target.", "Draw a shape first, or name the shape after animate.");
+          fail(statement, "There's no earlier shape for this animation to target.", "Draw a shape first, or name the shape after animate.", "MOTIF-R009");
         }
         tracks.push({ ...(statement.name ? { name: statement.name } : { target: mostRecentShape! }), property: statement.property,
           value: target, line: statement.line, column: statement.column,
@@ -363,7 +371,7 @@ export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): 
           return Infinity;
         }
         const count = Math.floor(number(expression(statement.count, depth), statement.count, "Loop count"));
-        if (count < 0 || count > 10000) fail(statement, "This loop count is outside the safe range.", "Use a count from 0 to 10,000.");
+        if (count < 0 || count > 10000) fail(statement, "This loop count is outside the safe range.", "Use a count from 0 to 10,000.", "MOTIF-R011");
         let duration = 0;
         for (let index = 0; index < count; index++) {
           step(statement);
@@ -377,7 +385,7 @@ export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): 
           depth, start, "parallel", repeating).duration;
       case "repeat": {
         const count = Math.floor(number(expression(statement.count, depth), statement.count, "Repeat count"));
-        if (count < 0 || count > 10000) fail(statement, "This repeat count is outside the safe range.", "Use a count from 0 to 10,000.");
+        if (count < 0 || count > 10000) fail(statement, "This repeat count is outside the safe range.", "Use a count from 0 to 10,000.", "MOTIF-R011");
         for (let index = 0; index < count; index++) {
           step(statement);
           runStatements(statement.body, depth, start, "parallel", repeating);
@@ -388,13 +396,13 @@ export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): 
         const first = number(expression(statement.start, depth), statement.start, "For-loop start");
         const last = number(expression(statement.end, depth), statement.end, "For-loop end");
         const increment = number(expression(statement.step, depth), statement.step, "For-loop step");
-        if (increment === 0) fail(statement, "A for-loop step can't be zero.", "Use a positive or negative step so the loop can advance.");
+        if (increment === 0) fail(statement, "A for-loop step can't be zero.", "Use a positive or negative step so the loop can advance.", "MOTIF-R011");
         environments.push(new Map());
         try {
           for (let value = first, iterations = 0;
             increment > 0 ? value <= last : value >= last;
             value += increment, iterations++) {
-            if (iterations >= 10000) fail(statement, "This for-loop exceeded its safe iteration limit.", "Use a smaller range or a larger step.");
+            if (iterations >= 10000) fail(statement, "This for-loop exceeded its safe iteration limit.", "Use a smaller range or a larger step.", "MOTIF-R011");
             step(statement);
             declare(statement.name, value);
             runStatements(statement.body, depth, start, "parallel", repeating);
@@ -423,19 +431,19 @@ export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): 
     (statement): statement is Extract<Statement, { kind: "canvas" }> => statement.kind === "canvas",
   );
   if (!canvasSetup) {
-    return fail({ line: 1, column: 1 }, "This program doesn't set up a canvas.", "Add a line such as: canvas 640 640");
+    return fail({ line: 1, column: 1 }, "This program doesn't set up a canvas.", "Add a line such as: canvas 640 640", "MOTIF-R006");
   }
   const width = number(expression(canvasSetup.width), canvasSetup, "Canvas width");
   const height = number(expression(canvasSetup.height), canvasSetup, "Canvas height");
   if (width < 1 || height < 1 || width > 8192 || height > 8192) {
-    fail(canvasSetup, "Canvas dimensions must be between 1 and 8192 pixels.", "Use a positive width and height no larger than 8192.");
+    fail(canvasSetup, "Canvas dimensions must be between 1 and 8192 pixels.", "Use a positive width and height no larger than 8192.", "MOTIF-R007");
   }
   const actualWidth = Math.round(width);
   const actualHeight = Math.round(height);
   if (canvas.width !== actualWidth) canvas.width = actualWidth;
   if (canvas.height !== actualHeight) canvas.height = actualHeight;
   const context = canvas.getContext("2d") ??
-    fail(canvasSetup, "This browser couldn't create a 2D canvas.", "Try another browser or refresh the playground.");
+    fail(canvasSetup, "This browser couldn't create a 2D canvas.", "Try another browser or refresh the playground.", "MOTIF-R008");
 
   const hoistFunctions = (statements: Statement[]): void => {
     for (const statement of statements) {
@@ -474,7 +482,7 @@ export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): 
     for (const shape of targets) {
       const initial = getAnimatedValue(shape, track.property);
       if (initial === undefined) {
-        return fail(track, `The "${track.property}" property isn't numeric on "${track.name ?? shape.name}".`, "Animate a numeric property such as x, y, size, opacity, or scale.");
+        return fail(track, `The "${track.property}" property isn't numeric on "${track.name ?? shape.name}".`, "Animate a numeric property such as x, y, size, opacity, or scale.", "MOTIF-R010");
       }
       const relativeTime = time - track.start;
       if (relativeTime < 0) continue;
@@ -529,7 +537,7 @@ export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): 
     }
   }
 
-  function draw(ctx: CanvasRenderingContext2D, shape: DrawShape): void {
+  function draw(ctx: Canvas2DContext, shape: DrawShape): void {
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, shape.opacity));
     ctx.translate(shape.x, shape.y);

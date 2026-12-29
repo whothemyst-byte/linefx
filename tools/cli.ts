@@ -2,8 +2,8 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { compile } from "../src/language/compiler.js";
-import { MotifError } from "../src/language/errors.js";
+import { compile } from "../src/compiler-api.js";
+import { MotifError } from "../src/compiler-core/errors.js";
 import { standaloneHtml } from "../src/cli/standalone.js";
 
 const usage = `Motif v1
@@ -42,7 +42,7 @@ export async function runCli(args: string[]): Promise<number> {
   }
 
   try {
-    const compiled = compile(source);
+    const compiled = compile(source, path.basename(input));
     if (command === "check") {
       console.log(`OK ${path.relative(process.cwd(), input) || path.basename(input)}`);
       return 0;
@@ -59,8 +59,11 @@ export async function runCli(args: string[]): Promise<number> {
     return 0;
   } catch (error) {
     if (error instanceof MotifError) {
-      console.error(`${input}:${error.line}:${error.column}: ${error.message}`);
-      console.error(`  Fix: ${error.suggestion}`);
+      const diagnostics = error.diagnostics ?? [error];
+      for (const diagnostic of diagnostics) {
+        console.error(`${input}:${diagnostic.line}:${diagnostic.column} [${diagnostic.code}]: ${diagnostic.message}`);
+        console.error(`  Fix: ${diagnostic.suggestion}`);
+      }
     } else {
       console.error(`Motif ${command} failed: ${error instanceof Error ? error.message : String(error)}`);
     }

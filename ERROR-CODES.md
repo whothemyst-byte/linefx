@@ -1,0 +1,45 @@
+# Diagnostic codes
+
+Codes are stable identifiers for tooling. The wording and suggested fix may be
+clarified without changing a code. Existing codes will not be reassigned or
+removed during the 1.x line; new codes may be added in compatible releases.
+
+| Code | Stage | Meaning |
+| --- | --- | --- |
+| `MOTIF-L001` | Lexer | Number is outside the supported finite range. |
+| `MOTIF-L002` | Lexer | Unknown number suffix. |
+| `MOTIF-L003` | Lexer | Invalid or incomplete hexadecimal color. |
+| `MOTIF-L004` | Lexer | Unsupported string escape. |
+| `MOTIF-L005` | Lexer | String is missing its closing quote. |
+| `MOTIF-L006` | Lexer | Unsupported `!` operator; use `not`. |
+| `MOTIF-L007` | Lexer | Unexpected source character. |
+| `MOTIF-P001` | Parser | Source does not match the Motif grammar. |
+| `MOTIF-S001` | Semantic | Function name is declared more than once. |
+| `MOTIF-S002` | Semantic | Shape name is declared more than once. |
+| `MOTIF-S003` | Semantic | Group name conflicts with an existing shape or group. |
+| `MOTIF-S004` | Semantic | Program does not declare a canvas. |
+| `MOTIF-S005` | Semantic | Program declares more than one canvas. |
+| `MOTIF-S006` | Semantic | Canvas declaration is not the first statement. |
+| `MOTIF-S007` | Semantic | Quoted color is not a valid 3- or 6-digit hex value. |
+| `MOTIF-S008` | Semantic | Color name is not recognized. |
+| `MOTIF-S009` | Semantic | Variable is not declared in the current scope. |
+| `MOTIF-S010` | Semantic | Function is not declared. |
+| `MOTIF-S011` | Semantic | Built-in function has the wrong number of arguments. |
+| `MOTIF-S012` | Semantic | User function call has the wrong number of arguments. |
+| `MOTIF-S013` | Semantic | Variable is declared more than once in a block. |
+| `MOTIF-S014` | Semantic | Assignment targets an undeclared variable. |
+| `MOTIF-S015` | Semantic | Transform or animation targets an unknown shape or group. |
+| `MOTIF-S016` | Semantic | Value is outside its supported range. |
+| `MOTIF-S017` | Semantic | Function parameter is declared more than once. |
+| `MOTIF-S018` | Semantic | `return` is used outside a function. |
+| `MOTIF-R001` | Runtime | Program exceeded its per-frame instruction budget. |
+| `MOTIF-R002` | Runtime | Numeric operation received a non-number value. |
+| `MOTIF-R003` | Runtime | Numeric operation produced or received a non-finite value. |
+| `MOTIF-R004` | Runtime | Division or modulo used a zero divisor. |
+| `MOTIF-R005` | Runtime | Function call exceeded the recursion limit. |
+| `MOTIF-R006` | Runtime | Renderer received a program without a canvas. |
+| `MOTIF-R007` | Runtime | Canvas dimensions are outside the supported range. |
+| `MOTIF-R008` | Runtime | A 2D canvas context could not be created. |
+| `MOTIF-R009` | Runtime | Animation target does not exist when the animation runs. |
+| `MOTIF-R010` | Runtime | Animation property or runtime operation is invalid. |
+| `MOTIF-R011` | Runtime | Loop exceeds the configured iteration limit. |

@@ -1,0 +1,15 @@
+export * from "./ast.js";
+export { compileSource, type CompileFailure, type CompileResult, type CompileSuccess } from "./compiler.js";
+export { generateProgram, type GeneratedProgram, type SourceMapV3 } from "./codegen.js";
+export {
+  diagnosticCodes,
+  isDiagnosticCode,
+  MotifError,
+  errorFromDiagnostics,
+  type Diagnostic,
+  type DiagnosticCode,
+} from "./errors.js";
+export { lowerToIR, type IRNode, type IRProgram } from "./ir.js";
+export { lex, lexRecovering, type Token, type TokenKind } from "./lexer.js";
+export { parse, parseTokensRecovering, Parser } from "./parser.js";
+export { check, validate } from "./semantic.js";

@@ -1,4 +1,4 @@
-import { MotifError } from "./errors.js";
+import { diagnosticCodes, MotifError, type Diagnostic } from "./errors.js";
 
 export type TokenKind =
   | "identifier"
@@ -100,7 +100,7 @@ export function lex(source: string): Token[] {
       }
       const numericValue = Number(raw);
       if (!Number.isFinite(numericValue)) {
-        throw new MotifError("This number is outside the supported range.", tokenLine, tokenColumn, "Use a finite number.");
+        throw new MotifError("This number is outside the supported range.", tokenLine, tokenColumn, "Use a finite number.", diagnosticCodes.lexNumberRange);
       }
       const unitStart = offset;
       let unit = "";
@@ -108,7 +108,7 @@ export function lex(source: string): Token[] {
       if (unit === "s" || unit === "ms") {
         add("time", numericValue * (unit === "s" ? 1000 : 1), tokenLine, tokenColumn);
       } else if (unit) {
-        throw new MotifError(`Unknown number suffix "${unit}".`, tokenLine, tokenColumn, 'Use "s" or "ms" for time, or remove the suffix.');
+        throw new MotifError(`Unknown number suffix "${unit}".`, tokenLine, tokenColumn, 'Use "s" or "ms" for time, or remove the suffix.', diagnosticCodes.lexSuffix);
       } else {
         offset = unitStart;
         add("number", numericValue, tokenLine, tokenColumn);
@@ -125,7 +125,7 @@ export function lex(source: string): Token[] {
       let value = advance();
       while (/[A-Fa-f0-9]/.test(current() ?? "")) value += advance();
       if (!/^#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{6})$/.test(value)) {
-        throw new MotifError("This hex color is incomplete or invalid.", tokenLine, tokenColumn, "Use a 3- or 6-digit hex color, such as #f08 or #ff0088.");
+        throw new MotifError("This hex color is incomplete or invalid.", tokenLine, tokenColumn, "Use a 3- or 6-digit hex color, such as #f08 or #ff0088.", diagnosticCodes.lexColor);
       }
       add("color", value, tokenLine, tokenColumn);
       continue;
@@ -138,7 +138,7 @@ export function lex(source: string): Token[] {
           advance();
           const escape = current();
           if (escape === undefined || !['"', "\\", "n", "t"].includes(escape)) {
-            throw new MotifError("This string has an unsupported escape.", line, column, 'Use \\" for a quote, \\\\ for a backslash, \\n for a new line, or \\t for a tab.');
+            throw new MotifError("This string has an unsupported escape.", line, column, 'Use \\" for a quote, \\\\ for a backslash, \\n for a new line, or \\t for a tab.', diagnosticCodes.lexEscape);
           }
           advance();
           value += escape === "n" ? "\n" : escape === "t" ? "\t" : escape;
@@ -147,7 +147,7 @@ export function lex(source: string): Token[] {
         }
       }
       if (current() !== '"') {
-        throw new MotifError("This string is missing its closing quote.", tokenLine, tokenColumn, "Add a closing double quote before the end of the line.");
+        throw new MotifError("This string is missing its closing quote.", tokenLine, tokenColumn, "Add a closing double quote before the end of the line.", diagnosticCodes.lexString);
       }
       advance();
       add("string", value, tokenLine, tokenColumn);
@@ -159,7 +159,7 @@ export function lex(source: string): Token[] {
         value += advance();
       }
       if (value === "!") {
-        throw new MotifError('Use "not" for boolean negation.', tokenLine, tokenColumn, 'Write "not" instead of "!".');
+        throw new MotifError('Use "not" for boolean negation.', tokenLine, tokenColumn, 'Write "not" instead of "!".', diagnosticCodes.lexOperator);
       }
       add("operator", value, tokenLine, tokenColumn);
       continue;
@@ -169,9 +169,40 @@ export function lex(source: string): Token[] {
       continue;
     }
 
-    throw new MotifError(`Unexpected character "${char}".`, tokenLine, tokenColumn, "Remove it or replace it with a Motif keyword.");
+    throw new MotifError(`Unexpected character "${char}".`, tokenLine, tokenColumn, "Remove it or replace it with a Motif keyword.", diagnosticCodes.lexCharacter);
   }
 
   add("eof", "", line, column);
   return tokens;
+}
+
+export function lexRecovering(source: string): { tokens: Token[]; diagnostics: Diagnostic[] } {
+  const lines = source.split(/\r\n|\r|\n/);
+  const tokens: Token[] = [];
+  const diagnostics: Diagnostic[] = [];
+  for (let index = 0; index < lines.length; index++) {
+    try {
+      tokens.push(...lex(lines[index]!).filter((token) => token.kind !== "eof")
+        .map((token) => ({ ...token, line: index + 1 })));
+    } catch (error) {
+      if (!(error instanceof MotifError)) throw error;
+      diagnostics.push({
+        code: error.code,
+        line: index + error.line,
+        column: error.column,
+        message: error.message,
+        suggestion: error.suggestion,
+      });
+    }
+    if (index < lines.length - 1) {
+      tokens.push({ kind: "newline", value: "\n", line: index + 1, column: lines[index]!.length + 1 });
+    }
+  }
+  tokens.push({
+    kind: "eof",
+    value: "",
+    line: lines.length,
+    column: lines[lines.length - 1]!.length + 1,
+  });
+  return { tokens, diagnostics };
 }

@@ -5,14 +5,7 @@ import type {
   ShapePosition,
   Statement,
 } from "./ast.js";
-import { MotifError } from "./errors.js";
-
-export interface Diagnostic {
-  line: number;
-  column: number;
-  message: string;
-  suggestion: string;
-}
+import { diagnosticCodes, MotifError, type Diagnostic, type DiagnosticCode } from "./errors.js";
 
 const namedColors = new Set(
   `aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen transparent`.split(" "),
@@ -28,28 +21,33 @@ export function check(program: Program): Diagnostic[] {
   const functions = new Map<string, FunctionStatement>();
   const shapes = new Map<string, Statement>();
 
-  const report = (node: { line: number; column: number }, message: string, suggestion: string): void => {
-    diagnostics.push({ ...node, message, suggestion });
+  const report = (
+    node: { line: number; column: number },
+    message: string,
+    suggestion: string,
+    code: DiagnosticCode,
+  ): void => {
+    diagnostics.push({ ...node, code, message, suggestion });
   };
   const walkDeclarations = (statements: Statement[]): void => {
     for (const statement of statements) {
       if (statement.kind === "function") {
         if (functions.has(statement.name)) {
-          report(statement, `The function "${statement.name}" is defined more than once.`, "Give each function a unique name.");
+          report(statement, `The function "${statement.name}" is defined more than once.`, "Give each function a unique name.", diagnosticCodes.duplicateFunction);
         } else {
           functions.set(statement.name, statement);
         }
       }
       if (isShape(statement)) {
         if (shapes.has(statement.name)) {
-          report(statement, `The shape "${statement.name}" is defined more than once.`, "Rename one of the shapes.");
+          report(statement, `The shape "${statement.name}" is defined more than once.`, "Rename one of the shapes.", diagnosticCodes.duplicateShape);
         } else {
           shapes.set(statement.name, statement);
         }
       }
       if (statement.kind === "group") {
         if (shapes.has(statement.name)) {
-          report(statement, `The name "${statement.name}" is already used by a shape.`, "Choose a unique group name.");
+          report(statement, `The name "${statement.name}" is already used by a shape.`, "Choose a unique group name.", diagnosticCodes.duplicateGroup);
         } else {
           shapes.set(statement.name, statement);
         }
@@ -61,14 +59,14 @@ export function check(program: Program): Diagnostic[] {
 
   const canvases = program.statements.filter((statement) => statement.kind === "canvas");
   if (canvases.length === 0) {
-    report({ line: 1, column: 1 }, "This program doesn't set up a canvas.", "Add a line such as: canvas 640 640");
+    report({ line: 1, column: 1 }, "This program doesn't set up a canvas.", "Add a line such as: canvas 640 640", diagnosticCodes.missingCanvas);
   } else if (canvases.length > 1) {
     for (const extra of canvases.slice(1)) {
-      report(extra, "A program can only have one canvas.", "Remove this canvas statement; the first one sets the size.");
+      report(extra, "A program can only have one canvas.", "Remove this canvas statement; the first one sets the size.", diagnosticCodes.multipleCanvases);
     }
   }
   if (canvases.length > 0 && program.statements[0] !== canvases[0]) {
-    report(canvases[0]!, "The canvas must be the first statement.", "Move the canvas statement to the top of the file.");
+    report(canvases[0]!, "The canvas must be the first statement.", "Move the canvas statement to the top of the file.", diagnosticCodes.canvasOrder);
   }
   for (const statement of program.statements) {
     if (statement.kind === "canvas") {
@@ -86,17 +84,17 @@ export function check(program: Program): Diagnostic[] {
       case "literal":
         if (allowColor && typeof expression.value === "string" &&
             !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(expression.value)) {
-          report(expression, "A quoted color must be a 3- or 6-digit hex value.", 'Use a value such as "#f08" or "#ff0088".');
+          report(expression, "A quoted color must be a 3- or 6-digit hex value.", 'Use a value such as "#f08" or "#ff0088".', diagnosticCodes.invalidQuotedColor);
         }
         return;
       case "identifier":
         if (scope.has(expression.name)) return;
         if (allowColor && namedColors.has(expression.name.toLowerCase())) return;
         if (allowColor) {
-          report(expression, `I don't recognize "${expression.name}" as a named color.`, "Use a standard CSS color name, a hex color, or a variable containing a color.");
+          report(expression, `I don't recognize "${expression.name}" as a named color.`, "Use a standard CSS color name, a hex color, or a variable containing a color.", diagnosticCodes.unknownColor);
           return;
         }
-        report(expression, `I can't find a variable named "${expression.name}".`, `Declare it first with "let ${expression.name} be ...", or check the spelling.`);
+        report(expression, `I can't find a variable named "${expression.name}".`, `Declare it first with "let ${expression.name} be ...", or check the spelling.`, diagnosticCodes.unknownVariable);
         return;
       case "unary":
         checkExpression(expression.operand, scope);
@@ -109,11 +107,11 @@ export function check(program: Program): Diagnostic[] {
         const builtin = builtins.get(expression.name.toLowerCase());
         const fn = functions.get(expression.name);
         if (!builtin && !fn) {
-          report(expression, `I can't find a function named "${expression.name}".`, "Define the function first, or use random() or noise() for built-in variation.");
+          report(expression, `I can't find a function named "${expression.name}".`, "Define the function first, or use random() or noise() for built-in variation.", diagnosticCodes.unknownFunction);
         } else if (builtin && (expression.arguments.length < builtin.min || expression.arguments.length > builtin.max)) {
-          report(expression, `"${expression.name}" got the wrong number of arguments.`, expression.name.toLowerCase() === "random" ? "Use random(), random(max), or random(min, max)." : "Use noise(x) or noise(x, y).");
+          report(expression, `"${expression.name}" got the wrong number of arguments.`, expression.name.toLowerCase() === "random" ? "Use random(), random(max), or random(min, max)." : "Use noise(x) or noise(x, y).", diagnosticCodes.builtinArity);
         } else if (fn && expression.arguments.length !== fn.parameters.length) {
-          report(expression, `"${expression.name}" expects ${fn.parameters.length} argument${fn.parameters.length === 1 ? "" : "s"}, but got ${expression.arguments.length}.`, `Pass ${fn.parameters.length} value${fn.parameters.length === 1 ? "" : "s"} when calling "${expression.name}".`);
+          report(expression, `"${expression.name}" expects ${fn.parameters.length} argument${fn.parameters.length === 1 ? "" : "s"}, but got ${expression.arguments.length}.`, `Pass ${fn.parameters.length} value${fn.parameters.length === 1 ? "" : "s"} when calling "${expression.name}".`, diagnosticCodes.functionArity);
         }
         for (const argument of expression.arguments) checkExpression(argument, scope);
         return;
@@ -155,14 +153,14 @@ export function check(program: Program): Diagnostic[] {
         case "let":
           checkExpression(statement.value, scope);
           if (declaredHere.has(statement.name)) {
-            report(statement, `The variable "${statement.name}" is already declared in this block.`, "Use a different name or update it with set.");
+            report(statement, `The variable "${statement.name}" is already declared in this block.`, "Use a different name or update it with set.", diagnosticCodes.duplicateVariable);
           }
           scope.add(statement.name);
           declaredHere.add(statement.name);
           break;
         case "set":
           if (!scope.has(statement.name)) {
-            report(statement, `I can't set "${statement.name}" because it hasn't been declared.`, `Declare it first with "let ${statement.name} be ...".`);
+            report(statement, `I can't set "${statement.name}" because it hasn't been declared.`, `Declare it first with "let ${statement.name} be ...".`, diagnosticCodes.undeclaredAssignment);
           }
           checkExpression(statement.value, scope);
           break;
@@ -239,7 +237,7 @@ export function check(program: Program): Diagnostic[] {
           checkExpression(statement.end, scope);
           checkExpression(statement.step, scope);
           if (statement.step.kind === "literal" && statement.step.value === 0) {
-            report(statement.step, "A for-loop step can't be zero.", "Use a positive or negative step so the loop can advance.");
+            report(statement.step, "A for-loop step can't be zero.", "Use a positive or negative step so the loop can advance.", diagnosticCodes.invalidValue);
           }
           const loopScope = new Set(scope);
           loopScope.add(statement.name);
@@ -250,7 +248,7 @@ export function check(program: Program): Diagnostic[] {
           const parameterScope = new Set<string>();
           for (const parameter of statement.parameters) {
             if (parameterScope.has(parameter)) {
-              report(statement, `The parameter "${parameter}" is listed more than once.`, "Give each parameter a unique name.");
+              report(statement, `The parameter "${parameter}" is listed more than once.`, "Give each parameter a unique name.", diagnosticCodes.duplicateParameter);
             }
             parameterScope.add(parameter);
           }
@@ -260,16 +258,16 @@ export function check(program: Program): Diagnostic[] {
         case "call": {
           const fn = functions.get(statement.name);
           if (!fn) {
-            report(statement, `I can't find a function named "${statement.name}".`, "Define this function before calling it.");
+            report(statement, `I can't find a function named "${statement.name}".`, "Define this function before calling it.", diagnosticCodes.unknownFunction);
           } else if (statement.arguments.length !== fn.parameters.length) {
-            report(statement, `"${statement.name}" expects ${fn.parameters.length} argument${fn.parameters.length === 1 ? "" : "s"}, but got ${statement.arguments.length}.`, `Pass ${fn.parameters.length} value${fn.parameters.length === 1 ? "" : "s"} when calling "${statement.name}".`);
+            report(statement, `"${statement.name}" expects ${fn.parameters.length} argument${fn.parameters.length === 1 ? "" : "s"}, but got ${statement.arguments.length}.`, `Pass ${fn.parameters.length} value${fn.parameters.length === 1 ? "" : "s"} when calling "${statement.name}".`, diagnosticCodes.functionArity);
           }
           for (const argument of statement.arguments) checkExpression(argument, scope);
           break;
         }
         case "return":
           if (!inFunction) {
-            report(statement, "Return can only be used inside a function.", "Move this return into a function, or remove it.");
+            report(statement, "Return can only be used inside a function.", "Move this return into a function, or remove it.", diagnosticCodes.returnOutsideFunction);
           }
           if (statement.value) checkExpression(statement.value, scope);
           break;
@@ -284,7 +282,7 @@ export function check(program: Program): Diagnostic[] {
 export function validate(program: Program): void {
   const [diagnostic] = check(program);
   if (diagnostic) {
-    throw new MotifError(diagnostic.message, diagnostic.line, diagnostic.column, diagnostic.suggestion);
+    throw new MotifError(diagnostic.message, diagnostic.line, diagnostic.column, diagnostic.suggestion, diagnostic.code);
   }
 }
 
@@ -313,21 +311,21 @@ function checkShape(
   statement: Statement,
   name: string,
   shapes: Map<string, Statement>,
-  report: (node: { line: number; column: number }, message: string, suggestion: string) => void,
+  report: (node: { line: number; column: number }, message: string, suggestion: string, code: DiagnosticCode) => void,
 ): void {
   if (!shapes.has(name)) {
-    report(statement, `I can't find a shape or group named "${name}".`, "Check the name, or declare the shape before transforming or animating it.");
+    report(statement, `I can't find a shape or group named "${name}".`, "Check the name, or declare the shape before transforming or animating it.", diagnosticCodes.unknownShape);
   }
 }
 
 function checkPositiveLiteral(
   expression: Expression,
   label: string,
-  report: (node: { line: number; column: number }, message: string, suggestion: string) => void,
+  report: (node: { line: number; column: number }, message: string, suggestion: string, code: DiagnosticCode) => void,
   allowZero = false,
 ): void {
   if (expression.kind !== "literal" || typeof expression.value !== "number") return;
   if (expression.value < 0 || (!allowZero && expression.value === 0)) {
-    report(expression, `${label} must be ${allowZero ? "zero or greater" : "greater than zero"}.`, "Use a non-negative value.");
+    report(expression, `${label} must be ${allowZero ? "zero or greater" : "greater than zero"}.`, "Use a non-negative value.", diagnosticCodes.invalidValue);
   }
 }

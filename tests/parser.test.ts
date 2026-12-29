@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parse } from "../src/language/parser.js";
-import { MotifError } from "../src/language/errors.js";
+import { parse } from "../src/compiler-core/parser.js";
+import { MotifError } from "../src/compiler-core/errors.js";
 
 describe("parse", () => {
   it("parses all ten documented programs", () => {

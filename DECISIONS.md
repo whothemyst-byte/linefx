@@ -79,3 +79,21 @@
   PNG export uses `canvas.toBlob`. WebM recordings are five seconds and loop
   the animation timeline. No remote services, analytics, or remotely loaded
   fonts are used.
+
+## Phase 2 architecture
+
+- The portable compiler pipeline lives in `src/compiler-core/`; canvas
+  execution and standalone renderer generation live in `src/runtime/`. The
+  facade in `src/compiler-api.ts` connects them for the browser and CLI.
+- The core is type-checked with only the ES standard library and no DOM or
+  Node ambient types. It accepts source text and returns a typed IR, generated
+  JavaScript data, and a Source Map v3 object.
+- Stable diagnostics use `MOTIF-L`, `MOTIF-P`, `MOTIF-S`, and `MOTIF-R`
+  prefixes for lexing, parsing, semantic analysis, and runtime failures.
+  Codes remain stable through 1.x; messages and suggestions may be improved.
+- Recoverable lexer and parser errors are collected per run. Recovery skips
+  the malformed source line to continue producing useful diagnostics.
+- CI uses fixed, intentionally generous regression ceilings: under 500 ms
+  median to compile 500 shapes, and under 33.33 ms average to interpret a
+  500-shape mock-canvas frame. These isolate compiler/runtime overhead from
+  real browser rasterization.

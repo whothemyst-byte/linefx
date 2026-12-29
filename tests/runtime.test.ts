@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { compile } from "../src/language/compiler.js";
-import { execute } from "../src/language/runtime.js";
+import { compile } from "../src/compiler-api.js";
+import { execute } from "../src/runtime/canvas.js";
 
 function createCanvas(): { canvas: HTMLCanvasElement; calls: string[]; translations: Array<[number, number]> } {
   const calls: string[] = [];
@@ -150,8 +150,8 @@ describe("canvas runtime and compiler", () => {
     ].join("\n");
     const first = createCanvas();
     const second = createCanvas();
-    execute(first.canvas, compile(source).program);
-    execute(second.canvas, compile(source).program);
+    execute(first.canvas, compile(source).ir);
+    execute(second.canvas, compile(source).ir);
     expect(first.calls).toEqual(second.calls);
     expect(first.calls.filter((call) => call === "arc")).toHaveLength(3);
   });

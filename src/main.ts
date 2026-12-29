@@ -1,6 +1,6 @@
 import "./style.css";
-import { compile, type CompiledMotif } from "./language/compiler.js";
-import { MotifError } from "./language/errors.js";
+import { compile, type CompiledMotif } from "./compiler-api.js";
+import { isDiagnosticCode, MotifError, type Diagnostic } from "./compiler-core/errors.js";
 import orbit from "../examples/01-coral-orbit.motif?raw";
 import rectangles from "../examples/02-stacked-rectangles.motif?raw";
 import lines from "../examples/03-crossing-lines.motif?raw";
@@ -179,14 +179,35 @@ function showDiagnostic(error?: unknown): void {
     document.querySelector<HTMLElement>(".diagnostic-panel")!.classList.remove("has-error");
     return;
   }
-  const location = error instanceof MotifError || (typeof error === "object" && error !== null && "line" in error)
-    ? error as { line: number; column: number; suggestion?: string; message?: string }
-    : { line: 1, column: 1, message: error instanceof Error ? error.message : String(error) };
-  diagnosticLabel.textContent = "NEEDS A LOOK";
-  diagnosticLocation.textContent = `LINE ${location.line} · COL ${location.column}`;
-  diagnosticMessage.textContent = location.message ?? "This program couldn't be rendered.";
-  diagnosticFix.textContent = location.suggestion ? `Try this: ${location.suggestion}` : "";
+  const diagnostics: Array<Pick<Diagnostic, "code" | "line" | "column" | "message" | "suggestion">> =
+    error instanceof MotifError && error.diagnostics?.length
+      ? error.diagnostics
+      : [{
+          code: error instanceof MotifError ? error.code
+            : typeof error === "object" && error !== null && "code" in error && isDiagnosticCode(error.code)
+              ? error.code : "MOTIF-R010",
+          line: typeof error === "object" && error !== null && "line" in error
+            ? Number(error.line)
+            : 1,
+          column: typeof error === "object" && error !== null && "column" in error
+            ? Number(error.column)
+            : 1,
+          message: error instanceof Error ? error.message : String(error),
+          suggestion: typeof error === "object" && error !== null && "suggestion" in error
+            ? String(error.suggestion)
+            : "Review the source and try again.",
+        }];
+  diagnosticLabel.textContent = diagnostics.length > 1 ? `${diagnostics.length} ISSUES` : "NEEDS A LOOK";
+  diagnosticLocation.textContent = diagnostics.length > 1
+    ? "MULTIPLE DIAGNOSTICS"
+    : `LINE ${diagnostics[0]!.line} · COL ${diagnostics[0]!.column} · ${diagnostics[0]!.code}`;
+  diagnosticMessage.textContent = diagnostics.map((diagnostic) =>
+    `${diagnostic.code} · ${diagnostic.message}`).join("\n");
+  diagnosticFix.textContent = diagnostics.map((diagnostic) =>
+    `${diagnostic.line}:${diagnostic.column} · Fix: ${diagnostic.suggestion}`).join("\n");
   document.querySelector<HTMLElement>(".diagnostic-panel")!.classList.add("has-error");
+  diagnosticMessage.style.whiteSpace = "pre-line";
+  diagnosticFix.style.whiteSpace = "pre-line";
 }
 
 function setPlayback(playing: boolean): void {
