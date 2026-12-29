@@ -8,7 +8,9 @@
   },
   "scripts": {
     "test": "vitest run --passWithNoTests",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && npm run build:cli && vite build",
+    "build:cli": "tsc -p tsconfig.cli.json",
+    "motif": "node dist-cli/tools/cli.js",
     "dev": "vite"
   },
   "devDependencies": {

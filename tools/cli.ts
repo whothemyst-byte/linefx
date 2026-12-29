@@ -1,0 +1,73 @@
+#!/usr/bin/env node
+import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { compile } from "../src/language/compiler.js";
+import { MotifError } from "../src/language/errors.js";
+import { standaloneHtml } from "../src/cli/standalone.js";
+
+const usage = `Motif v1
+
+Usage:
+  motif check <file.motif>
+  motif build <file.motif> [output.html]
+
+Commands:
+  check  Parse and validate a program.
+  build  Write a standalone animated HTML file.`;
+
+export async function runCli(args: string[]): Promise<number> {
+  const [command, inputPath, outputPath] = args;
+  if (command === "--help" || command === "-h" || !command) {
+    console.log(usage);
+    return command ? 0 : 1;
+  }
+  if (command !== "check" && command !== "build") {
+    console.error(`Unknown command "${command}".`);
+    console.error(usage);
+    return 1;
+  }
+  if (!inputPath || (command === "check" && outputPath)) {
+    console.error(`Usage: motif ${command} <file.motif>${command === "build" ? " [output.html]" : ""}`);
+    return 1;
+  }
+
+  const input = path.resolve(inputPath);
+  let source: string;
+  try {
+    source = await readFile(input, "utf8");
+  } catch (error) {
+    console.error(`Cannot read "${input}": ${error instanceof Error ? error.message : String(error)}`);
+    return 1;
+  }
+
+  try {
+    const compiled = compile(source);
+    if (command === "check") {
+      console.log(`OK ${path.relative(process.cwd(), input) || path.basename(input)}`);
+      return 0;
+    }
+    const output = outputPath
+      ? path.resolve(outputPath)
+      : path.join(path.dirname(input), `${path.basename(input, path.extname(input))}.html`);
+    if (output === input) {
+      console.error("The output file can't be the same as the source file.");
+      return 1;
+    }
+    await writeFile(output, standaloneHtml(path.basename(output, path.extname(output)), compiled.javascript), "utf8");
+    console.log(`Built ${output}`);
+    return 0;
+  } catch (error) {
+    if (error instanceof MotifError) {
+      console.error(`${input}:${error.line}:${error.column}: ${error.message}`);
+      console.error(`  Fix: ${error.suggestion}`);
+    } else {
+      console.error(`Motif ${command} failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    return 1;
+  }
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  process.exitCode = await runCli(process.argv.slice(2));
+}
