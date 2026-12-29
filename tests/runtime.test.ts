@@ -11,6 +11,7 @@ function createCanvas(): {
   gradients: Array<{ kind: "linear" | "radial"; values: number[] }>;
   gradientStops: Array<[number, string]>;
   fillRules: Array<string | undefined>;
+  styles: Array<[string, unknown]>;
 } {
   const calls: string[] = [];
   const translations: Array<[number, number]> = [];
@@ -18,6 +19,7 @@ function createCanvas(): {
   const gradients: Array<{ kind: "linear" | "radial"; values: number[] }> = [];
   const gradientStops: Array<[number, string]> = [];
   const fillRules: Array<string | undefined> = [];
+  const styles: Array<[string, unknown]> = [];
   const context = new Proxy({} as CanvasRenderingContext2D, {
     get(_target, key) {
       if (key === "translate") {
@@ -66,8 +68,11 @@ function createCanvas(): {
       }
       return undefined;
     },
-    set(_target, key) {
-      if (key === "fillStyle" || key === "strokeStyle") calls.push(String(key));
+    set(_target, key, value) {
+      if (key === "fillStyle" || key === "strokeStyle") {
+        calls.push(String(key));
+        styles.push([String(key), value]);
+      }
       return true;
     },
   });
@@ -76,7 +81,7 @@ function createCanvas(): {
     height: 0,
     getContext: () => context,
   } as unknown as HTMLCanvasElement;
-  return { canvas, calls, translations, arcRadii, gradients, gradientStops, fillRules };
+  return { canvas, calls, translations, arcRadii, gradients, gradientStops, fillRules, styles };
 }
 
 describe("canvas runtime and compiler", () => {
@@ -422,6 +427,56 @@ describe("canvas runtime and compiler", () => {
     expect(first.calls.filter((call) => call === "arc")).toHaveLength(3);
   });
 
+  it("runs pure math and color standard-library functions deterministically", () => {
+    const math = [
+      "canvas 100 100",
+      "circle abs at center size abs(-10)",
+      "circle min at center size min(8, 12)",
+      "circle max at center size max(8, 12)",
+      "circle clamp at center size clamp(20, 10, 14)",
+      "circle floor at center size floor(2.9)",
+      "circle ceil at center size ceil(2.1)",
+      "circle round at center size round(2.5)",
+      "circle sqrt at center size sqrt(9)",
+      "circle sin at center size sin(90)",
+      "circle cos at center size 10 + cos(180) * 2",
+      "circle lerp at center size lerp(10, 20, 0.25)",
+    ].join("\n");
+    const mathCanvas = createCanvas();
+    execute(mathCanvas.canvas, compile(math).ir);
+    expect(mathCanvas.arcRadii).toEqual([5, 4, 6, 7, 1, 1.5, 1.5, 1.5, 0.5, 4, 6.25]);
+
+    const color = [
+      "canvas 100 100",
+      "let a be rgb(255, 127, 0)",
+      "let b be hsl(0, 100, 50)",
+      "let c be mix(coral, gold, 0.5)",
+      "let d be mix(rebeccapurple, white, 0.5)",
+      "let e be lighten(coral, 0.1)",
+      "let f be darken(coral, 0.1)",
+      "circle a at center size 10 color a",
+      "circle b at center size 10 color b",
+      "circle c at center size 10 color c",
+      "circle d at center size 10 color d",
+      "circle e at center size 10 color e",
+      "circle f at center size 10 color f",
+    ].join("\n");
+    const colorCanvas = createCanvas();
+    execute(colorCanvas.canvas, compile(color).ir);
+    expect(colorCanvas.styles.filter(([key]) => key === "fillStyle").map(([, value]) => value))
+      .toEqual(["#ff7f00", "#ff0000", "#ffab28", "#b399cc", "#ffa483", "#ff5a1d"]);
+  });
+
+  it("validates standard-library ranges at runtime", () => {
+    const { canvas } = createCanvas();
+    expect(() => compile("canvas 100 100\nlet x be -1\ncircle dot at center size sqrt(x)").render(canvas))
+      .toThrow(/Square root input must be non-negative/);
+    expect(() => compile("canvas 100 100\nlet x be 300\ncircle dot at center size rgb(x, 0, 0)").render(canvas))
+      .toThrow(/RGB red must be from 0 to 255/);
+    expect(() => compile("canvas 100 100\nlet t be 2\ncircle dot at center size mix(coral, gold, t)").render(canvas))
+      .toThrow(/Mix t must be from 0 to 1/);
+  });
+
   it("bounds program execution and reports a useful runtime error", () => {
     const { canvas } = createCanvas();
     const compiled = compile("canvas 20 20\nrepeat 10000 times\n  repeat 10000 times\n  end\nend");
@@ -465,7 +520,7 @@ describe("canvas runtime and compiler", () => {
 
   it("compiles and renders each documented example", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
-    expect(examples).toHaveLength(20);
+    expect(examples).toHaveLength(21);
     for (const example of examples) {
       if (example === "brand.motif" || example === "14-modules.motif") continue;
       const source = readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8");

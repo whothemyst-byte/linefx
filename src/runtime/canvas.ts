@@ -14,6 +14,47 @@ const neutralKeys = {
   forEach: (): void => undefined,
   [Symbol.iterator]: (): IterableIterator<string> => emptyIterator<string>(),
 } as unknown as ReadonlySet<string>;
+
+const cssNamedRgb: Record<string, string> = {
+  aliceblue: "F0F8FF", antiquewhite: "FAEBD7", aqua: "00FFFF", aquamarine: "7FFFD4",
+  azure: "F0FFFF", beige: "F5F5DC", bisque: "FFE4C4", black: "000000",
+  blanchedalmond: "FFEBCD", blue: "0000FF", blueviolet: "8A2BE2", brown: "A52A2A",
+  burlywood: "DEB887", cadetblue: "5F9EA0", chartreuse: "7FFF00", chocolate: "D2691E",
+  coral: "FF7F50", cornflowerblue: "6495ED", cornsilk: "FFF8DC", crimson: "DC143C",
+  cyan: "00FFFF", darkblue: "00008B", darkcyan: "008B8B", darkgoldenrod: "B8860B",
+  darkgray: "A9A9A9", darkgreen: "006400", darkgrey: "A9A9A9", darkkhaki: "BDB76B",
+  darkmagenta: "8B008B", darkolivegreen: "556B2F", darkorange: "FF8C00", darkorchid: "9932CC",
+  darkred: "8B0000", darksalmon: "E9967A", darkseagreen: "8FBC8F", darkslateblue: "483D8B",
+  darkslategray: "2F4F4F", darkslategrey: "2F4F4F", darkturquoise: "00CED1", darkviolet: "9400D3",
+  deeppink: "FF1493", deepskyblue: "00BFFF", dimgray: "696969", dimgrey: "696969",
+  dodgerblue: "1E90FF", firebrick: "B22222", floralwhite: "FFFAF0", forestgreen: "228B22",
+  fuchsia: "FF00FF", gainsboro: "DCDCDC", ghostwhite: "F8F8FF", gold: "FFD700",
+  goldenrod: "DAA520", gray: "808080", green: "008000", greenyellow: "ADFF2F",
+  grey: "808080", honeydew: "F0FFF0", hotpink: "FF69B4", indianred: "CD5C5C",
+  indigo: "4B0082", ivory: "FFFFF0", khaki: "F0E68C", lavender: "E6E6FA",
+  lavenderblush: "FFF0F5", lawngreen: "7CFC00", lemonchiffon: "FFFACD", lightblue: "ADD8E6",
+  lightcoral: "F08080", lightcyan: "E0FFFF", lightgoldenrodyellow: "FAFAD2", lightgray: "D3D3D3",
+  lightgreen: "90EE90", lightgrey: "D3D3D3", lightpink: "FFB6C1", lightsalmon: "FFA07A",
+  lightseagreen: "20B2AA", lightskyblue: "87CEFA", lightslategray: "778899", lightslategrey: "778899",
+  lightsteelblue: "B0C4DE", lightyellow: "FFFFE0", lime: "00FF00", limegreen: "32CD32",
+  linen: "FAF0E6", magenta: "FF00FF", maroon: "800000", mediumaquamarine: "66CDAA",
+  mediumblue: "0000CD", mediumorchid: "BA55D3", mediumpurple: "9370DB", mediumseagreen: "3CB371",
+  mediumslateblue: "7B68EE", mediumspringgreen: "00FA9A", mediumturquoise: "48D1CC",
+  mediumvioletred: "C71585", midnightblue: "191970", mintcream: "F5FFFA", mistyrose: "FFE4E1",
+  moccasin: "FFE4B5", navajowhite: "FFDEAD", navy: "000080", oldlace: "FDF5E6",
+  olive: "808000", olivedrab: "6B8E23", orange: "FFA500", orangered: "FF4500",
+  orchid: "DA70D6", palegoldenrod: "EEE8AA", palegreen: "98FB98", paleturquoise: "AFEEEE",
+  palevioletred: "DB7093", papayawhip: "FFEFD5", peachpuff: "FFDAB9", peru: "CD853F",
+  pink: "FFC0CB", plum: "DDA0DD", powderblue: "B0E0E6", purple: "800080",
+  rebeccapurple: "663399", red: "FF0000", rosybrown: "BC8F8F", royalblue: "4169E1",
+  saddlebrown: "8B4513", salmon: "FA8072", sandybrown: "F4A460", seagreen: "2E8B57",
+  seashell: "FFF5EE", sienna: "A0522D", silver: "C0C0C0", skyblue: "87CEEB",
+  slateblue: "6A5ACD", slategray: "708090", slategrey: "708090", snow: "FFFAFA",
+  springgreen: "00FF7F", steelblue: "4682B4", tan: "D2B48C", teal: "008080",
+  thistle: "D8BFD8", tomato: "FF6347", turquoise: "40E0D0", violet: "EE82EE",
+  wheat: "F5DEB3", white: "FFFFFF", whitesmoke: "F5F5F5", yellow: "FFFF00",
+  yellowgreen: "9ACD32",
+};
 export const NEUTRAL_INPUT_SNAPSHOT: InputSnapshot = Object.freeze({
   mouse: Object.freeze({ x: 0, y: 0 }),
   keys: neutralKeys,
@@ -204,6 +245,68 @@ export function execute(
     if (!Number.isFinite(value)) fail(node, `${label} must be a finite number.`, "Use a finite numeric value.", "MOTIF-R003");
     return value;
   };
+  const rangeNumber = (value: Value, node: { line: number; column: number }, label: string, min: number, max: number): number => {
+    const result = number(value, node, label);
+    if (result < min || result > max) {
+      fail(node, `${label} must be from ${min} to ${max}.`, `Use a finite number from ${min} to ${max}.`, "MOTIF-R021");
+    }
+    return result;
+  };
+  const parseColor = (value: Value, node: { line: number; column: number }): { r: number; g: number; b: number; a: number } => {
+    if (typeof value !== "string") return fail(node, "A color helper received a non-string color.", "Use a named CSS color, hex color, or color constructor result.", "MOTIF-R022");
+    const text = value;
+    const lower = text.toLowerCase();
+    if (lower === "transparent") return { r: 0, g: 0, b: 0, a: 0 };
+    const named = cssNamedRgb[lower];
+    const hex = named ?? (text.startsWith("#") ? text.slice(1) : "");
+    if (/^(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(hex)) {
+      const expanded = hex.length <= 4 ? [...hex].map((digit) => digit + digit).join("") : hex;
+      return {
+        r: parseInt(expanded.slice(0, 2), 16),
+        g: parseInt(expanded.slice(2, 4), 16),
+        b: parseInt(expanded.slice(4, 6), 16),
+        a: expanded.length === 8 ? parseInt(expanded.slice(6, 8), 16) / 255 : 1,
+      };
+    }
+    return fail(node, `The color "${text}" isn't a supported color value.`, "Use a standard CSS name, a 3/4/6/8-digit hex color, or a color constructor result.", "MOTIF-R022");
+  };
+  const channelHex = (channel: number): string => Math.round(channel).toString(16).padStart(2, "0");
+  const canonicalColor = (r: number, g: number, b: number, a = 1): string =>
+    `#${channelHex(r)}${channelHex(g)}${channelHex(b)}${a === 1 ? "" : channelHex(a * 255)}`;
+  const rgbToHsl = (r: number, g: number, b: number): [number, number, number] => {
+    const red = r / 255, green = g / 255, blue = b / 255;
+    const max = Math.max(red, green, blue), min = Math.min(red, green, blue);
+    let hue = 0, saturation = 0;
+    const lightness = (max + min) / 2;
+    if (max !== min) {
+      const delta = max - min;
+      saturation = lightness > 0.5 ? delta / (2 - max - min) : delta / (max + min);
+      if (max === red) hue = ((green - blue) / delta + (green < blue ? 6 : 0)) * 60;
+      else if (max === green) hue = ((blue - red) / delta + 2) * 60;
+      else hue = ((red - green) / delta + 4) * 60;
+    }
+    return [hue, saturation * 100, lightness * 100];
+  };
+  const hslToRgb = (h: number, s: number, l: number): [number, number, number] => {
+    const hue = ((h % 360) + 360) % 360 / 360;
+    const saturation = s / 100, lightness = l / 100;
+    if (saturation === 0) {
+      const channel = lightness * 255;
+      return [channel, channel, channel];
+    }
+    const q = lightness < 0.5 ? lightness * (1 + saturation) : lightness + saturation - lightness * saturation;
+    const p = 2 * lightness - q;
+    const hueChannel = (offset: number): number => {
+      let t = hue + offset;
+      if (t < 0) t += 1;
+      if (t > 1) t -= 1;
+      if (t < 1 / 6) return p + (q - p) * 6 * t;
+      if (t < 1 / 2) return q;
+      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    };
+    return [hueChannel(1 / 3) * 255, hueChannel(0) * 255, hueChannel(-1 / 3) * 255];
+  };
   const expression = (node: Expression, depth = 0): Value => {
     switch (node.kind) {
       case "literal":
@@ -308,6 +411,56 @@ export function execute(
     }
     if (name.toLowerCase() === "noise") {
       return noise(number(values[0]!, node, "Noise input"), values.length > 1 ? number(values[1]!, node, "Noise input") : 0);
+    }
+    const lower = name.toLowerCase();
+    const numeric = (index: number, label: string): number => number(values[index]!, node, label);
+    if (lower === "abs") return Math.abs(numeric(0, "Abs input"));
+    if (lower === "min") return Math.min(numeric(0, "Min input"), numeric(1, "Min input"));
+    if (lower === "max") return Math.max(numeric(0, "Max input"), numeric(1, "Max input"));
+    if (lower === "clamp") {
+      const value = numeric(0, "Clamp value"), minimum = numeric(1, "Clamp minimum"), maximum = numeric(2, "Clamp maximum");
+      if (minimum > maximum) fail(node, "Clamp minimum is greater than its maximum.", "Use a minimum that is no greater than the maximum.", "MOTIF-R021");
+      return Math.min(Math.max(value, minimum), maximum);
+    }
+    if (lower === "floor") return Math.floor(numeric(0, "Floor input"));
+    if (lower === "ceil") return Math.ceil(numeric(0, "Ceil input"));
+    if (lower === "round") return Math.round(numeric(0, "Round input"));
+    if (lower === "sqrt") {
+      const value = numeric(0, "Square root input");
+      if (value < 0) fail(node, "Square root input must be non-negative.", "Use a finite number from 0 upward.", "MOTIF-R021");
+      return Math.sqrt(value);
+    }
+    if (lower === "sin") return Math.sin(numeric(0, "Sine degrees") * Math.PI / 180);
+    if (lower === "cos") return Math.cos(numeric(0, "Cosine degrees") * Math.PI / 180);
+    if (lower === "lerp") {
+      const t = rangeNumber(values[2]!, node, "Lerp t", 0, 1);
+      return numeric(0, "Lerp start") + (numeric(1, "Lerp end") - numeric(0, "Lerp start")) * t;
+    }
+    if (lower === "rgb") {
+      const r = rangeNumber(values[0]!, node, "RGB red", 0, 255), g = rangeNumber(values[1]!, node, "RGB green", 0, 255), b = rangeNumber(values[2]!, node, "RGB blue", 0, 255);
+      return canonicalColor(r, g, b);
+    }
+    if (lower === "hsl") {
+      const h = rangeNumber(values[0]!, node, "HSL hue", 0, 360), s = rangeNumber(values[1]!, node, "HSL saturation", 0, 100), l = rangeNumber(values[2]!, node, "HSL lightness", 0, 100);
+      const [r, g, b] = hslToRgb(h, s, l);
+      return canonicalColor(r, g, b);
+    }
+    if (lower === "mix" || lower === "lighten" || lower === "darken") {
+      const colorA = parseColor(values[0]!, node);
+      if (lower === "mix") {
+        const colorB = parseColor(values[1]!, node), t = rangeNumber(values[2]!, node, "Mix t", 0, 1);
+        return canonicalColor(
+          colorA.r + (colorB.r - colorA.r) * t,
+          colorA.g + (colorB.g - colorA.g) * t,
+          colorA.b + (colorB.b - colorA.b) * t,
+          colorA.a + (colorB.a - colorA.a) * t,
+        );
+      }
+      const amount = rangeNumber(values[1]!, node, `${lower === "lighten" ? "Lighten" : "Darken"} amount`, 0, 1);
+      const [h, s, l] = rgbToHsl(colorA.r, colorA.g, colorA.b);
+      const adjusted = lower === "lighten" ? Math.min(100, l + amount * 100) : Math.max(0, l - amount * 100);
+      const [r, g, b] = hslToRgb(h, s, adjusted);
+      return canonicalColor(r, g, b, colorA.a);
     }
     const fn = functions.get(name);
     if (!fn) return name;

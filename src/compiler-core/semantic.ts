@@ -12,9 +12,33 @@ const namedColors = new Set(
   `aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen transparent`.split(" "),
 );
 
-const builtins = new Map([
-  ["random", { min: 0, max: 2 }],
-  ["noise", { min: 1, max: 2 }],
+interface BuiltinDefinition {
+  min: number;
+  max: number;
+  usage: string;
+  ranges?: Array<{ min: number; max: number }>;
+  ordered?: [number, number];
+}
+
+const builtins = new Map<string, BuiltinDefinition>([
+  ["random", { min: 0, max: 2, usage: "Use random(), random(max), or random(min, max)." }],
+  ["noise", { min: 1, max: 2, usage: "Use noise(x) or noise(x, y)." }],
+  ["abs", { min: 1, max: 1, usage: "Use abs(value)." }],
+  ["min", { min: 2, max: 2, usage: "Use min(a, b)." }],
+  ["max", { min: 2, max: 2, usage: "Use max(a, b)." }],
+  ["clamp", { min: 3, max: 3, usage: "Use clamp(value, minimum, maximum).", ordered: [1, 2] }],
+  ["floor", { min: 1, max: 1, usage: "Use floor(value)." }],
+  ["ceil", { min: 1, max: 1, usage: "Use ceil(value)." }],
+  ["round", { min: 1, max: 1, usage: "Use round(value)." }],
+  ["sqrt", { min: 1, max: 1, usage: "Use sqrt(value).", ranges: [{ min: 0, max: Infinity }] }],
+  ["sin", { min: 1, max: 1, usage: "Use sin(degrees)." }],
+  ["cos", { min: 1, max: 1, usage: "Use cos(degrees)." }],
+  ["lerp", { min: 3, max: 3, usage: "Use lerp(a, b, t).", ranges: [undefined as never, undefined as never, { min: 0, max: 1 }] }],
+  ["rgb", { min: 3, max: 3, usage: "Use rgb(r, g, b).", ranges: [{ min: 0, max: 255 }, { min: 0, max: 255 }, { min: 0, max: 255 }] }],
+  ["hsl", { min: 3, max: 3, usage: "Use hsl(h, s, l).", ranges: [{ min: 0, max: 360 }, { min: 0, max: 100 }, { min: 0, max: 100 }] }],
+  ["mix", { min: 3, max: 3, usage: "Use mix(a, b, t).", ranges: [undefined as never, undefined as never, { min: 0, max: 1 }] }],
+  ["lighten", { min: 2, max: 2, usage: "Use lighten(color, amount).", ranges: [undefined as never, { min: 0, max: 1 }] }],
+  ["darken", { min: 2, max: 2, usage: "Use darken(color, amount).", ranges: [undefined as never, { min: 0, max: 1 }] }],
 ]);
 
 export function check(program: Program): Diagnostic[] {
@@ -170,13 +194,43 @@ export function check(program: Program): Diagnostic[] {
         const builtin = builtins.get(expression.name.toLowerCase());
         const fn = functions.get(expression.name);
         if (!builtin && !fn) {
-          report(expression, `I can't find a function named "${expression.name}".`, "Define the function first, or use random() or noise() for built-in variation.", diagnosticCodes.unknownFunction);
+          report(expression, `I can't find a function named "${expression.name}".`, "Define the function first, or use a documented standard-library function.", diagnosticCodes.unknownFunction);
         } else if (builtin && (expression.arguments.length < builtin.min || expression.arguments.length > builtin.max)) {
-          report(expression, `"${expression.name}" got the wrong number of arguments.`, expression.name.toLowerCase() === "random" ? "Use random(), random(max), or random(min, max)." : "Use noise(x) or noise(x, y).", diagnosticCodes.builtinArity);
+          report(expression, `"${expression.name}" got the wrong number of arguments.`, builtin.usage, diagnosticCodes.builtinArity);
         } else if (fn && expression.arguments.length !== fn.parameters.length) {
           report(expression, `"${expression.name}" expects ${fn.parameters.length} argument${fn.parameters.length === 1 ? "" : "s"}, but got ${expression.arguments.length}.`, `Pass ${fn.parameters.length} value${fn.parameters.length === 1 ? "" : "s"} when calling "${expression.name}".`, diagnosticCodes.functionArity);
         }
-        for (const argument of expression.arguments) checkExpression(argument, scope, allowColor, allowTimeFrame, allowGradient);
+        for (let index = 0; index < expression.arguments.length; index++) {
+          const argument = expression.arguments[index]!;
+          const range = builtin?.ranges?.[index];
+          if (range && argument.kind === "literal" && typeof argument.value === "number" &&
+              (argument.value < range.min || argument.value > range.max)) {
+            report(argument, `"${expression.name}" argument ${index + 1} is outside its supported range.`, `Use a finite number from ${range.min} to ${range.max}.`, diagnosticCodes.invalidValue);
+          }
+          if (range && argument.kind === "unary" && argument.operand.kind === "literal" &&
+              typeof argument.operand.value === "number") {
+            const value = argument.operator === "-" ? -argument.operand.value : argument.operand.value;
+            if (value < range.min || value > range.max) {
+              report(argument, `"${expression.name}" argument ${index + 1} is outside its supported range.`, `Use a finite number from ${range.min} to ${range.max}.`, diagnosticCodes.invalidValue);
+            }
+          }
+          if (builtin?.ordered && index === builtin.ordered[1]) {
+            const minimum = expression.arguments[builtin.ordered[0]!]!;
+            const maximum = argument;
+            const staticMinimum = minimum.kind === "literal" && typeof minimum.value === "number" ? minimum.value
+              : minimum.kind === "unary" && minimum.operand.kind === "literal" && typeof minimum.operand.value === "number"
+                ? (minimum.operator === "-" ? -minimum.operand.value : minimum.operand.value) : undefined;
+            const staticMaximum = maximum.kind === "literal" && typeof maximum.value === "number" ? maximum.value
+              : maximum.kind === "unary" && maximum.operand.kind === "literal" && typeof maximum.operand.value === "number"
+                ? (maximum.operator === "-" ? -maximum.operand.value : maximum.operand.value) : undefined;
+            if (staticMinimum !== undefined && staticMaximum !== undefined && staticMinimum > staticMaximum) {
+              report(argument, `"${expression.name}" minimum is greater than its maximum.`, "Use a minimum that is no greater than the maximum.", diagnosticCodes.invalidValue);
+            }
+          }
+          const colorBuiltin = ["mix", "lighten", "darken"].includes(expression.name.toLowerCase());
+          if (colorBuiltin && argument.kind === "identifier" && namedColors.has(argument.name.toLowerCase())) continue;
+          checkExpression(argument, scope, allowColor, allowTimeFrame, allowGradient);
+        }
         return;
       }
       case "list":
@@ -249,7 +303,10 @@ export function check(program: Program): Diagnostic[] {
           if (statement.name.toLowerCase() === "time" || statement.name.toLowerCase() === "frame") {
             report(statement, `The name "${statement.name}" is read-only.`, "Use a different variable name; time and frame are built-in read-only values.", diagnosticCodes.readOnlyTimeFrame);
           }
-          checkExpression(statement.value, scope);
+          if (!(statement.value.kind === "identifier" &&
+              namedColors.has(statement.value.name.toLowerCase()))) {
+            checkExpression(statement.value, scope);
+          }
           if (declaredHere.has(statement.name)) {
             report(statement, `The variable "${statement.name}" is already declared in this block.`, "Use a different name or update it with set.", diagnosticCodes.duplicateVariable);
           }

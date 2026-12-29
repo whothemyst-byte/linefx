@@ -221,6 +221,31 @@ circle button at center size diameter color coral
 
 Use `call functionName(arguments)` for a function whose result you don't need.
 
+### Standard library: math and color
+
+Pure numeric helpers include `abs`, `min`, `max`, `clamp`, `floor`, `ceil`,
+`round`, `sqrt`, `sin`, `cos`, and `lerp`. Trigonometric inputs are degrees.
+`sqrt` is non-negative, `clamp` requires its minimum to be no greater than
+its maximum, and `lerp` `t` ranges from 0 to 1.
+
+```motif
+let ring be clamp(140 + sin(45) * 40, 120, 200)
+let midpoint be lerp(10, 20, 0.25)
+```
+
+Pure color helpers include `rgb`, `hsl`, `mix`, `lighten`, and `darken`.
+RGB channels are 0–255; HSL hue is 0–360 and saturation/lightness are
+0–100. `mix` `t` and lighten/darken amounts are 0–1. Color inputs accept
+standard CSS names, hex values, or color-helper results. `mix` interpolates
+encoded sRGB channels. Outputs are canonical lower-case CSS hex colors.
+
+```motif
+let tint be mix(coral, gold, 0.5)
+let bright be lighten(tint, 0.12)
+let dark be darken(rebeccapurple, 0.15)
+circle badge at center size 120 color bright
+```
+
 ### 7. Reuse a component
 
 Components declare reusable groups with named parameters. A placement creates

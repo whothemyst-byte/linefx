@@ -205,6 +205,25 @@ An unbounded `loop forever` has a one-second cycle when it contains no
 animations. Drawing loops and recursive calls have a runtime instruction
 budget and cannot block the browser indefinitely.
 
+## Standard library
+
+Pure numeric built-ins are `abs(value)`, `min(a, b)`, `max(a, b)`,
+`clamp(value, minimum, maximum)`, `floor(value)`, `ceil(value)`,
+`round(value)`, `sqrt(value)`, `sin(degrees)`, `cos(degrees)`, and
+`lerp(a, b, t)`. Trigonometric inputs are degrees. `sqrt` requires a
+non-negative finite value. `clamp` requires `minimum <= maximum`. `lerp`
+uses `t` from 0 to 1. All numeric inputs are finite.
+
+Pure color built-ins are `rgb(r, g, b)`, `hsl(h, s, l)`, `mix(a, b, t)`,
+`lighten(color, amount)`, and `darken(color, amount)`. RGB channels range
+from 0 to 255. HSL hue ranges from 0 to 360, saturation and lightness from
+0 to 100. `mix` `t`, `lighten` amount, and `darken` amount range from 0 to
+1. Color inputs may be standard CSS names, 3/4/6/8-digit hex values, or
+results of color constructors/helpers. `mix` interpolates encoded sRGB
+channels directly. `lighten` and `darken` adjust HSL lightness by percentage
+points (`0.1` adds or subtracts 10 points). Outputs are canonical lower-case
+CSS hex colors, with an 8-digit alpha hex when alpha is not opaque.
+
 Variables hold numbers, strings, or booleans and are dynamically typed. A
 variable declared with `let` belongs to its current block and is visible in
 nested blocks, but not after that block ends. `set` updates the nearest

@@ -71,6 +71,8 @@ export const diagnosticCodes = {
   runtimeInvalidGradientColor: "MOTIF-R018",
   runtimeInvalidGradientCoordinate: "MOTIF-R019",
   runtimeMissingAsset: "MOTIF-R020",
+  runtimeBuiltinRange: "MOTIF-R021",
+  runtimeInvalidColor: "MOTIF-R022",
 } as const;
 
 export type DiagnosticCode = typeof diagnosticCodes[keyof typeof diagnosticCodes];

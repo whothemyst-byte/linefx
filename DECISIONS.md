@@ -169,6 +169,22 @@
   values. Rendering at a given time and frame rate is deterministic across
   display refresh rates.
 
+## Phase 3 standard library
+
+- The approved Phase 1 math/color slice adds only the documented pure
+  `abs`, `min`, `max`, `clamp`, `floor`, `ceil`, `round`, `sqrt`, `sin`,
+  `cos`, `lerp`, `rgb`, `hsl`, `mix`, `lighten`, and `darken` built-ins.
+- Trigonometric inputs are degrees. Numeric inputs are finite. `sqrt`
+  requires a non-negative value, `clamp` requires minimum <= maximum, and
+  `lerp` t is 0–1. RGB channels are 0–255, HSL hue is 0–360,
+  saturation/lightness are 0–100, and mix/lighten/darken amounts are 0–1.
+- Color helpers accept complete standard CSS names, 3/4/6/8-digit hex colors,
+  and helper results. `mix` interpolates encoded sRGB channels directly.
+  `lighten`/`darken` adjust HSL lightness by percentage points. Outputs are
+  canonical lower-case CSS hex, using 8-digit alpha hex when alpha is not
+  opaque. The complete CSS named-color RGB table is embedded and deterministic,
+  with no host canvas or CSS parser dependency.
+
 ## Phase 3 mouse and keyboard input
 
 - `mouse x` and `mouse y` are contextual input expressions; `mouse` remains

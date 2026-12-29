@@ -1,0 +1,14 @@
+canvas 640 640
+background midnightblue
+let ring be 140 + sin(45) * 40
+let tint be mix(coral, gold, 0.5)
+let bright be lighten(tint, 0.12)
+let dark be darken(rebeccapurple, 0.15)
+circle halo at center size clamp(ring, 120, 200) color bright
+circle core at center size 90 color dark
+for i from 0 to 11
+  let angle be i * 30
+  let x be 320 + cos(angle) * 220
+  let y be 320 + sin(angle) * 220
+  circle dot at x y size 24 color mix(coral, gold, i / 11)
+end

@@ -171,4 +171,17 @@ describe("semantic checks", () => {
       "Return can only be used inside a function.",
     ]);
   });
+
+  it("checks standard-library arity and literal ranges", () => {
+    expect(check(parse("canvas 100 100\nlet x be abs(-2)"))).toEqual([]);
+    expect(check(parse("canvas 100 100\nlet x be abs()"))[0]?.code).toBe("MOTIF-S011");
+    expect(check(parse("canvas 100 100\nlet x be sqrt(-1)"))[0]?.code).toBe("MOTIF-S016");
+    expect(check(parse("canvas 100 100\nlet x be rgb(300, 0, 0)"))[0]?.code).toBe("MOTIF-S016");
+    expect(check(parse("canvas 100 100\nlet x be hsl(0, 101, 50)"))[0]?.code).toBe("MOTIF-S016");
+    expect(check(parse("canvas 100 100\nlet x be mix(coral, gold, 2)"))[0]?.code).toBe("MOTIF-S016");
+    expect(check(parse("canvas 100 100\nlet x be lighten(coral, 2)"))[0]?.code).toBe("MOTIF-S016");
+    expect(check(parse("canvas 100 100\nlet x be clamp(5, 10, 0)"))[0]?.code).toBe("MOTIF-S016");
+    expect(check(parse("canvas 100 100\nlet x be lerp(0, 1, 2)"))[0]?.code).toBe("MOTIF-S016");
+    expect(check(parse("canvas 100 100\nlet c be coral\nlet x be mix(c, gold, 0.5)"))).toEqual([]);
+  });
 });

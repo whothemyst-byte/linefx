@@ -21,6 +21,7 @@ import inputExample from "../examples/16-input.motif?raw";
 import gradientExample from "../examples/17-gradients.motif?raw";
 import imageExample from "../examples/18-images.motif?raw";
 import pathExample from "../examples/19-paths.motif?raw";
+import stdlibExample from "../examples/20-stdlib.motif?raw";
 import posterDataUrl from "../assets/poster.webp?inline";
 import brandModule from "../examples/brand.motif?raw";
 
@@ -44,6 +45,7 @@ const examples = [
   { title: "Gradient sunset", tag: "COLOR", source: gradientExample },
   { title: "Local poster", tag: "IMAGES", source: imageExample },
   { title: "Curved ribbon", tag: "PATHS", source: pathExample },
+  { title: "Math and color", tag: "STDLIB", source: stdlibExample },
 ];
 
 const app = document.querySelector<HTMLDivElement>("#app")!;
@@ -219,7 +221,7 @@ function highlightSource(source: string): string {
       const kind = value.startsWith('"') ? "string"
         : value.startsWith("#") ? "color-token"
           : /^\d|\.\d/.test(value) ? "number-token"
-            : ["random", "noise"].includes(lower) ? "builtin"
+            : ["random", "noise", "abs", "min", "max", "clamp", "floor", "ceil", "round", "sqrt", "sin", "cos", "lerp", "rgb", "hsl", "mix", "lighten", "darken"].includes(lower) ? "builtin"
               : ["true", "false"].includes(lower) ? "boolean-token"
                 : keywords.has(lower) ? "keyword" : "identifier-token";
       output += `<span class="tok-${kind}">${escapeHtml(value)}</span>`;

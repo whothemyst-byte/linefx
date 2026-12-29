@@ -78,3 +78,5 @@ removed during the 1.x line; new codes may be added in compatible releases.
 | `MOTIF-R018` | Runtime | Gradient stop color is invalid. |
 | `MOTIF-R019` | Runtime | Gradient coordinate is invalid. |
 | `MOTIF-R020` | Runtime | Referenced image asset is missing from the runtime asset map. |
+| `MOTIF-R021` | Runtime | Standard-library numeric value is outside its documented range. |
+| `MOTIF-R022` | Runtime | Standard-library color value is invalid. |
