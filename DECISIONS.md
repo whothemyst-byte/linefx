@@ -33,4 +33,6 @@
   accent, with the canvas and source as the primary tools rather than a landing
   page.
 - WebM export uses the browser's `canvas.captureStream` and `MediaRecorder`;
-  PNG export uses `canvas.toBlob`. No remote services or analytics are used.
+  PNG export uses `canvas.toBlob`. WebM recordings are five seconds and loop
+  the animation timeline. No remote services, analytics, or remotely loaded
+  fonts are used.

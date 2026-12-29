@@ -1,0 +1,392 @@
+import "./style.css";
+import { compile, type CompiledMotif } from "./language/compiler.js";
+import { MotifError } from "./language/errors.js";
+import orbit from "../examples/01-coral-orbit.motif?raw";
+import rectangles from "../examples/02-stacked-rectangles.motif?raw";
+import lines from "../examples/03-crossing-lines.motif?raw";
+import flower from "../examples/04-polygon-flower.motif?raw";
+import titleCard from "../examples/05-centered-title.motif?raw";
+import dots from "../examples/06-repeated-dots.motif?raw";
+import grid from "../examples/07-numbered-grid.motif?raw";
+import conditional from "../examples/08-conditional-color.motif?raw";
+import functionExample from "../examples/09-reusable-function.motif?raw";
+import random from "../examples/10-seeded-variation.motif?raw";
+
+const examples = [
+  { title: "Coral orbit", tag: "ANIMATION", source: orbit },
+  { title: "Stacked rectangles", tag: "SHAPES", source: rectangles },
+  { title: "Crossing lines", tag: "SHAPES", source: lines },
+  { title: "Polygon flower", tag: "SHAPES", source: flower },
+  { title: "Centered title", tag: "TYPE", source: titleCard },
+  { title: "Repeated dots", tag: "LOOPS", source: dots },
+  { title: "Numbered grid", tag: "LOOPS", source: grid },
+  { title: "Conditional color", tag: "LOGIC", source: conditional },
+  { title: "Reusable function", tag: "FUNCTIONS", source: functionExample },
+  { title: "Seeded variation", tag: "RANDOM", source: random },
+];
+
+const app = document.querySelector<HTMLDivElement>("#app")!;
+app.innerHTML = `
+  <header class="topbar">
+    <a class="wordmark" href="#" aria-label="Motif home">motif<span class="wordmark-dot">.</span></a>
+    <div class="topbar-center"><span class="live-pip"></span><span>THE MOTION LANGUAGE</span><i></i><span>V 1.0</span></div>
+    <div class="topbar-actions"><span class="local-badge">LOCAL BY DESIGN</span></div>
+  </header>
+  <main class="workbench">
+    <aside class="library">
+      <div class="library-heading"><span class="eyebrow">YOUR MATERIALS</span><span class="library-count">10</span></div>
+      <div class="library-title">Examples</div>
+      <nav class="example-list" aria-label="Example programs"></nav>
+      <div class="library-note"><span class="note-mark">↳</span><span>Every shape starts<br>as a few good lines.</span></div>
+      <div class="library-foot"><span>NO SETUP REQUIRED</span><span class="tiny-orbit">✳</span></div>
+    </aside>
+    <section class="editor-panel" aria-label="Motif editor">
+      <div class="panel-top">
+        <div class="file-tab"><span class="file-glyph">M</span><span id="filename">coral-orbit.motif</span><span class="dirty-dot"></span></div>
+        <span class="editor-language">MOTIF <b>·</b> UTF-8</span>
+      </div>
+      <div class="editor-wrap">
+        <div class="line-numbers" aria-hidden="true"></div>
+        <div class="code-stage">
+          <pre class="highlight-layer" aria-hidden="true"><code id="highlight"></code></pre>
+          <textarea id="source" aria-label="Motif source code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea>
+        </div>
+      </div>
+      <section class="diagnostic-panel" aria-live="polite">
+        <div class="diagnostic-head"><span class="diagnostic-led"></span><span id="diagnostic-label">ALL CLEAR</span><span id="diagnostic-location"></span></div>
+        <p id="diagnostic-message">Write something. See it move.</p>
+        <p id="diagnostic-fix" class="diagnostic-fix"></p>
+      </section>
+      <footer class="editor-foot"><span id="line-count">5 LINES</span><span>SPACES: 2</span><span>⌘ ↵ TO RUN</span></footer>
+    </section>
+    <section class="stage-panel" aria-label="Live preview">
+      <div class="stage-head">
+        <div><span class="eyebrow">THE STAGE</span><div class="stage-name">Live preview <span class="stage-indicator"></span></div></div>
+        <div class="stage-size" id="canvas-size">640 × 640 <span>PX</span></div>
+      </div>
+      <div class="stage-wrap">
+        <div class="stage-grid" aria-hidden="true"></div>
+        <canvas id="preview" aria-label="Motif program preview"></canvas>
+        <div class="stage-corner top-left"></div><div class="stage-corner bottom-right"></div>
+        <div class="stage-coordinates">X <span id="coordinate-x">320</span><i></i> Y <span id="coordinate-y">320</span></div>
+      </div>
+      <div class="stage-controls">
+        <button id="play" class="play-button" type="button" aria-label="Pause preview"><span class="play-icon">Ⅱ</span><span id="play-label">Pause</span></button>
+        <div class="control-divider"></div>
+        <span id="playhead" class="playhead-readout">00:00.0</span>
+        <div class="timeline-track"><span id="timeline-progress"></span></div>
+        <span class="fps-readout">30 <i>FPS</i></span>
+      </div>
+      <div class="export-row">
+        <span class="export-label">TAKE IT WITH YOU</span>
+        <div class="export-buttons">
+          <button id="export-png" class="export-button" type="button"><span>↓</span> PNG</button>
+          <button id="export-webm" class="export-button export-primary" type="button"><span>●</span> RECORD WEBM</button>
+        </div>
+      </div>
+      <div id="toast" class="toast" role="status"></div>
+    </section>
+  </main>
+  <footer class="app-footer"><span>MADE OF SHAPES &amp; TIME</span><span><b>●</b> RUNNING ENTIRELY IN YOUR BROWSER</span><span>01 <i>/</i> 10</span></footer>
+`;
+
+const textarea = document.querySelector<HTMLTextAreaElement>("#source")!;
+const highlight = document.querySelector<HTMLElement>("#highlight")!;
+const lineNumbers = document.querySelector<HTMLElement>(".line-numbers")!;
+const canvas = document.querySelector<HTMLCanvasElement>("#preview")!;
+const exampleList = document.querySelector<HTMLElement>(".example-list")!;
+const diagnosticLabel = document.querySelector<HTMLElement>("#diagnostic-label")!;
+const diagnosticLocation = document.querySelector<HTMLElement>("#diagnostic-location")!;
+const diagnosticMessage = document.querySelector<HTMLElement>("#diagnostic-message")!;
+const diagnosticFix = document.querySelector<HTMLElement>("#diagnostic-fix")!;
+const sizeReadout = document.querySelector<HTMLElement>("#canvas-size")!;
+const playButton = document.querySelector<HTMLButtonElement>("#play")!;
+const playLabel = document.querySelector<HTMLElement>("#play-label")!;
+const playIcon = document.querySelector<HTMLElement>(".play-icon")!;
+const playhead = document.querySelector<HTMLElement>("#playhead")!;
+const timelineProgress = document.querySelector<HTMLElement>("#timeline-progress")!;
+const toast = document.querySelector<HTMLElement>("#toast")!;
+const exportWebm = document.querySelector<HTMLButtonElement>("#export-webm")!;
+
+let compiled: CompiledMotif | undefined;
+let duration = 0;
+let activeExample = 0;
+let isPlaying = true;
+let pausedAt = 0;
+let startedAt = performance.now();
+let animationFrame = 0;
+let debounceTimer = 0;
+let toastTimer = 0;
+let recording = false;
+let recorder: MediaRecorder | undefined;
+let recordingFailed = false;
+
+const escapeHtml = (value: string): string => value
+  .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+  .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+function highlightSource(source: string): string {
+  const keywords = new Set([
+    "canvas", "background", "seed", "let", "be", "set", "to", "circle", "rect", "line",
+    "polygon", "text", "at", "center", "left", "right", "top", "bottom", "size",
+    "width", "height", "color", "fill", "stroke", "opacity", "from", "by", "rotate",
+    "scale", "move", "animate", "over", "delay", "easing", "ease", "in", "out", "back",
+    "bounce", "sequence", "parallel", "loop", "forever", "times", "group", "if", "else",
+    "end", "repeat", "for", "step", "function", "call", "return", "and", "or", "not",
+  ]);
+  return source.split("\n").map((line) => {
+    const commentAt = line.indexOf("//");
+    const code = commentAt >= 0 ? line.slice(0, commentAt) : line;
+    const comment = commentAt >= 0 ? line.slice(commentAt) : "";
+    const pattern = /"(?:\\.|[^"\\])*"|#[\da-fA-F]{3,6}\b|\b(?:\d+(?:\.\d*)?|\.\d+)(?:ms|s)?\b|[A-Za-z_][A-Za-z0-9_]*/g;
+    let cursor = 0;
+    let output = "";
+    for (const match of code.matchAll(pattern)) {
+      const value = match[0];
+      const index = match.index!;
+      output += escapeHtml(code.slice(cursor, index));
+      const lower = value.toLowerCase();
+      const kind = value.startsWith('"') ? "string"
+        : value.startsWith("#") ? "color-token"
+          : /^\d|\.\d/.test(value) ? "number-token"
+            : ["random", "noise"].includes(lower) ? "builtin"
+              : ["true", "false"].includes(lower) ? "boolean-token"
+                : keywords.has(lower) ? "keyword" : "identifier-token";
+      output += `<span class="tok-${kind}">${escapeHtml(value)}</span>`;
+      cursor = index + value.length;
+    }
+    output += escapeHtml(code.slice(cursor));
+    if (comment) output += `<span class="tok-comment">${escapeHtml(comment)}</span>`;
+    return output || " ";
+  }).join("\n");
+}
+
+function updateEditorChrome(): void {
+  highlight.innerHTML = highlightSource(textarea.value);
+  const lines = textarea.value.split("\n").length;
+  lineNumbers.innerHTML = Array.from({ length: lines }, (_, index) => `<span>${String(index + 1).padStart(2, "0")}</span>`).join("");
+  document.querySelector<HTMLElement>("#line-count")!.textContent = `${String(lines).padStart(2, "0")} LINES`;
+  highlight.style.transform = `translate(${-textarea.scrollLeft}px, ${-textarea.scrollTop}px)`;
+  lineNumbers.style.transform = `translateY(${-textarea.scrollTop}px)`;
+}
+
+function showDiagnostic(error?: unknown): void {
+  if (!error) {
+    diagnosticLabel.textContent = "ALL CLEAR";
+    diagnosticLocation.textContent = "";
+    diagnosticMessage.textContent = "Write something. See it move.";
+    diagnosticFix.textContent = "";
+    document.querySelector<HTMLElement>(".diagnostic-panel")!.classList.remove("has-error");
+    return;
+  }
+  const location = error instanceof MotifError || (typeof error === "object" && error !== null && "line" in error)
+    ? error as { line: number; column: number; suggestion?: string; message?: string }
+    : { line: 1, column: 1, message: error instanceof Error ? error.message : String(error) };
+  diagnosticLabel.textContent = "NEEDS A LOOK";
+  diagnosticLocation.textContent = `LINE ${location.line} · COL ${location.column}`;
+  diagnosticMessage.textContent = location.message ?? "This program couldn't be rendered.";
+  diagnosticFix.textContent = location.suggestion ? `Try this: ${location.suggestion}` : "";
+  document.querySelector<HTMLElement>(".diagnostic-panel")!.classList.add("has-error");
+}
+
+function setPlayback(playing: boolean): void {
+  isPlaying = playing;
+  playLabel.textContent = playing ? "Pause" : "Play";
+  playIcon.textContent = playing ? "Ⅱ" : "▶";
+  playButton.setAttribute("aria-label", playing ? "Pause preview" : "Play preview");
+  playButton.classList.toggle("is-playing", playing);
+  if (playing && duration > 0) {
+    startedAt = performance.now() - pausedAt;
+    cancelAnimationFrame(animationFrame);
+    animationFrame = requestAnimationFrame(frame);
+  } else {
+    pausedAt = Math.max(0, performance.now() - startedAt);
+    cancelAnimationFrame(animationFrame);
+    renderAt(getPlayheadTime());
+  }
+}
+
+function getPlayheadTime(now = performance.now()): number {
+  const elapsed = isPlaying ? Math.max(0, now - startedAt) : pausedAt;
+  return duration === Infinity ? elapsed : duration > 0 ? elapsed % duration : 0;
+}
+
+function renderAt(time: number): void {
+  if (!compiled) return;
+  duration = compiled.render(canvas, time);
+  playhead.textContent = `00:${(time / 1000).toFixed(1).padStart(4, "0")}`;
+  timelineProgress.style.transform = `scaleX(${duration > 0 && Number.isFinite(duration) ? (time % duration) / duration : 0})`;
+}
+
+function frame(now: number): void {
+  renderAt(getPlayheadTime(now));
+  if (isPlaying && duration > 0) animationFrame = requestAnimationFrame(frame);
+}
+
+function compileAndRender(): void {
+  try {
+    compiled = compile(textarea.value);
+    duration = compiled.render(canvas, 0);
+    pausedAt = 0;
+    startedAt = performance.now();
+    showDiagnostic();
+    sizeReadout.innerHTML = `${canvas.width} × ${canvas.height} <span>PX</span>`;
+    document.querySelector<HTMLElement>("#coordinate-x")!.textContent = String(Math.round(canvas.width / 2));
+    document.querySelector<HTMLElement>("#coordinate-y")!.textContent = String(Math.round(canvas.height / 2));
+    cancelAnimationFrame(animationFrame);
+    if (isPlaying && duration > 0) animationFrame = requestAnimationFrame(frame);
+  } catch (error) {
+    showDiagnostic(error);
+  }
+}
+
+function notify(message: string, isError = false): void {
+  toast.textContent = message;
+  toast.classList.toggle("toast-error", isError);
+  toast.classList.add("toast-visible");
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => toast.classList.remove("toast-visible"), 2600);
+}
+
+function loadExample(index: number): void {
+  activeExample = index;
+  const example = examples[index]!;
+  textarea.value = example.source.trimEnd();
+  document.querySelector<HTMLElement>("#filename")!.textContent =
+    `${example.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.motif`;
+  exampleList.querySelectorAll<HTMLButtonElement>(".example-item").forEach((item, itemIndex) => {
+    item.classList.toggle("active", itemIndex === index);
+    item.setAttribute("aria-current", itemIndex === index ? "true" : "false");
+  });
+  textarea.scrollTop = 0;
+  textarea.scrollLeft = 0;
+  updateEditorChrome();
+  compileAndRender();
+}
+
+exampleList.innerHTML = examples.map((example, index) => `
+  <button class="example-item${index === 0 ? " active" : ""}" type="button" data-index="${index}" aria-current="${index === 0}">
+    <span class="example-number">${String(index + 1).padStart(2, "0")}</span>
+    <span class="example-copy"><span class="example-name">${example.title}</span><span class="example-tag">${example.tag}</span></span>
+    <span class="example-arrow">↗</span>
+  </button>
+`).join("");
+
+exampleList.addEventListener("click", (event) => {
+  const button = (event.target as HTMLElement).closest<HTMLButtonElement>(".example-item");
+  if (button) loadExample(Number(button.dataset.index));
+});
+
+textarea.addEventListener("input", () => {
+  updateEditorChrome();
+  window.clearTimeout(debounceTimer);
+  debounceTimer = window.setTimeout(compileAndRender, 180);
+});
+textarea.addEventListener("scroll", updateEditorChrome);
+
+playButton.addEventListener("click", () => {
+  if (recording) return;
+  setPlayback(!isPlaying);
+});
+
+document.querySelector<HTMLButtonElement>("#export-png")!.addEventListener("click", () => {
+  canvas.toBlob((blob) => {
+    if (!blob) {
+      notify("PNG export failed. Try another browser.", true);
+      return;
+    }
+    downloadBlob(blob, `${fileStem()}-${Date.now()}.png`);
+    notify("PNG saved.");
+  }, "image/png");
+});
+
+exportWebm.addEventListener("click", () => {
+  if (recording) return;
+  if (!canvas.captureStream || typeof MediaRecorder === "undefined") {
+    notify("WebM recording isn't supported in this browser.", true);
+    return;
+  }
+  const mimeType = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]
+    .find((candidate) => MediaRecorder.isTypeSupported(candidate));
+  if (!mimeType) {
+    notify("This browser doesn't offer a WebM encoder.", true);
+    return;
+  }
+  let stream: MediaStream;
+  try {
+    stream = canvas.captureStream(30);
+    recorder = new MediaRecorder(stream, { mimeType });
+  } catch (error) {
+    notify(`WebM recording failed: ${error instanceof Error ? error.message : String(error)}`, true);
+    return;
+  }
+  const chunks: BlobPart[] = [];
+  recordingFailed = false;
+  recorder.ondataavailable = (event) => {
+    if (event.data.size > 0) chunks.push(event.data);
+  };
+  recorder.onerror = (event) => {
+    recordingFailed = true;
+    notify(`WebM recording failed: ${(event as ErrorEvent).message || "media recorder error"}`, true);
+    finishRecording();
+  };
+  recorder.onstop = () => {
+    if (!recordingFailed) {
+      const blob = new Blob(chunks, { type: mimeType });
+      downloadBlob(blob, `${fileStem()}-${Date.now()}.webm`);
+    }
+    finishRecording();
+    if (!recordingFailed) notify("5-second WebM saved.");
+  };
+  try {
+    recording = true;
+    exportWebm.disabled = true;
+    playButton.disabled = true;
+    recorder.start();
+    const start = performance.now();
+    const recordFrame = (now: number): void => {
+      if (!recording) return;
+      renderAt(duration === Infinity ? now - start : duration > 0 ? (now - start) % duration : 0);
+      if (now - start >= 5000) {
+        recorder?.stop();
+        return;
+      }
+      requestAnimationFrame(recordFrame);
+    };
+    requestAnimationFrame(recordFrame);
+  } catch (error) {
+    finishRecording();
+    notify(`WebM recording failed: ${error instanceof Error ? error.message : String(error)}`, true);
+  }
+});
+
+function finishRecording(): void {
+  recording = false;
+  exportWebm.disabled = false;
+  playButton.disabled = false;
+  recorder?.stream.getTracks().forEach((track) => track.stop());
+  recorder = undefined;
+}
+
+function fileStem(): string {
+  return examples[activeExample]!.title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+}
+
+function downloadBlob(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+document.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+    event.preventDefault();
+    window.clearTimeout(debounceTimer);
+    compileAndRender();
+  }
+});
+
+loadExample(0);
