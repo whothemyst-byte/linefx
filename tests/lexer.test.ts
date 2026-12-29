@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lex } from "../src/compiler-core/lexer.js";
+import { lex, lexRecovering } from "../src/compiler-core/lexer.js";
 import { MotifError } from "../src/compiler-core/errors.js";
 
 describe("lex", () => {
@@ -19,6 +19,36 @@ describe("lex", () => {
     expect(lex("canvas 10 20 // hi\r\nbackground coral").map((token) => token.value)).toEqual([
       "canvas", 10, 20, "\n", "background", "coral", "",
     ]);
+  });
+
+  it("continues a trailing backslash outside strings and comments with physical locations", () => {
+    const result = lexRecovering("let x be 1 + \\\n  2\ncanvas 10 20");
+    expect(result.diagnostics).toEqual([]);
+    expect(result.tokens.filter((token) => token.kind !== "newline" && token.kind !== "eof")
+      .map((token) => ({ value: token.value, line: token.line, column: token.column }))).toEqual([
+      { value: "let", line: 1, column: 1 },
+      { value: "x", line: 1, column: 5 },
+      { value: "be", line: 1, column: 7 },
+      { value: 1, line: 1, column: 10 },
+      { value: "+", line: 1, column: 12 },
+      { value: 2, line: 2, column: 3 },
+      { value: "canvas", line: 3, column: 1 },
+      { value: 10, line: 3, column: 8 },
+      { value: 20, line: 3, column: 11 },
+    ]);
+    expect(result.tokens.find((token) => token.kind === "newline")).toMatchObject({
+      line: 2,
+      column: 4,
+    });
+  });
+
+  it("does not continue backslashes inside strings or comments", () => {
+    const comment = lexRecovering("// trailing \\\ncanvas 10 20");
+    expect(comment.tokens.filter((token) => token.kind !== "newline" && token.kind !== "eof")
+      .map((token) => token.value)).toEqual(["canvas", 10, 20]);
+    const string = lexRecovering('let text be "trailing \\');
+    expect(string.diagnostics).toHaveLength(1);
+    expect(string.diagnostics[0]?.code).toBe("MOTIF-L004");
   });
 
   it("converts time literals to milliseconds", () => {

@@ -12,6 +12,8 @@ The grammar below uses `newline` as a statement separator. Blocks end with
 
 ```ebnf
 program       = { statement, newline } ;
+newline       = physical-newline | continuation, physical-newline ;
+continuation  = "\" ; (* trailing outside strings/comments *)
 block         = newline, { statement, newline } ;
 statement     = canvas | gradient | background | seed | let | set | add | shape | transform
               | frame-rate | animate | sequence | parallel | loop | group | if
@@ -122,6 +124,13 @@ hex-digit     = digit | "a" | "b" | "c" | "d" | "e" | "f"
 letter        = "A"…"Z" | "a"…"z" | "_" ;
 character     = ? any character except quote, backslash, CR, or LF ? ;
 ```
+
+A trailing backslash outside strings and comments continues the next physical
+line. The continuation newline is removed, so the two physical lines form one
+logical statement. A backslash inside a string or comment is not a
+continuation. Token locations remain the original physical line and column.
+The formatter emits a trailing backslash for expression continuation and
+indents continuation lines.
 
 ## Paths and curves
 

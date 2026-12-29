@@ -93,4 +93,19 @@ end
     expect(formatMotif("if true\ncircle mark at center size 40 end\n"))
       .toBe("if true\n  circle mark at center size 40\nend\n");
   });
+
+  it("reflows long expressions at binary operators and preserves comments", () => {
+    const source = "let total be alpha + beta + gamma + delta + epsilon + zeta + eta + theta + iota + kappa + lambda + mu + nu + xi + omicron + pi + rho + sigma + tau + upsilon + phi + chi + psi + omega // inline\n";
+    const formatted = formatMotif(source);
+    expect(formatted).toContain("\\\n");
+    expect(formatted).toContain("  + ");
+    expect(formatted).toContain("  // inline");
+    expect(formatMotif(formatted)).toBe(formatted);
+  });
+
+  it("joins continuation input and keeps continuation formatting idempotent", () => {
+    const source = "let total be alpha + \\\n  beta + gamma\n";
+    expect(formatMotif(source)).toBe("let total be alpha + beta + gamma\n");
+    expect(formatMotif(formatMotif(source))).toBe("let total be alpha + beta + gamma\n");
+  });
 });

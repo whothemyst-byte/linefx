@@ -4,6 +4,10 @@
 
 - Programs are newline-separated and indentation-insensitive; blocks close
   with `end`. This keeps examples readable while making parsing predictable.
+- A trailing backslash outside strings/comments continues the next physical
+  line. The continuation newline is removed and token locations remain the
+  original physical line/column. This supports expression wrapping without
+  changing statement boundaries.
 - Identifiers and strings use ASCII syntax, keywords are case-insensitive,
   identifiers are case-sensitive, and comments start with `//`.
 - `let name be value` and `set name to value` are the variable forms.
@@ -123,6 +127,13 @@
   automatically on a later visit. A valid hash share has priority over
   autosave. Storage errors are ignored so restricted/private browser contexts
   can still use the playground.
+
+- Phase completion reports may list risks only when a risk is genuinely
+  unavoidable/external or an intentional design tradeoff. Each listed risk
+  must explain why it remains and include a mitigation and an exit criterion.
+  Avoidable defects, incomplete implementation, and unverified behavior are
+  fixed or explicitly deferred with a concrete owner/next step, not reported
+  as phase risks.
 
 ## Phase 2 architecture
 

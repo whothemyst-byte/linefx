@@ -187,23 +187,56 @@ export function lexRecovering(source: string): { tokens: Token[]; diagnostics: D
   const lines = source.split(/\r\n|\r|\n/);
   const tokens: Token[] = [];
   const diagnostics: Diagnostic[] = [];
-  for (let index = 0; index < lines.length; index++) {
+  const continuation = (line: string): number => {
+    let quote = false;
+    let escaped = false;
+    let comment = false;
+    let lastNonSpace = -1;
+    for (let index = 0; index < line.length; index++) {
+      const char = line[index]!;
+      if (!quote && !comment && char === "/" && line[index + 1] === "/") comment = true;
+      if (!comment && char === '"' && !escaped) quote = !quote;
+      if (!comment && quote && char === "\\" && !escaped) escaped = true;
+      else escaped = false;
+      if (!comment && !quote && !/\s/.test(char)) lastNonSpace = index;
+    }
+    return !comment && !quote && line[lastNonSpace!] === "\\" ? lastNonSpace : -1;
+  };
+  const lexLine = (line: string, lineNumber: number): void => {
     try {
-      tokens.push(...lex(lines[index]!).filter((token) => token.kind !== "eof")
-        .map((token) => ({ ...token, line: index + 1 })));
+      tokens.push(...lex(line).filter((token) => token.kind !== "eof")
+        .map((token) => ({ ...token, line: lineNumber })));
     } catch (error) {
       if (!(error instanceof MotifError)) throw error;
       diagnostics.push({
         code: error.code,
-        line: index + error.line,
+        line: lineNumber - 1 + error.line,
         column: error.column,
         message: error.message,
         suggestion: error.suggestion,
       });
     }
-    if (index < lines.length - 1) {
-      tokens.push({ kind: "newline", value: "\n", line: index + 1, column: lines[index]!.length + 1 });
+  };
+  let index = 0;
+  while (index < lines.length) {
+    let groupEnd = index;
+    while (index < lines.length) {
+      const line = lines[index]!;
+      const backslash = continuation(line);
+      const hasNext = index < lines.length - 1;
+      const continued = backslash >= 0 && hasNext;
+      const lexText = continued ? line.slice(0, backslash) : line;
+      lexLine(lexText, index + 1);
+      groupEnd = index;
+      if (!continued) break;
+      index++;
     }
+    if (index < lines.length - 1) {
+      const newlineLine = lines[groupEnd]!;
+      tokens.push({ kind: "newline", value: "\n", line: groupEnd + 1,
+        column: newlineLine.length + 1 });
+    }
+    index++;
   }
   tokens.push({
     kind: "eof",

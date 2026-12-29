@@ -81,8 +81,10 @@ motif fmt --check hello.motif
 ```
 
 The formatter preserves comments, normalizes two-space block indentation,
-and puts block endings on their own line. `--check` exits non-zero when the
-file would change.
+puts block endings on their own line, and reflows expressions longer than 88
+characters at binary operators. Reflowed expressions use trailing backslash
+continuations and indented continuation lines. `--check` exits non-zero when
+the file would change.
 
 Start a local live-reloading standalone preview:
 
@@ -191,7 +193,16 @@ end
 circle center at center size size color ivory
 ```
 
-Use `//` for comments. Time literals such as `2s` or `250ms` convert to
+Use `//` for comments. A trailing backslash outside strings and comments
+continues the next physical line; the continuation newline is removed. This
+can split a long expression:
+
+```motif
+let total be alpha + beta + gamma + delta + epsilon + \
+  zeta + eta
+```
+
+Time literals such as `2s` or `250ms` convert to
 milliseconds. Angles are degrees; coordinates and sizes are pixels.
 
 ### 3. Use ordered lists
