@@ -304,6 +304,7 @@ export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): 
         tracks.push({ name: statement.name, property: statement.property,
           value: target, line: statement.line, column: statement.column,
           start, duration, delay, easing: statement.easing, ...(repeating ? { repeatPeriod: 1000 } : {}) });
+        totalDuration = Math.max(totalDuration, start + delay + duration);
         return delay + duration;
       }
       case "sequence":

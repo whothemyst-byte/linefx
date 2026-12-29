@@ -306,17 +306,20 @@ exportWebm.addEventListener("click", () => {
     notify("WebM recording isn't supported in this browser.", true);
     return;
   }
-  const mimeType = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]
-    .find((candidate) => MediaRecorder.isTypeSupported(candidate));
+  const mimeType = typeof MediaRecorder.isTypeSupported === "function"
+    ? ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]
+      .find((candidate) => MediaRecorder.isTypeSupported(candidate))
+    : "video/webm";
   if (!mimeType) {
     notify("This browser doesn't offer a WebM encoder.", true);
     return;
   }
-  let stream: MediaStream;
+  let stream: MediaStream | undefined;
   try {
     stream = canvas.captureStream(30);
     recorder = new MediaRecorder(stream, { mimeType });
   } catch (error) {
+    stream?.getTracks().forEach((track) => track.stop());
     notify(`WebM recording failed: ${error instanceof Error ? error.message : String(error)}`, true);
     return;
   }

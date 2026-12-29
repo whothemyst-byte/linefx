@@ -1,0 +1,226 @@
+# Motif
+
+Motif is a small, readable programming language for motion graphics and
+generative design. Write a `.motif` file, see it on a canvas, then export a
+standalone HTML page, PNG, or WebM. The playground runs entirely in your
+browser; it has no backend, account, or remote runtime dependencies.
+
+## From a fresh clone
+
+You need Node.js 20.19+ (or 22.12+) and npm.
+
+```sh
+npm install
+npm run dev
+```
+
+Open the local URL printed by Vite. Choose an example in the left rail, edit
+the program, and the canvas updates as you type. Press **Ctrl/⌘ + Enter** to
+compile immediately. Use **Pause** to stop the preview, **PNG** to save a
+still, or **Record WebM** to save a five-second looping clip.
+
+Run the tests and make a production build:
+
+```sh
+npm test
+npm run build
+```
+
+The playground is written to `dist/`. The compiled Node CLI is written to
+`dist-cli/`. To check a program or create a standalone HTML file:
+
+```sh
+npm run motif -- check examples/01-coral-orbit.motif
+npm run motif -- build examples/01-coral-orbit.motif
+```
+
+Build accepts an optional output path:
+
+```sh
+npm run motif -- build examples/01-coral-orbit.motif orbit.html
+```
+
+To use the `motif` command directly, build once and link the local package:
+
+```sh
+npm run build
+npm link
+motif check examples/01-coral-orbit.motif
+motif build examples/01-coral-orbit.motif
+```
+
+## A 10-minute Motif tutorial
+
+Create `hello.motif`:
+
+```motif
+canvas 640 640
+background midnightblue
+circle sun at center size 180 color coral
+circle moon at 440 320 size 52 color ivory
+animate moon x to 200 over 2s easing ease in out
+```
+
+Check and build it:
+
+```sh
+npm run motif -- check hello.motif
+npm run motif -- build hello.motif
+```
+
+Open `hello.html`. The page contains its own renderer and keeps animating
+without Motif or a network connection.
+
+### 1. Draw and style
+
+`canvas` is pixels wide by pixels high. Shapes draw in order, and `center`,
+`left`, `right`, `top`, and `bottom` are anchors. Coordinates are `x y` pairs.
+Circle size is its diameter.
+
+```motif
+canvas 800 600
+background "#15212b"
+circle sun at center size 160 fill gold
+rect frame at center width 280 height 220 color ivory stroke coral width 3
+line ray from 120 100 to 300 260 stroke coral width 4
+polygon jewel at 400 300 points 0 -80, 60 0, 0 80, -60 0 color coral
+text label "A small bright idea" at center size 28 color ivory
+```
+
+The default fill is coral. `fill` and `color` are equivalent. Stroke is
+optional; opacity ranges from 0 to 1. Hex colors accept three or six digits.
+Named colors use standard CSS color names.
+
+### 2. Add variables and expressions
+
+Declare values with `let name be value`, then update them with `set name to
+value`. Arithmetic follows the usual precedence. Comparisons and boolean
+operators are `==`, `!=`, `<`, `<=`, `>`, `>=`, `and`, `or`, and `not`.
+
+```motif
+canvas 640 640
+let petals be 8
+let size be 24 * petals
+if petals > 6 and size >= 100
+  background coral
+else
+  background midnightblue
+end
+circle center at center size size color ivory
+```
+
+Use `//` for comments. Time literals such as `2s` or `250ms` convert to
+milliseconds. Angles are degrees; coordinates and sizes are pixels.
+
+### 3. Repeat a pattern
+
+`repeat` runs its block a fixed number of times. `for` includes the end value
+when the step reaches it. Every loop counts against a per-frame instruction
+budget, so a runaway program returns a diagnostic instead of locking the tab.
+
+```motif
+canvas 640 640
+background "#f3eee4"
+let x be 100
+repeat 6 times
+  circle dot at x 320 size 28 color coral
+  set x to x + 80
+end
+```
+
+```motif
+canvas 640 640
+for row from 0 to 3
+  for column from 0 to 3
+    circle cell at 100 + column * 120 100 + row * 120 size 24 color ivory
+  end
+end
+```
+
+### 4. Reuse a function
+
+Functions take named parameters and can return an expression:
+
+```motif
+canvas 640 640
+function doubled(value)
+  return value * 2
+end
+let diameter be doubled(60)
+circle button at center size diameter color coral
+```
+
+Use `call functionName(arguments)` for a function whose result you don't need.
+
+### 5. Animate and transform
+
+Animation targets a named shape and one numeric property: `x`, `y`, `size`,
+`width`, `height`, `opacity`, `rotation`, or `scale`. Easing options are
+`linear`, `ease in`, `ease out`, `ease in out`, `back`, and `bounce`.
+
+```motif
+canvas 640 640
+circle moon at center size 48 color ivory
+sequence
+  animate moon x to 500 over 1s easing ease in out
+  animate moon y to 420 over 500ms easing bounce
+end
+```
+
+`parallel` starts its animation statements together. `loop 3 times` repeats
+an animation block; `loop forever` repeats it continuously. Use `move name by
+x y`, `rotate name by degrees`, and `scale name by factor` to transform a
+shape or group. A group applies transforms to all of its contents:
+
+```motif
+canvas 640 640
+group mark
+  circle core at center size 80 color coral
+  circle ring at center size 160 stroke ivory width 2
+end
+rotate mark by 20
+scale mark by 1.2
+```
+
+### 6. Keep generative work reproducible
+
+Set a seed before using `random` or `noise`. The same seed and source produce
+the same values each run.
+
+```motif
+canvas 640 640
+seed 42
+background "#101820"
+for index from 0 to 11
+  circle grain at random(40, 600) random(40, 600) size random(8, 24) color coral opacity noise(index)
+end
+```
+
+`random()` returns a number from 0 up to (but not including) 1.
+`random(max)` chooses from 0 to `max`; `random(min, max)` chooses from `min`
+to `max`. `noise(x)` and `noise(x, y)` return stable values from 0 to 1.
+
+## Errors and limits
+
+Syntax and semantic errors show their line, column, plain-language explanation,
+and a suggested fix in the playground and CLI. One Motif statement goes on each
+line; blocks end with `end`. See [`SPEC.md`](SPEC.md) for the full grammar and
+the ten example programs in [`examples/`](examples/).
+
+Loop counts and recursive calls have safety limits. Canvas dimensions must be
+between 1 and 8192 pixels. WebM export uses the browser's `MediaRecorder` and
+records a five-second looping clip; PNG export uses the canvas image encoder.
+If a browser doesn't support WebM recording, the playground reports it and
+keeps PNG export available.
+
+## Project commands
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the local playground |
+| `npm test` | Run lexer, parser, semantic, runtime, example, and CLI helper tests |
+| `npm run build` | Type-check, compile the CLI, and build the playground |
+| `npm run build:cli` | Compile only the CLI |
+| `npm run motif -- check file.motif` | Validate a program |
+| `npm run motif -- build file.motif` | Write a standalone HTML animation |
+

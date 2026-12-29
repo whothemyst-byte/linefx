@@ -23,7 +23,8 @@
 ## Tooling and interface
 
 - TypeScript, Vite, and Vitest are the only project dependencies; TypeScript,
-  Vite, Vitest, and Node type definitions are development dependencies.
+  Vite, Vitest, and Node type definitions are development dependencies. Vitest
+  5 is used to keep the test toolchain on a patched release line.
 - The CLI is compiled TypeScript and uses Node's built-in filesystem APIs. Its
   standalone HTML output embeds generated JavaScript and the canvas runtime.
 - The playground is a single-page browser application, with a transparent

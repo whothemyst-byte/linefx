@@ -107,6 +107,19 @@ describe("canvas runtime and compiler", () => {
     expect(calls).toContain("translate");
   });
 
+  it("counts animations started inside called functions", () => {
+    const source = [
+      "canvas 100 100",
+      "circle marker at center size 20",
+      "function animateMarker()",
+      "  animate marker x to 80 over 1s",
+      "end",
+      "call animateMarker()",
+    ].join("\n");
+    const { canvas } = createCanvas();
+    expect(compile(source).render(canvas)).toBe(1000);
+  });
+
   it("compiles and renders each documented example", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
     expect(examples).toHaveLength(10);
