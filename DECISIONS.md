@@ -90,8 +90,16 @@
 
 - `motif new <name.motif>` creates a starter program beneath the current
   project root. It appends `.motif` when omitted and refuses to overwrite an
-  existing file. This is the first Phase 4 CLI capability; formatter, watch,
-  language-server, extension, and full export tooling remain in progress.
+  existing file. This is the first Phase 4 CLI capability.
+
+- `motif fmt <file.motif>` writes deterministic source formatting. It preserves
+  comments, uses two-space block indentation, and puts block endings on their
+  own line. `--check` reports a non-zero exit without writing.
+- `motif dev <file.motif>` starts a local built-in HTTP server and serves a
+  standalone HTML preview. It watches `.motif` and supported raster asset
+  changes beneath the project root, rebuilds with the existing project loader,
+  and reloads browsers through SSE. The server and preview use Node/browser
+  built-ins only and have no runtime dependency.
 
 ## Phase 2 architecture
 

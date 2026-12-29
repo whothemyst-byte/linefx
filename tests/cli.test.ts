@@ -4,6 +4,7 @@ import path from "node:path";
 import { compile } from "../src/compiler-api.js";
 import { standaloneHtml } from "../src/cli/standalone.js";
 import { runCli } from "../tools/cli.js";
+import { formatMotif } from "../src/cli/formatter.js";
 
 describe("standalone HTML output", () => {
   it("embeds the generated renderer without external assets", () => {
@@ -41,5 +42,31 @@ describe("standalone HTML output", () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
+  });
+
+  it("formats indentation, block endings, and comments deterministically", () => {
+    const source = `// top
+canvas 640 640
+if true
+circle mark at center size 40 // inline
+else
+circle other at center size 20
+end
+`;
+    const expected = `// top
+canvas 640 640
+if true
+  circle mark at center size 40  // inline
+else
+  circle other at center size 20
+end
+`;
+    expect(formatMotif(source)).toBe(expected);
+    expect(formatMotif(expected)).toBe(expected);
+  });
+
+  it("moves an inline block ending onto its own line", () => {
+    expect(formatMotif("if true\ncircle mark at center size 40 end\n"))
+      .toBe("if true\n  circle mark at center size 40\nend\n");
   });
 });

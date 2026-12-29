@@ -65,6 +65,28 @@ motif check examples/01-coral-orbit.motif
 motif build examples/01-coral-orbit.motif
 ```
 
+Format a source file deterministically, or check formatting in CI:
+
+```sh
+motif fmt hello.motif
+motif fmt --check hello.motif
+```
+
+The formatter preserves comments, normalizes two-space block indentation,
+and puts block endings on their own line. `--check` exits non-zero when the
+file would change.
+
+Start a local live-reloading standalone preview:
+
+```sh
+motif dev hello.motif
+motif dev hello.motif --port 3001
+```
+
+The dev server listens on `127.0.0.1:3000` by default, rebuilds on `.motif`
+and supported raster asset changes, and reloads the browser through SSE.
+It serves a standalone HTML preview with no runtime dependencies.
+
 ## A 10-minute Motif tutorial
 
 Create `hello.motif`:
@@ -451,4 +473,7 @@ Remote URLs, root escapes, SVG, and unsupported formats are rejected.
 | `npm run build:cli` | Compile only the CLI |
 | `npm run motif -- check file.motif` | Validate a program |
 | `npm run motif -- build file.motif` | Write a standalone HTML animation |
+| `npm run motif -- fmt file.motif` | Format a Motif source file |
+| `npm run motif -- fmt --check file.motif` | Check formatting without writing |
+| `npm run motif -- dev file.motif` | Start a live-reloading local preview |
 
