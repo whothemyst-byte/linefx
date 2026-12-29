@@ -1,0 +1,20 @@
+{
+  "name": "motif-language",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "motif": "dist-cli/tools/cli.js"
+  },
+  "scripts": {
+    "test": "vitest run --passWithNoTests",
+    "build": "tsc --noEmit && vite build",
+    "dev": "vite"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0",
+    "vitest": "^3.2.0"
+  }
+}

@@ -1,0 +1,6 @@
+canvas 640 640
+seed 42
+background "#101820"
+for index from 0 to 11
+  circle grain at random(40, 600) random(40, 600) size random(8, 24) color coral opacity noise(index)
+end

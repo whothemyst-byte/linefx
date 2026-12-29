@@ -1,0 +1,8 @@
+canvas 640 640
+let temperature be 0.7
+if temperature > 0.5
+  background coral
+else
+  background midnightblue
+end
+circle sun at center size 160 color ivory

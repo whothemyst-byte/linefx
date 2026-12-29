@@ -1,0 +1,6 @@
+canvas 640 640
+background "#f3eee4"
+repeat 6 times
+  circle dot at 100 320 size 28 color coral
+  move dot by 80 0
+end

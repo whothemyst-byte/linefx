@@ -1,0 +1,6 @@
+canvas 640 640
+function doubled(value)
+  return value * 2
+end
+let diameter be doubled(60)
+circle button at center size diameter color coral

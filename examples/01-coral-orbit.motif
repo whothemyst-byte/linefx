@@ -1,0 +1,5 @@
+canvas 640 640
+background midnightblue
+circle sun at center size 180 color coral
+circle moon at 440 320 size 52 color ivory
+animate moon x to 200 over 2s easing ease in out
