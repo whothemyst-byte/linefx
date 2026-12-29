@@ -81,8 +81,8 @@ Circle size is its diameter.
 canvas 800 600
 background "#15212b"
 circle sun at center size 160 fill gold
-rect frame at center width 280 height 220 color ivory stroke coral width 3
-line ray from 120 100 to 300 260 stroke coral width 4
+rect frame at center width 280 height 220 color ivory stroke coral 3
+line ray from 120 100 to 300 260 stroke coral 4
 polygon jewel at 400 300 points 0 -80, 60 0, 0 80, -60 0 color coral
 text label "A small bright idea" at center size 28 color ivory
 ```
@@ -176,7 +176,7 @@ shape or group. A group applies transforms to all of its contents:
 canvas 640 640
 group mark
   circle core at center size 80 color coral
-  circle ring at center size 160 stroke ivory width 2
+  circle ring at center size 160 stroke ivory 2
 end
 rotate mark by 20
 scale mark by 1.2
@@ -199,6 +199,14 @@ end
 `random()` returns a number from 0 up to (but not including) 1.
 `random(max)` chooses from 0 to `max`; `random(min, max)` chooses from `min`
 to `max`. `noise(x)` and `noise(x, y)` return stable values from 0 to 1.
+
+Variables are dynamically typed (`number`, `string`, or `boolean`) and scoped
+to their block. A nested block can read or update an outer variable with
+`set`, but a `let` declared inside a block does not escape it. Functions are
+hoisted, but use only their parameters and local variables; they do not
+capture globals or caller variables. Numeric operations require numbers,
+except `+`, which concatenates when either operand is a string. Division and
+modulo by zero report runtime errors with a line, column, and suggested fix.
 
 ## Errors and limits
 

@@ -3,11 +3,18 @@ import { describe, expect, it } from "vitest";
 import { compile } from "../src/language/compiler.js";
 import { execute } from "../src/language/runtime.js";
 
-function createCanvas(): { canvas: HTMLCanvasElement; calls: string[] } {
+function createCanvas(): { canvas: HTMLCanvasElement; calls: string[]; translations: Array<[number, number]> } {
   const calls: string[] = [];
+  const translations: Array<[number, number]> = [];
   const context = new Proxy({} as CanvasRenderingContext2D, {
     get(_target, key) {
-      if (typeof key === "string" && ["clearRect", "fillRect", "save", "restore", "translate", "rotate", "scale",
+      if (key === "translate") {
+        return (x: number, y: number) => {
+          calls.push("translate");
+          translations.push([x, y]);
+        };
+      }
+      if (typeof key === "string" && ["clearRect", "fillRect", "save", "restore", "rotate", "scale",
         "beginPath", "arc", "fill", "stroke", "rect", "moveTo", "lineTo", "closePath", "fillText", "strokeText"].includes(key)) {
         return () => calls.push(key);
       }
@@ -23,7 +30,7 @@ function createCanvas(): { canvas: HTMLCanvasElement; calls: string[] } {
     height: 0,
     getContext: () => context,
   } as unknown as HTMLCanvasElement;
-  return { canvas, calls };
+  return { canvas, calls, translations };
 }
 
 describe("canvas runtime and compiler", () => {
@@ -57,6 +64,76 @@ describe("canvas runtime and compiler", () => {
     const { canvas, calls } = createCanvas();
     expect(compiled.render(canvas, 1000)).toBe(2000);
     expect(calls).toContain("translate");
+  });
+
+  it("targets only the most recently created shape for an unnamed animation", () => {
+    const compiled = compile([
+      "canvas 100 100",
+      "circle first at 20 20 size 10",
+      "circle second at 40 40 size 10",
+      "animate x to 80 over 1s",
+    ].join("\n"));
+    const { canvas, translations } = createCanvas();
+    compiled.render(canvas, 500);
+    expect(translations).toEqual([[20, 20], [60, 40]]);
+  });
+
+  it("applies named moves and animations to every repeated shape instance", () => {
+    const compiled = compile([
+      "canvas 100 100",
+      "for i from 0 to 2",
+      "  circle dot at i * 20 20 size 10",
+      "end",
+      "move dot by 5 0",
+      "animate dot x to 60 over 1s",
+    ].join("\n"));
+    const { canvas, translations } = createCanvas();
+    compiled.render(canvas, 500);
+    expect(translations).toEqual([[32.5, 20], [42.5, 20], [52.5, 20]]);
+  });
+
+  it("uses lexical block scopes while allowing set to update an outer variable", () => {
+    const source = [
+      "canvas 100 100",
+      "let x be 10",
+      "if true",
+      "  set x to 20",
+      "  let hidden be 5",
+      "end",
+      "for i from 0 to 1",
+      "  let perLoop be i",
+      "end",
+      "circle dot at x 0 size 10",
+    ].join("\n");
+    const { canvas, translations } = createCanvas();
+    compile(source).render(canvas);
+    expect(translations).toEqual([[20, 0]]);
+  });
+
+  it("hoists function declarations from nested blocks", () => {
+    const source = [
+      "canvas 100 100",
+      "if false",
+      "  function doubled(value)",
+      "    return value * 2",
+      "  end",
+      "end",
+      "let size be doubled(10)",
+      "circle dot at center size size",
+    ].join("\n");
+    const { canvas, calls } = createCanvas();
+    expect(() => compile(source).render(canvas)).not.toThrow();
+    expect(calls).toContain("arc");
+  });
+
+  it("reports strict numeric type errors and division or modulo by zero", () => {
+    const { canvas } = createCanvas();
+    const typeError = compile('canvas 100 100\ncircle dot at center size "12"').render;
+    expect(() => typeError(canvas)).toThrow(/must be a number, not a string/);
+    for (const operator of ["/", "%"]) {
+      const source = `canvas 100 100\ncircle dot at 1 ${operator} 0 0 size 10`;
+      expect(() => compile(source).render(canvas)).toThrow(/divides by zero/);
+    }
   });
 
   it("runs functions, loops, seeded random, and noise deterministically", () => {

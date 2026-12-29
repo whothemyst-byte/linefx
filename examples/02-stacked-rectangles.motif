@@ -1,4 +1,4 @@
 canvas 640 640
 background "#f3eee4"
-rect card at center width 280 height 360 color ivory stroke "#253247" width 3
+rect card at center width 280 height 360 color ivory stroke "#253247" 3
 rect inset at 320 320 width 190 height 250 color coral opacity 0.8

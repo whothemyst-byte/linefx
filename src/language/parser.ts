@@ -197,8 +197,9 @@ export class Parser {
 
   private parseAnimate(start: Token): AnimateStatement {
     this.advance();
-    const name = this.identifier().value as string;
-    const property = this.identifier().value as string;
+    const first = this.identifier().value as string;
+    const name = this.isWord("to") ? undefined : first;
+    const property = name ? this.identifier().value as string : first;
     if (!animationProperties.has(property.toLowerCase())) {
       this.fail(this.previous(), `I can't animate "${property}".`, `Try one of: ${[...animationProperties].join(", ")}.`);
     }
@@ -221,7 +222,7 @@ export class Parser {
       }
       easing = requested;
     }
-    return { kind: "animate", ...this.location(start), name, property, value, duration, ...(delay ? { delay } : {}), easing };
+    return { kind: "animate", ...this.location(start), ...(name ? { name } : {}), property, value, duration, ...(delay ? { delay } : {}), easing };
   }
 
   private parseScopedBlock(start: Token, kind: "sequence" | "parallel" | "group"): Statement {
@@ -330,7 +331,10 @@ export class Parser {
         style.color = this.expression();
       } else if (this.matchWord("stroke")) {
         style.strokeColor = this.expression();
-        if (this.matchWord("width")) style.strokeWidth = this.expression();
+        if (!this.checkKind("newline") && !this.isAtEnd() &&
+            !["color", "fill", "stroke", "opacity"].some((word) => this.isWord(word))) {
+          style.strokeWidth = this.expression();
+        }
       } else if (this.matchWord("opacity")) {
         style.opacity = this.expression();
       } else {

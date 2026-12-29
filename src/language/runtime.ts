@@ -22,7 +22,8 @@ interface DrawShape {
 }
 
 interface AnimationTrack {
-  name: string;
+  name?: string;
+  target?: DrawShape;
   property: string;
   value: number;
   line: number;
@@ -40,9 +41,11 @@ export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): 
   let randomState = 1;
   let background: string | null = null;
   let totalDuration = 0;
-  const environment = new Map<string, number | string | boolean>();
+  type Value = number | string | boolean;
+  let environments: Map<string, Value>[] = [new Map()];
   const functions = new Map<string, Extract<Statement, { kind: "function" }>>();
   const shapes = new Map<string, DrawShape[]>();
+  let mostRecentShape: DrawShape | undefined;
   const groups = new Map<string, DrawShape[]>();
   const groupStack: string[] = [];
   const transforms: Array<{ kind: "move" | "rotate" | "scale"; name: string; x?: number; y?: number; value?: number }> = [];
@@ -57,23 +60,45 @@ export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): 
     error.suggestion = suggestion;
     throw error;
   };
+  const variable = (name: string): Value | undefined => {
+    for (let index = environments.length - 1; index >= 0; index--) {
+      const scope = environments[index]!;
+      if (scope.has(name)) return scope.get(name);
+    }
+    return undefined;
+  };
+  const declare = (name: string, value: Value): void => {
+    environments[environments.length - 1]!.set(name, value);
+  };
+  const assign = (name: string, value: Value): void => {
+    for (let index = environments.length - 1; index >= 0; index--) {
+      const scope = environments[index]!;
+      if (scope.has(name)) {
+        scope.set(name, value);
+        return;
+      }
+    }
+    environments[0]!.set(name, value);
+  };
   const step = (node: { line: number; column: number }): void => {
     instructionBudget--;
     if (instructionBudget < 0) {
       fail(node, "This program used too many instructions in one frame.", "Reduce the number of loop iterations or recursive calls.");
     }
   };
-  const number = (value: number | string | boolean, node: { line: number; column: number }, label: string): number => {
-    const result = Number(value);
-    if (!Number.isFinite(result)) fail(node, `${label} must be a finite number.`, "Use a finite numeric value.");
-    return result;
+  const number = (value: Value, node: { line: number; column: number }, label: string): number => {
+    if (typeof value !== "number") {
+      return fail(node, `${label} must be a number, not a ${typeof value}.`, "Use a numeric expression here.");
+    }
+    if (!Number.isFinite(value)) fail(node, `${label} must be a finite number.`, "Use a finite numeric value.");
+    return value;
   };
   const expression = (node: Expression, depth = 0): number | string | boolean => {
     switch (node.kind) {
       case "literal":
         return node.value;
       case "identifier": {
-        const value = environment.get(node.name);
+        const value = variable(node.name);
         if (value !== undefined) return value;
         return node.name;
       }
@@ -147,14 +172,16 @@ export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): 
     }
     const fn = functions.get(name);
     if (!fn) return name;
-    const previous = new Map(environment);
-    fn.parameters.forEach((parameter, index) => environment.set(parameter, values[index]!));
+    const previous = environments;
+    environments = [new Map(fn.parameters.map((parameter, index) => [parameter, values[index]!] as const))];
     const frame = { returned: false, value: undefined as number | string | boolean | undefined };
     returnFrames.push(frame);
-    runStatements(fn.body, depth + 1, 0, "parallel");
-    returnFrames.pop();
-    environment.clear();
-    for (const [key, value] of previous) environment.set(key, value);
+    try {
+      runStatements(fn.body, depth + 1, 0, "parallel");
+    } finally {
+      returnFrames.pop();
+      environments = previous;
+    }
     return frame.value ?? 0;
   };
   const nextRandom = (): number => {
@@ -201,6 +228,7 @@ export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): 
     const named = shapes.get(shape.name) ?? [];
     named.push(shape);
     shapes.set(shape.name, named);
+    mostRecentShape = shape;
     for (const group of groupStack) {
       const members = groups.get(group) ?? [];
       members.push(shape);
@@ -216,20 +244,25 @@ export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): 
     mode: "sequence" | "parallel",
     repeating = false,
   ): { duration: number; returned: boolean; value?: number | string | boolean } => {
-    let cursor = start;
-    let longest = 0;
-    for (const statement of statements) {
-      step(statement);
-      const statementStart = mode === "sequence" ? cursor : start;
-      const duration = runStatement(statement, depth, statementStart, repeating);
-      longest = Math.max(longest, statementStart - start + duration);
-      if (mode === "sequence") cursor += duration;
-      const returnFrame = returnFrames[returnFrames.length - 1];
-      if (returnFrame?.returned) {
-        return { duration: mode === "sequence" ? cursor - start : longest, returned: true, value: returnFrame.value };
+    environments.push(new Map());
+    try {
+      let cursor = start;
+      let longest = 0;
+      for (const statement of statements) {
+        step(statement);
+        const statementStart = mode === "sequence" ? cursor : start;
+        const duration = runStatement(statement, depth, statementStart, repeating);
+        longest = Math.max(longest, statementStart - start + duration);
+        if (mode === "sequence") cursor += duration;
+        const returnFrame = returnFrames[returnFrames.length - 1];
+        if (returnFrame?.returned) {
+          return { duration: mode === "sequence" ? cursor - start : longest, returned: true, value: returnFrame.value };
+        }
       }
+      return { duration: mode === "sequence" ? cursor - start : longest, returned: false };
+    } finally {
+      environments.pop();
     }
-    return { duration: mode === "sequence" ? cursor - start : longest, returned: false };
   };
   const runStatement = (statement: Statement, depth: number, start: number, repeating: boolean): number => {
     switch (statement.kind) {
@@ -243,10 +276,10 @@ export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): 
         randomState = seed | 0;
         return 0;
       case "let":
-        environment.set(statement.name, expression(statement.value, depth));
+        declare(statement.name, expression(statement.value, depth));
         return 0;
       case "set":
-        environment.set(statement.name, expression(statement.value, depth));
+        assign(statement.name, expression(statement.value, depth));
         return 0;
       case "circle": {
         const [x, y] = position(statement.position);
@@ -301,7 +334,10 @@ export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): 
         const duration = Math.max(0, number(expression(statement.duration, depth), statement.duration, "Animation duration"));
         const delay = statement.delay ? Math.max(0, number(expression(statement.delay, depth), statement.delay, "Animation delay")) : 0;
         const target = number(expression(statement.value, depth), statement.value, "Animation target");
-        tracks.push({ name: statement.name, property: statement.property,
+        if (!statement.name && !mostRecentShape) {
+          fail(statement, "There's no earlier shape for this animation to target.", "Draw a shape first, or name the shape after animate.");
+        }
+        tracks.push({ ...(statement.name ? { name: statement.name } : { target: mostRecentShape! }), property: statement.property,
           value: target, line: statement.line, column: statement.column,
           start, duration, delay, easing: statement.easing, ...(repeating ? { repeatPeriod: 1000 } : {}) });
         totalDuration = Math.max(totalDuration, start + delay + duration);
@@ -353,21 +389,22 @@ export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): 
         const last = number(expression(statement.end, depth), statement.end, "For-loop end");
         const increment = number(expression(statement.step, depth), statement.step, "For-loop step");
         if (increment === 0) fail(statement, "A for-loop step can't be zero.", "Use a positive or negative step so the loop can advance.");
-        const previous = environment.get(statement.name);
-        for (let value = first, iterations = 0;
-          increment > 0 ? value <= last : value >= last;
-          value += increment, iterations++) {
-          if (iterations >= 10000) fail(statement, "This for-loop exceeded its safe iteration limit.", "Use a smaller range or a larger step.");
-          step(statement);
-          environment.set(statement.name, value);
-          runStatements(statement.body, depth, start, "parallel", repeating);
+        environments.push(new Map());
+        try {
+          for (let value = first, iterations = 0;
+            increment > 0 ? value <= last : value >= last;
+            value += increment, iterations++) {
+            if (iterations >= 10000) fail(statement, "This for-loop exceeded its safe iteration limit.", "Use a smaller range or a larger step.");
+            step(statement);
+            declare(statement.name, value);
+            runStatements(statement.body, depth, start, "parallel", repeating);
+          }
+        } finally {
+          environments.pop();
         }
-        if (previous === undefined) environment.delete(statement.name);
-        else environment.set(statement.name, previous);
         return 0;
       }
       case "function":
-        functions.set(statement.name, statement);
         return 0;
       case "call":
         call(statement.name, statement.arguments, statement, depth);
@@ -400,9 +437,21 @@ export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): 
   const context = canvas.getContext("2d") ??
     fail(canvasSetup, "This browser couldn't create a 2D canvas.", "Try another browser or refresh the playground.");
 
-  for (const statement of program.statements) {
-    if (statement.kind === "function") functions.set(statement.name, statement);
-  }
+  const hoistFunctions = (statements: Statement[]): void => {
+    for (const statement of statements) {
+      if (statement.kind === "function") functions.set(statement.name, statement);
+      if (statement.kind === "sequence" || statement.kind === "parallel" ||
+          statement.kind === "group" || statement.kind === "loop" ||
+          statement.kind === "repeat" || statement.kind === "for" ||
+          statement.kind === "function") {
+        hoistFunctions(statement.body);
+      } else if (statement.kind === "if") {
+        hoistFunctions(statement.consequent);
+        hoistFunctions(statement.alternate);
+      }
+    }
+  };
+  hoistFunctions(program.statements);
   const runResult = runStatements(program.statements, 0, 0, "parallel");
   totalDuration = Math.max(totalDuration, runResult.duration);
 
@@ -421,10 +470,11 @@ export function execute(canvas: HTMLCanvasElement, program: Program, time = 0): 
     }
   }
   for (const track of tracks) {
-    for (const shape of valuesFor(track.name)) {
+    const targets = track.target ? [track.target] : track.name ? valuesFor(track.name) : [];
+    for (const shape of targets) {
       const initial = getAnimatedValue(shape, track.property);
       if (initial === undefined) {
-        return fail(track, `The "${track.property}" property isn't numeric on "${track.name}".`, "Animate a numeric property such as x, y, size, opacity, or scale.");
+        return fail(track, `The "${track.property}" property isn't numeric on "${track.name ?? shape.name}".`, "Animate a numeric property such as x, y, size, opacity, or scale.");
       }
       const relativeTime = time - track.start;
       if (relativeTime < 0) continue;

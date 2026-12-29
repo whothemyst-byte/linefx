@@ -84,6 +84,10 @@ export function check(program: Program): Diagnostic[] {
   ): void => {
     switch (expression.kind) {
       case "literal":
+        if (allowColor && typeof expression.value === "string" &&
+            !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(expression.value)) {
+          report(expression, "A quoted color must be a 3- or 6-digit hex value.", 'Use a value such as "#f08" or "#ff0088".');
+        }
         return;
       case "identifier":
         if (scope.has(expression.name)) return;
@@ -202,7 +206,7 @@ export function check(program: Program): Diagnostic[] {
           checkExpression(statement.value!, scope);
           break;
         case "animate":
-          checkShape(statement, statement.name, shapes, report);
+          if (statement.name) checkShape(statement, statement.name, shapes, report);
           checkExpression(statement.value, scope);
           checkExpression(statement.duration, scope);
           if (statement.delay) checkExpression(statement.delay, scope);

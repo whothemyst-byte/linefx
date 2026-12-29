@@ -1,4 +1,4 @@
 canvas 640 640
 background "#101820"
-line slash from 120 160 to 520 480 stroke coral width 8
-line backslash from 520 160 to 120 480 stroke ivory width 3
+line slash from 120 160 to 520 480 stroke coral 8
+line backslash from 520 160 to 120 480 stroke ivory 3

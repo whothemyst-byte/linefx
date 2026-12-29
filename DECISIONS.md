@@ -20,6 +20,31 @@
   budget and recursion limit cap loops and function calls in the browser.
 - No while-loop, external module loader, or runtime dependency is in v1.
 
+## Phase 0 audit decisions
+
+- Hex colors may be bare (`#f08`) or quoted (`"#ff0088"`); quoted values must
+  contain exactly three or six hexadecimal digits. Arbitrary quoted strings
+  are not colors.
+- Stroke width is optional and positional after its color:
+  `stroke coral 3`. The removed `stroke coral width 3` form is rejected, so the
+  width keyword remains unambiguous in rectangle syntax.
+- An unnamed `animate property to value ...` targets the most recently created
+  shape instance at the point where the statement runs. If none exists, the
+  runtime reports an error. Named animations and transforms target every
+  instance created with that name.
+- Every execution of a shape declaration creates another instance, including
+  when the statement is inside a loop or function. Instances remain in draw
+  order and share the declaration's name for named targeting.
+- Variables are dynamically typed as numbers, strings, or booleans. Numeric
+  contexts reject strings and booleans; `+` concatenates if either operand is
+  a string. Equality is strict; ordering is numeric or lexical for matching
+  types. Conditions use truthiness (`false`, zero, and the empty string are
+  false). Divide and modulo by zero are errors.
+- Each block has lexical scope. `let` declares in the current block; `set`
+  updates the nearest enclosing binding. A function sees parameters and its
+  own locals only, never outer or caller variables. Function declarations are
+  hoisted across the whole program, including nested and unexecuted blocks.
+
 ## Tooling and interface
 
 - TypeScript, Vite, and Vitest are the only project dependencies; TypeScript,

@@ -42,6 +42,40 @@ describe("semantic checks", () => {
     expect(() => validate(parse("canvas 40 40\nset count to 2"))).toThrow(MotifError);
   });
 
+  it("accepts quoted hex colors but rejects arbitrary quoted strings as colors", () => {
+    expect(check(parse('canvas 100 100\nbackground "#f08"\ncircle dot at center size 20 fill "#ff0088"'))).toEqual([]);
+    expect(check(parse('canvas 100 100\nbackground "#nothex"'))[0]?.message).toContain("3- or 6-digit hex");
+  });
+
+  it("keeps block variables local and does not capture globals in functions", () => {
+    const blockLocal = check(parse([
+      "canvas 100 100",
+      "if true",
+      "  let hidden be 5",
+      "end",
+      "circle dot at hidden 0 size 10",
+    ].join("\n")));
+    expect(blockLocal[0]?.message).toContain('variable named "hidden"');
+
+    const loopLocal = check(parse([
+      "canvas 100 100",
+      "for i from 0 to 1",
+      "  let inside be i",
+      "end",
+      "circle dot at i 0 size 10",
+    ].join("\n")));
+    expect(loopLocal[0]?.message).toContain('variable named "i"');
+
+    const globalCapture = check(parse([
+      "canvas 100 100",
+      "let outer be 5",
+      "function readOuter()",
+      "  return outer",
+      "end",
+    ].join("\n")));
+    expect(globalCapture[0]?.message).toContain('variable named "outer"');
+  });
+
   it("checks function arity, loop steps, and return placement", () => {
     const issues = check(parse([
       "canvas 100 100",

@@ -128,7 +128,7 @@ export interface TransformStatement extends BaseStatement {
 
 export interface AnimateStatement extends BaseStatement {
   kind: "animate";
-  name: string;
+  name?: string;
   property: string;
   value: Expression;
   duration: Expression;

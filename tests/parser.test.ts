@@ -51,6 +51,28 @@ describe("parse", () => {
     expect(program.statements[2]).toMatchObject({ kind: "move", name: "orbit" });
   });
 
+  it("supports unnamed animations and unambiguous positional stroke widths", () => {
+    const program = parse([
+      "canvas 100 100",
+      "rect card at center width 40 height 30 stroke coral 3",
+      "animate size to 400 over 2s",
+    ].join("\n"));
+    expect(program.statements[1]).toMatchObject({
+      kind: "rect",
+      style: { strokeColor: { name: "coral" }, strokeWidth: { value: 3 } },
+    });
+    expect(program.statements[2]).toMatchObject({
+      kind: "animate",
+      property: "size",
+      value: { value: 400 },
+      duration: { value: 2000 },
+    });
+    if (program.statements[2]?.kind === "animate") {
+      expect(program.statements[2].name).toBeUndefined();
+    }
+    expect(() => parse("canvas 100 100\ncircle dot at center size 10 stroke coral width 3")).toThrow();
+  });
+
   it("reports missing syntax with a source position and a suggested fix", () => {
     try {
       parse("circle moon size 20");

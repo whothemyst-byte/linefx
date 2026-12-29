@@ -30,17 +30,21 @@ polygon       = "polygon", [name], "at", position, "points",
                 point, {",", point}, style ;
 text          = "text", [name], string, "at", position, "size", expression,
                 style ;
-style         = { "color" | "fill", color | "stroke", color,
-                  "width", expression | "opacity", expression } ;
+style         = { fill-style | stroke-style | opacity-style } ;
+fill-style    = ("color" | "fill"), color ;
+stroke-style  = "stroke", color, [expression] ;
+opacity-style = "opacity", expression ;
 position      = "center" | ("left" | "right"), ["top" | "bottom"]
               | ("top" | "bottom"), ["left" | "right"]
               | expression, expression ;
 transform     = ("move", name, "by", expression, expression)
               | ("rotate", name, "by", expression)
               | ("scale", name, "by", expression) ;
-animate       = "animate", name, property, "to", expression, "over",
+animate       = "animate", [name], property, "to", expression, "over",
                 expression, ["delay", expression],
                 ["easing", easing] ;
+property      = "x" | "y" | "size" | "width" | "height" | "opacity"
+              | "rotation" | "scale" ;
 easing        = "linear" | "ease in" | "ease out" | "ease in out"
               | "back" | "bounce" ;
 sequence      = "sequence", block, "end" ;
@@ -55,15 +59,41 @@ function      = "function", name, "(", [name, {",", name}], ")",
                 block, "end" ;
 call          = "call", name, "(", [expression, {",", expression}], ")" ;
 return        = "return", [expression] ;
-color         = name | "#" hex-digit, hex-digit, hex-digit,
+color         = name | hex-color | quoted-hex-color ;
+hex-color     = "#", hex-digit, hex-digit, hex-digit,
                 [hex-digit, hex-digit, hex-digit] ;
+quoted-hex-color = string ; (* contents must match #rgb or #rrggbb *)
 point         = expression, expression ;
-expression    = number | string | name | call-expression | position-value
-              | "true" | "false" | "(", expression, ")"
-              | unary, expression
-              | expression, binary, expression ;
+expression    = logical-or ;
+logical-or    = logical-and, {"or", logical-and} ;
+logical-and   = equality, {"and", equality} ;
+equality      = comparison, {("==" | "!="), comparison} ;
+comparison    = term, {("<" | "<=" | ">" | ">="), term} ;
+term          = factor, {("+" | "-"), factor} ;
+factor        = unary, {("*" | "/" | "%"), unary} ;
+unary         = ("+" | "-" | "not"), unary | primary ;
+primary       = number | time | string | name | call-expression
+              | "true" | "false" | "(", expression, ")" ;
+call-expression = name, "(", [expression, {",", expression}], ")" ;
+number        = digits, ["." , digits], [exponent]
+              | ".", digits, [exponent] ;
+digits        = digit, {digit} ;
+exponent      = ("e" | "E"), ["+" | "-"], digits ;
+time          = number, ("ms" | "s") ;
+string        = '"', {character | escape}, '"' ;
+escape        = "\\", ('"' | "\\" | "n" | "t") ;
+name          = letter, {letter | digit | "_"} ;
+digit         = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
+hex-digit     = digit | "a" | "b" | "c" | "d" | "e" | "f"
+              | "A" | "B" | "C" | "D" | "E" | "F" ;
+letter        = "A"…"Z" | "a"…"z" | "_" ;
+character     = ? any character except quote, backslash, CR, or LF ? ;
 ```
 
+For `animate`, the optional name is omitted when the word after `animate` is a
+property and is followed by `to`.
+Numbers may use decimals and scientific notation. Strings are double-quoted
+and support `\"`, `\\`, `\n`, and `\t` escapes. Names are case-sensitive.
 Binary math operators are `+ - * / %`; comparisons are `== != < <= > >=`;
 booleans use `and`, `or`, `not`. A time literal such as `2s` evaluates to
 2000 milliseconds; `ms` is also supported. Angles are degrees and canvas
@@ -73,12 +103,18 @@ In an unparenthesized coordinate pair, an attached minus starts a negative
 second coordinate (`10 -20`); put spaces around subtraction (`10 - 2`) or use
 parentheses when a coordinate expression would otherwise be ambiguous.
 
-Shapes are drawn in declaration order. Circle size is its diameter; rectangle
+Hex colors can be bare (`#f08`) or quoted (`"#ff0088"`); quoted values must be
+valid three- or six-digit hex colors. Shapes are drawn in declaration order.
+Circle size is its diameter; rectangle
 width and height and polygon points are in pixels. Polygon points are offsets
 from its `at` position. A style's default fill is `coral`, its default stroke
 is none, and opacity defaults to 1. Named shapes can be moved, rotated, scaled,
 or animated through `x`, `y`, `size`, `width`, `height`, `opacity`, `rotation`,
-and `scale`. Animation duration/delay use milliseconds (or time literals).
+and `scale`. An animation without a name targets the most recently created
+shape. If a named shape declaration executes repeatedly in a loop or function,
+each execution creates another instance; transforms and named animations
+target every instance with that name. Animation duration/delay use milliseconds
+(or time literals).
 
 `random()` returns a seeded number in [0, 1); `random(min, max)` returns a
 number in [min, max). `noise(x)` and `noise(x, y)` return stable values in
@@ -87,6 +123,24 @@ starts each animation after the preceding one; `parallel` starts them together.
 An unbounded `loop forever` has a one-second cycle when it contains no
 animations. Drawing loops and recursive calls have a runtime instruction
 budget and cannot block the browser indefinitely.
+
+Variables hold numbers, strings, or booleans and are dynamically typed. A
+variable declared with `let` belongs to its current block and is visible in
+nested blocks, but not after that block ends. `set` updates the nearest
+enclosing declaration. Functions are hoisted program-wide, including
+declarations inside blocks; each function sees its parameters and its own
+locals, not caller or outer variables. Function return values may have any of
+the three value types.
+
+Arithmetic other than `+`, as well as coordinates, sizes, animation values,
+loop bounds, and other numeric inputs, requires numbers; Motif does not
+coerce strings or booleans into numbers. `+` adds two numbers or concatenates
+if either operand is a string. Equality compares both type and value.
+Ordering compares two numbers numerically or two strings lexically; mixing
+types is a runtime type error. Conditions and `and`, `or`, and `not` use
+truthiness: `false`, `0`, and the empty string are false; other values are
+true. Division and modulo by zero are runtime errors. Runtime errors include
+the source line and column and a suggested correction.
 
 ## Example programs
 
@@ -107,7 +161,7 @@ animate moon x to 200 over 2s easing ease in out
 ```motif
 canvas 640 640
 background "#f3eee4"
-rect card at center width 280 height 360 color ivory stroke "#253247" width 3
+rect card at center width 280 height 360 color ivory stroke "#253247" 3
 rect inset at 320 320 width 190 height 250 color coral opacity 0.8
 ```
 
@@ -116,8 +170,8 @@ rect inset at 320 320 width 190 height 250 color coral opacity 0.8
 ```motif
 canvas 640 640
 background "#101820"
-line slash from 120 160 to 520 480 stroke coral width 8
-line backslash from 520 160 to 120 480 stroke ivory width 3
+line slash from 120 160 to 520 480 stroke coral 8
+line backslash from 520 160 to 120 480 stroke ivory 3
 ```
 
 ### 4. Polygon flower
@@ -155,8 +209,7 @@ canvas 640 640
 background "#101820"
 for row from 0 to 3
   for column from 0 to 3
-    circle cell at 100 100 size 24 color ivory
-    move cell by column * 120 row * 120
+    circle cell at 100 + column * 120 100 + row * 120 size 24 color ivory
   end
 end
 ```
