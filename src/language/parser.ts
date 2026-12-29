@@ -1,0 +1,504 @@
+import type {
+  AnimateStatement,
+  Expression,
+  FunctionStatement,
+  Position,
+  Program,
+  ShapePosition,
+  ShapeStyle,
+  Statement,
+} from "./ast.js";
+import { MotifError } from "./errors.js";
+import { lex, type Token } from "./lexer.js";
+
+const binaryPrecedence: Record<string, number> = {
+  or: 1,
+  and: 2,
+  "==": 3,
+  "!=": 3,
+  "<": 3,
+  "<=": 3,
+  ">": 3,
+  ">=": 3,
+  "+": 4,
+  "-": 4,
+  "*": 5,
+  "/": 5,
+  "%": 5,
+};
+
+const animationProperties = new Set([
+  "x", "y", "size", "width", "height", "opacity", "rotation", "scale",
+]);
+
+export class Parser {
+  private readonly tokens: Token[];
+  private current = 0;
+  private anonymousShape = 0;
+
+  constructor(source: string) {
+    this.tokens = lex(source);
+  }
+
+  parse(): Program {
+    const statements = this.parseBlock([]);
+    if (!this.isAtEnd()) this.fail(this.peek(), 'Unexpected "end" outside a block.', 'Remove "end" or add a matching block statement.');
+    return { statements };
+  }
+
+  private parseBlock(stops: string[]): Statement[] {
+    const statements: Statement[] = [];
+    this.skipNewlines();
+    while (!this.isAtEnd() && !stops.some((stop) => this.isWord(stop))) {
+      statements.push(this.parseStatement());
+      if (!this.isAtEnd() && !this.checkKind("newline") && !this.isBlockStop()) {
+        this.fail(this.peek(), "Only one statement is allowed on each line.", "Move this statement to a new line.");
+      }
+      this.skipNewlines();
+    }
+    return statements;
+  }
+
+  private parseStatement(): Statement {
+    const start = this.peek();
+    const word = this.word();
+    switch (word) {
+      case "canvas": {
+        this.advance();
+        return { kind: "canvas", ...this.location(start), width: this.expression(), height: this.expression() };
+      }
+      case "background":
+        this.advance();
+        return { kind: "background", ...this.location(start), color: this.expression() };
+      case "seed":
+        this.advance();
+        return { kind: "seed", ...this.location(start), value: this.expression() };
+      case "let":
+        this.advance();
+        return { kind: "let", ...this.location(start), name: this.identifier().value as string,
+          value: (this.requireWord("be"), this.expression()) };
+      case "set":
+        this.advance();
+        return { kind: "set", ...this.location(start), name: this.identifier().value as string,
+          value: (this.requireWord("to"), this.expression()) };
+      case "circle":
+        return this.parseCircle(start);
+      case "rect":
+        return this.parseRect(start);
+      case "line":
+        return this.parseLine(start);
+      case "polygon":
+        return this.parsePolygon(start);
+      case "text":
+        return this.parseText(start);
+      case "move":
+      case "rotate":
+      case "scale":
+        return this.parseTransform(start, word);
+      case "animate":
+        return this.parseAnimate(start);
+      case "sequence":
+      case "parallel":
+      case "group":
+        return this.parseScopedBlock(start, word);
+      case "loop":
+        return this.parseLoop(start);
+      case "if":
+        return this.parseIf(start);
+      case "repeat":
+        return this.parseRepeat(start);
+      case "for":
+        return this.parseFor(start);
+      case "function":
+        return this.parseFunction(start);
+      case "call":
+        return this.parseCallStatement(start);
+      case "return":
+        this.advance();
+        return { kind: "return", ...this.location(start),
+          ...(!this.checkKind("newline") && !this.isAtEnd() ? { value: this.expression() } : {}) };
+      default:
+        this.fail(start, `I don't recognize "${String(start.value)}" as a statement.`, "Start with a Motif keyword such as circle, canvas, let, or animate.");
+    }
+  }
+
+  private parseCircle(start: Token): Statement {
+    this.advance();
+    const name = this.optionalShapeName();
+    this.requireWord("at");
+    const position = this.position();
+    this.requireWord("size");
+    const size = this.expression();
+    return { kind: "circle", ...this.location(start), name, position, size, style: this.style() };
+  }
+
+  private parseRect(start: Token): Statement {
+    this.advance();
+    const name = this.optionalShapeName();
+    this.requireWord("at");
+    const position = this.position();
+    this.requireWord("width");
+    const width = this.expression();
+    this.requireWord("height");
+    const height = this.expression();
+    return { kind: "rect", ...this.location(start), name, position, width, height, style: this.style() };
+  }
+
+  private parseLine(start: Token): Statement {
+    this.advance();
+    const name = this.optionalShapeName();
+    this.requireWord("from");
+    const from = this.position();
+    this.requireWord("to");
+    const to = this.position();
+    return { kind: "line", ...this.location(start), name, from, to, style: this.style() };
+  }
+
+  private parsePolygon(start: Token): Statement {
+    this.advance();
+    const name = this.optionalShapeName();
+    this.requireWord("at");
+    const position = this.position();
+    this.requireWord("points");
+    const points: Array<[Expression, Expression]> = [];
+    do {
+      points.push([this.expression(0, true), this.expression()]);
+      if (!this.matchValue(",")) break;
+    } while (!this.checkKind("newline") && !this.isAtEnd());
+    if (points.length < 3) {
+      this.fail(start, "A polygon needs at least three points.", "Add three or more x/y point pairs.");
+    }
+    return { kind: "polygon", ...this.location(start), name, position, points, style: this.style() };
+  }
+
+  private parseText(start: Token): Statement {
+    this.advance();
+    let name = this.generatedName(start);
+    if (this.checkKind("identifier") && this.peek(1).kind === "string") {
+      name = this.advance().value as string;
+    }
+    const text = this.consumeKind("string", "Expected quoted text after text.", 'Write text "Hello" at center size 32.');
+    this.requireWord("at");
+    const position = this.position();
+    this.requireWord("size");
+    const size = this.expression();
+    return { kind: "text", ...this.location(start), name, text: text.value as string, position, size, style: this.style() };
+  }
+
+  private parseTransform(start: Token, kind: "move" | "rotate" | "scale"): Statement {
+    this.advance();
+    const name = this.identifier().value as string;
+    this.requireWord("by");
+    if (kind === "move") {
+      return { kind, ...this.location(start), name, x: this.expression(0, true), y: this.expression() };
+    }
+    return { kind, ...this.location(start), name, value: this.expression() };
+  }
+
+  private parseAnimate(start: Token): AnimateStatement {
+    this.advance();
+    const name = this.identifier().value as string;
+    const property = this.identifier().value as string;
+    if (!animationProperties.has(property.toLowerCase())) {
+      this.fail(this.previous(), `I can't animate "${property}".`, `Try one of: ${[...animationProperties].join(", ")}.`);
+    }
+    this.requireWord("to");
+    const value = this.expression();
+    this.requireWord("over");
+    const duration = this.expression();
+    let delay: Expression | undefined;
+    let easing: AnimateStatement["easing"] = "linear";
+    if (this.matchWord("delay")) delay = this.expression();
+    if (this.matchWord("easing")) {
+      const easingToken = this.identifier();
+      const easingWords = [String(easingToken.value).toLowerCase()];
+      while (this.checkKind("identifier") && ["in", "out"].includes(this.word())) {
+        easingWords.push(this.advance().value as string);
+      }
+      const requested = easingWords.join(" ") as AnimateStatement["easing"];
+      if (!["linear", "ease in", "ease out", "ease in out", "back", "bounce"].includes(requested)) {
+        this.fail(easingToken, `Unknown easing "${requested}".`, "Use linear, ease in, ease out, ease in out, back, or bounce.");
+      }
+      easing = requested;
+    }
+    return { kind: "animate", ...this.location(start), name, property, value, duration, ...(delay ? { delay } : {}), easing };
+  }
+
+  private parseScopedBlock(start: Token, kind: "sequence" | "parallel" | "group"): Statement {
+    this.advance();
+    const name = kind === "group" ? this.identifier().value as string : undefined;
+    const body = this.parseBlock(["end"]);
+    this.requireWord("end");
+    if (kind === "group") return { kind, ...this.location(start), name: name!, body };
+    return { kind, ...this.location(start), body };
+  }
+
+  private parseLoop(start: Token): Statement {
+    this.advance();
+    let count: Expression | undefined;
+    if (this.matchWord("forever")) {
+      count = undefined;
+    } else {
+      count = this.expression();
+      this.requireWord("times");
+    }
+    const body = this.parseBlock(["end"]);
+    this.requireWord("end");
+    return { kind: "loop", ...this.location(start), ...(count ? { count } : {}), body };
+  }
+
+  private parseIf(start: Token): Statement {
+    this.advance();
+    const condition = this.expression();
+    const consequent = this.parseBlock(["else", "end"]);
+    const alternate = this.matchWord("else") ? this.parseBlock(["end"]) : [];
+    this.requireWord("end");
+    return { kind: "if", ...this.location(start), condition, consequent, alternate };
+  }
+
+  private parseRepeat(start: Token): Statement {
+    this.advance();
+    const count = this.expression();
+    this.requireWord("times");
+    const body = this.parseBlock(["end"]);
+    this.requireWord("end");
+    return { kind: "repeat", ...this.location(start), count, body };
+  }
+
+  private parseFor(start: Token): Statement {
+    this.advance();
+    const name = this.identifier().value as string;
+    this.requireWord("from");
+    const from = this.expression();
+    this.requireWord("to");
+    const to = this.expression();
+    const step = this.matchWord("step") ? this.expression() : {
+      kind: "literal" as const, value: 1, ...this.location(this.previous()),
+    };
+    const body = this.parseBlock(["end"]);
+    this.requireWord("end");
+    return { kind: "for", ...this.location(start), name, start: from, end: to, step, body };
+  }
+
+  private parseFunction(start: Token): FunctionStatement {
+    this.advance();
+    const name = this.identifier().value as string;
+    this.requireValue("(");
+    const parameters: string[] = [];
+    if (!this.checkValue(")")) {
+      do {
+        parameters.push(this.identifier().value as string);
+      } while (this.matchValue(","));
+    }
+    this.requireValue(")");
+    const body = this.parseBlock(["end"]);
+    this.requireWord("end");
+    return { kind: "function", ...this.location(start), name, parameters, body };
+  }
+
+  private parseCallStatement(start: Token): Statement {
+    this.advance();
+    const { name, arguments: args } = this.callArguments();
+    return { kind: "call", ...this.location(start), name, arguments: args };
+  }
+
+  private position(): ShapePosition {
+    if (this.matchWord("center")) return { kind: "anchor", x: "center", y: "center" };
+    if (this.matchWord("left")) {
+      const y = this.matchWord("top") ? "top" : this.matchWord("bottom") ? "bottom" : "center";
+      return { kind: "anchor", x: "left", y };
+    }
+    if (this.matchWord("right")) {
+      const y = this.matchWord("top") ? "top" : this.matchWord("bottom") ? "bottom" : "center";
+      return { kind: "anchor", x: "right", y };
+    }
+    if (this.matchWord("top")) {
+      const x = this.matchWord("left") ? "left" : this.matchWord("right") ? "right" : "center";
+      return { kind: "anchor", x, y: "top" };
+    }
+    if (this.matchWord("bottom")) {
+      const x = this.matchWord("left") ? "left" : this.matchWord("right") ? "right" : "center";
+      return { kind: "anchor", x, y: "bottom" };
+    }
+    return { kind: "coordinates", x: this.expression(0, true), y: this.expression() };
+  }
+
+  private style(): ShapeStyle {
+    const style: ShapeStyle = {};
+    while (!this.checkKind("newline") && !this.isAtEnd()) {
+      if (this.matchWord("color") || this.matchWord("fill")) {
+        style.color = this.expression();
+      } else if (this.matchWord("stroke")) {
+        style.strokeColor = this.expression();
+        if (this.matchWord("width")) style.strokeWidth = this.expression();
+      } else if (this.matchWord("opacity")) {
+        style.opacity = this.expression();
+      } else {
+        this.fail(this.peek(), `I don't recognize "${String(this.peek().value)}" in this shape's style.`, "Use color, fill, stroke, or opacity.");
+      }
+    }
+    return style;
+  }
+
+  private optionalShapeName(): string {
+    if (this.checkKind("identifier") && !this.isWord("at") && !this.isWord("from")) {
+      return this.advance().value as string;
+    }
+    return this.generatedName(this.peek());
+  }
+
+  private generatedName(token: Token): string {
+    this.anonymousShape++;
+    return `__shape_${token.line}_${token.column}_${this.anonymousShape}`;
+  }
+
+  private expression(minPrecedence = 0, stopAtAttachedMinus = false): Expression {
+    const token = this.advance();
+    let left: Expression;
+    if (token.kind === "number" || token.kind === "time") {
+      left = { kind: "literal", value: token.value as number, ...this.location(token) };
+    } else if (token.kind === "string" || token.kind === "color") {
+      left = { kind: "literal", value: token.value as string, ...this.location(token) };
+    } else if (token.kind === "identifier") {
+      const word = String(token.value).toLowerCase();
+      if (word === "true" || word === "false") {
+        left = { kind: "literal", value: word === "true", ...this.location(token) };
+      } else if (word === "not") {
+        left = { kind: "unary", operator: "not", operand: this.expression(6), ...this.location(token) };
+      } else if (this.checkValue("(")) {
+        const call = this.callArguments(token.value as string);
+        left = { kind: "call", name: call.name, arguments: call.arguments, ...this.location(token) };
+      } else {
+        left = { kind: "identifier", name: token.value as string, ...this.location(token) };
+      }
+    } else if (token.kind === "operator" && ["-", "+"].includes(String(token.value))) {
+      left = { kind: "unary", operator: token.value as "-" | "+", operand: this.expression(6), ...this.location(token) };
+    } else if (token.value === "(") {
+      left = this.expression();
+      this.requireValue(")");
+    } else {
+      this.fail(token, "Expected a number, name, or expression.", "Add a value here, such as 12, size, or random(0, 1).");
+    }
+
+    while (true) {
+      const operator = this.binaryOperator();
+      const precedence = operator ? binaryPrecedence[operator] : undefined;
+      const next = this.peek(1);
+      if (operator === undefined || precedence === undefined || precedence < minPrecedence ||
+          (stopAtAttachedMinus && operator === "-" && next.column === this.peek().column + 1)) break;
+      const resolvedOperator = operator;
+      this.advance();
+      const right = this.expression(precedence + 1);
+      left = { kind: "binary", operator: resolvedOperator, left, right, ...this.location(token) };
+    }
+    return left;
+  }
+
+  private callArguments(name?: string): { name: string; arguments: Expression[] } {
+    if (name === undefined) name = this.advance().value as string;
+    this.requireValue("(");
+    const args: Expression[] = [];
+    if (!this.checkValue(")")) {
+      do {
+        args.push(this.expression());
+      } while (this.matchValue(","));
+    }
+    this.requireValue(")");
+    return { name, arguments: args };
+  }
+
+  private binaryOperator(): string | undefined {
+    const token = this.peek();
+    if (token.kind === "operator" && token.value in binaryPrecedence) return String(token.value);
+    if (token.kind === "identifier" && ["and", "or"].includes(this.word())) return this.word();
+    return undefined;
+  }
+
+  private requireWord(value: string): Token {
+    if (!this.matchWord(value)) {
+      this.fail(this.peek(), `Expected "${value}".`, `Add "${value}" here to complete this statement.`);
+    }
+    return this.previous();
+  }
+
+  private matchWord(value: string): boolean {
+    if (!this.isWord(value)) return false;
+    this.advance();
+    return true;
+  }
+
+  private isWord(value: string): boolean {
+    return this.checkKind("identifier") && this.word() === value;
+  }
+
+  private word(): string {
+    return String(this.peek().value).toLowerCase();
+  }
+
+  private identifier(): Token {
+    return this.consumeKind("identifier", "Expected a name here.", "Use a name such as shape, size, or item.");
+  }
+
+  private matchValue(value: string): boolean {
+    if (!this.checkValue(value)) return false;
+    this.advance();
+    return true;
+  }
+
+  private checkValue(value: string): boolean {
+    return this.peek().value === value;
+  }
+
+  private requireValue(value: string): Token {
+    if (!this.matchValue(value)) {
+      this.fail(this.peek(), `Expected "${value}".`, `Add "${value}" here.`);
+    }
+    return this.previous();
+  }
+
+  private consumeKind(kind: Token["kind"], message: string, suggestion: string): Token {
+    if (this.checkKind(kind)) return this.advance();
+    this.fail(this.peek(), message, suggestion);
+  }
+
+  private checkKind(kind: Token["kind"]): boolean {
+    return this.peek().kind === kind;
+  }
+
+  private skipNewlines(): void {
+    while (this.checkKind("newline")) this.advance();
+  }
+
+  private isBlockStop(): boolean {
+    return this.isWord("end") || this.isWord("else");
+  }
+
+  private isAtEnd(): boolean {
+    return this.checkKind("eof");
+  }
+
+  private peek(distance = 0): Token {
+    return this.tokens[Math.min(this.current + distance, this.tokens.length - 1)]!;
+  }
+
+  private previous(): Token {
+    return this.tokens[this.current - 1]!;
+  }
+
+  private advance(): Token {
+    if (!this.isAtEnd()) this.current++;
+    return this.previous();
+  }
+
+  private location(token: Token): { line: number; column: number } {
+    return { line: token.line, column: token.column };
+  }
+
+  private fail(token: Token, message: string, suggestion: string): never {
+    throw new MotifError(message, token.line, token.column, suggestion);
+  }
+}
+
+export function parse(source: string): Program {
+  return new Parser(source).parse();
+}

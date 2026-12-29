@@ -1,0 +1,69 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { parse } from "../src/language/parser.js";
+import { MotifError } from "../src/language/errors.js";
+
+describe("parse", () => {
+  it("parses all ten documented programs", () => {
+    const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
+    expect(examples).toHaveLength(10);
+    for (const example of examples) {
+      expect(() => parse(readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8")), example).not.toThrow();
+    }
+  });
+
+  it("builds expression trees with arithmetic precedence and boolean logic", () => {
+    const program = parse("let value be 2 + 3 * 4\nif value >= 10 and not false\n  background coral\nend");
+    const declaration = program.statements[0]!;
+    expect(declaration.kind).toBe("let");
+    if (declaration.kind === "let") {
+      expect(declaration.value).toMatchObject({
+        kind: "binary",
+        operator: "+",
+        right: { kind: "binary", operator: "*", left: { value: 3 }, right: { value: 4 } },
+      });
+    }
+    expect(program.statements[1]).toMatchObject({
+      kind: "if",
+      condition: { kind: "binary", operator: "and", left: { operator: ">=" } },
+    });
+  });
+
+  it("parses nested blocks, transforms, and animations with time and easing", () => {
+    const program = parse([
+      "canvas 500 400",
+      "group orbit",
+      "  circle moon at center size 40 color ivory",
+      "  parallel",
+      "    animate moon x to 300 over 1s easing ease in out",
+      "    animate moon opacity to 0 over 500ms",
+      "  end",
+      "end",
+      "move orbit by 20 30",
+    ].join("\n"));
+    expect(program.statements[1]).toMatchObject({
+      kind: "group",
+      body: [{ kind: "circle" }, { kind: "parallel", body: [
+        { kind: "animate", duration: { value: 1000 }, easing: "ease in out" },
+        { kind: "animate", duration: { value: 500 } },
+      ] }],
+    });
+    expect(program.statements[2]).toMatchObject({ kind: "move", name: "orbit" });
+  });
+
+  it("reports missing syntax with a source position and a suggested fix", () => {
+    try {
+      parse("circle moon size 20");
+      throw new Error("Expected parsing to fail");
+    } catch (error) {
+      expect(error).toBeInstanceOf(MotifError);
+      expect(error).toMatchObject({ line: 1, column: 13 });
+      expect((error as MotifError).suggestion).toContain("at");
+    }
+  });
+
+  it("rejects unmatched blocks and unsupported animation properties", () => {
+    expect(() => parse("end")).toThrow(MotifError);
+    expect(() => parse("animate sun color to coral over 1s")).toThrow(/can't animate/);
+  });
+});

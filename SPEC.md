@@ -69,6 +69,9 @@ booleans use `and`, `or`, `not`. A time literal such as `2s` evaluates to
 2000 milliseconds; `ms` is also supported. Angles are degrees and canvas
 coordinates are pixels. `center`, `left`, `right`, `top`, and `bottom` are
 position anchors; an omitted coordinate is centered.
+In an unparenthesized coordinate pair, an attached minus starts a negative
+second coordinate (`10 -20`); put spaces around subtraction (`10 - 2`) or use
+parentheses when a coordinate expression would otherwise be ambiguous.
 
 Shapes are drawn in declaration order. Circle size is its diameter; rectangle
 width and height and polygon points are in pixels. Polygon points are offsets

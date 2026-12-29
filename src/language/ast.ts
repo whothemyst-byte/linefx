@@ -1,0 +1,235 @@
+export interface Location {
+  line: number;
+  column: number;
+}
+
+export interface Program {
+  statements: Statement[];
+}
+
+export type Statement =
+  | CanvasStatement
+  | BackgroundStatement
+  | SeedStatement
+  | LetStatement
+  | SetStatement
+  | CircleStatement
+  | RectStatement
+  | LineStatement
+  | PolygonStatement
+  | TextStatement
+  | TransformStatement
+  | AnimateStatement
+  | SequenceStatement
+  | ParallelStatement
+  | LoopStatement
+  | GroupStatement
+  | IfStatement
+  | RepeatStatement
+  | ForStatement
+  | FunctionStatement
+  | CallStatement
+  | ReturnStatement;
+
+interface BaseStatement extends Location {}
+
+export interface CanvasStatement extends BaseStatement {
+  kind: "canvas";
+  width: Expression;
+  height: Expression;
+}
+
+export interface BackgroundStatement extends BaseStatement {
+  kind: "background";
+  color: Expression;
+}
+
+export interface SeedStatement extends BaseStatement {
+  kind: "seed";
+  value: Expression;
+}
+
+export interface LetStatement extends BaseStatement {
+  kind: "let";
+  name: string;
+  value: Expression;
+}
+
+export interface SetStatement extends BaseStatement {
+  kind: "set";
+  name: string;
+  value: Expression;
+}
+
+export interface Position {
+  kind: "anchor";
+  x: "left" | "center" | "right";
+  y: "top" | "center" | "bottom";
+}
+
+export interface Coordinates {
+  kind: "coordinates";
+  x: Expression;
+  y: Expression;
+}
+
+export type ShapePosition = Position | Coordinates;
+
+export interface ShapeStyle {
+  color?: Expression;
+  strokeColor?: Expression;
+  strokeWidth?: Expression;
+  opacity?: Expression;
+}
+
+interface BaseShapeStatement extends BaseStatement {
+  name: string;
+  position: ShapePosition;
+  style: ShapeStyle;
+}
+
+export interface CircleStatement extends BaseShapeStatement {
+  kind: "circle";
+  size: Expression;
+}
+
+export interface RectStatement extends BaseShapeStatement {
+  kind: "rect";
+  width: Expression;
+  height: Expression;
+}
+
+export interface LineStatement extends BaseStatement {
+  kind: "line";
+  name: string;
+  from: ShapePosition;
+  to: ShapePosition;
+  style: ShapeStyle;
+}
+
+export interface PolygonStatement extends BaseShapeStatement {
+  kind: "polygon";
+  points: Array<[Expression, Expression]>;
+}
+
+export interface TextStatement extends BaseShapeStatement {
+  kind: "text";
+  text: string;
+  size: Expression;
+}
+
+export interface TransformStatement extends BaseStatement {
+  kind: "move" | "rotate" | "scale";
+  name: string;
+  x?: Expression;
+  y?: Expression;
+  value?: Expression;
+}
+
+export interface AnimateStatement extends BaseStatement {
+  kind: "animate";
+  name: string;
+  property: string;
+  value: Expression;
+  duration: Expression;
+  delay?: Expression;
+  easing: "linear" | "ease in" | "ease out" | "ease in out" | "back" | "bounce";
+}
+
+export interface SequenceStatement extends BaseStatement {
+  kind: "sequence";
+  body: Statement[];
+}
+
+export interface ParallelStatement extends BaseStatement {
+  kind: "parallel";
+  body: Statement[];
+}
+
+export interface LoopStatement extends BaseStatement {
+  kind: "loop";
+  count?: Expression;
+  body: Statement[];
+}
+
+export interface GroupStatement extends BaseStatement {
+  kind: "group";
+  name: string;
+  body: Statement[];
+}
+
+export interface IfStatement extends BaseStatement {
+  kind: "if";
+  condition: Expression;
+  consequent: Statement[];
+  alternate: Statement[];
+}
+
+export interface RepeatStatement extends BaseStatement {
+  kind: "repeat";
+  count: Expression;
+  body: Statement[];
+}
+
+export interface ForStatement extends BaseStatement {
+  kind: "for";
+  name: string;
+  start: Expression;
+  end: Expression;
+  step: Expression;
+  body: Statement[];
+}
+
+export interface FunctionStatement extends BaseStatement {
+  kind: "function";
+  name: string;
+  parameters: string[];
+  body: Statement[];
+}
+
+export interface CallStatement extends BaseStatement {
+  kind: "call";
+  name: string;
+  arguments: Expression[];
+}
+
+export interface ReturnStatement extends BaseStatement {
+  kind: "return";
+  value?: Expression;
+}
+
+export type Expression =
+  | LiteralExpression
+  | IdentifierExpression
+  | UnaryExpression
+  | BinaryExpression
+  | CallExpression;
+
+export interface LiteralExpression extends Location {
+  kind: "literal";
+  value: number | string | boolean;
+}
+
+export interface IdentifierExpression extends Location {
+  kind: "identifier";
+  name: string;
+}
+
+export interface UnaryExpression extends Location {
+  kind: "unary";
+  operator: "-" | "+" | "not";
+  operand: Expression;
+}
+
+export interface BinaryExpression extends Location {
+  kind: "binary";
+  operator: string;
+  left: Expression;
+  right: Expression;
+}
+
+export interface CallExpression extends Location {
+  kind: "call";
+  name: string;
+  arguments: Expression[];
+}

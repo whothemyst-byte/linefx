@@ -10,6 +10,8 @@
   Expressions use standard mathematical precedence and English boolean words.
 - Canvas units are CSS-independent pixels. Time literals are milliseconds or
   seconds (`ms`, `s`); angles are degrees. Circle `size` means diameter.
+- A negative second coordinate may be written without a separator (`10 -20`);
+  subtraction in an unparenthesized coordinate expression uses spaced `-`.
 - Shapes have optional names and a default coral fill. Transforms target names.
   Polygon points are offsets from the polygon's anchor.
 - Animation is timeline-based. `sequence` advances its children serially;
