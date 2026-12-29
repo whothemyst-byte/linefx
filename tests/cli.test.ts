@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import path from "node:path";
 import { compile } from "../src/compiler-api.js";
 import { standaloneHtml } from "../src/cli/standalone.js";
 import { runCli } from "../tools/cli.js";
@@ -27,5 +29,17 @@ describe("standalone HTML output", () => {
     const html = standaloneHtml("<img src=x onerror=alert(1)>", "function renderMotif() {}");
     expect(html).not.toContain("<img");
     expect(html).toContain("&lt;img");
+  });
+
+  it("creates a starter Motif file without overwriting it", async () => {
+    const directory = mkdtempSync(path.join(process.cwd(), ".tmp-motif-"));
+    const name = path.join(directory, "starter.motif");
+    try {
+      expect(await runCli(["new", name])).toBe(0);
+      expect(readFileSync(name, "utf8")).toContain("canvas 640 640");
+      expect(await runCli(["new", name])).toBe(1);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 });

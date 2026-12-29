@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { compileWithLoader } from "../src/compiler-api.js";
@@ -10,10 +10,12 @@ import { standaloneHtml } from "../src/cli/standalone.js";
 const usage = `Motif v1
 
 Usage:
+  motif new <name.motif>
   motif check <file.motif>
   motif build <file.motif> [output.html]
 
 Commands:
+  new    Create a starter Motif program.
   check  Parse and validate a program.
   build  Write a standalone animated HTML file.`;
 
@@ -23,7 +25,7 @@ export async function runCli(args: string[]): Promise<number> {
     console.log(usage);
     return command ? 0 : 1;
   }
-  if (command !== "check" && command !== "build") {
+  if (command !== "new" && command !== "check" && command !== "build") {
     console.error(`Unknown command "${command}".`);
     console.error(usage);
     return 1;
@@ -31,6 +33,32 @@ export async function runCli(args: string[]): Promise<number> {
   if (!inputPath || (command === "check" && outputPath)) {
     console.error(`Usage: motif ${command} <file.motif>${command === "build" ? " [output.html]" : ""}`);
     return 1;
+  }
+
+  if (command === "new") {
+    const requested = inputPath.toLowerCase().endsWith(".motif") ? inputPath : `${inputPath}.motif`;
+    const target = path.resolve(requested);
+    const projectRoot = path.resolve(process.cwd());
+    const relativeTarget = path.relative(projectRoot, target);
+    if (relativeTarget.startsWith("..") || path.isAbsolute(relativeTarget)) {
+      console.error(`The new file must be beneath the project root "${projectRoot}".`);
+      return 1;
+    }
+    const starter = `canvas 640 640
+background "#101820"
+circle mark at center size 120 color coral
+animate mark x to 500 over 2s easing ease in out
+`;
+    try {
+      await mkdir(path.dirname(target), { recursive: true });
+      await writeFile(target, starter, { encoding: "utf8", flag: "wx" });
+      console.log(`Created ${path.relative(process.cwd(), target) || path.basename(target)}`);
+      return 0;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`Cannot create "${target}": ${message}`);
+      return 1;
+    }
   }
 
   const input = path.resolve(inputPath);

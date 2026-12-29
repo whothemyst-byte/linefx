@@ -26,6 +26,14 @@ npm test
 npm run build
 ```
 
+Start a new Motif program from the CLI:
+
+```sh
+npm run motif -- new hello.motif
+```
+
+`new` creates a starter program without overwriting an existing file.
+
 The compiler core is checked separately without browser DOM or Node ambient
 types. Diagnostic identifiers are documented in [`ERROR-CODES.md`](ERROR-CODES.md).
 CI also runs the compiler and mock-canvas frame budgets in [`BENCHMARKS.md`](BENCHMARKS.md):

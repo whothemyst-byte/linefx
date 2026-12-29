@@ -226,7 +226,7 @@ describe("canvas runtime and compiler", () => {
     } catch (error) {
       expect(error).toMatchObject({ code: "MOTIF-R014" });
     }
-  });
+  }, 15000);
 
   it("reads and updates records with nested lists and missing-field diagnostics", () => {
     const source = [

@@ -86,6 +86,13 @@
   the animation timeline. No remote services, analytics, or remotely loaded
   fonts are used.
 
+## Phase 4 tooling start
+
+- `motif new <name.motif>` creates a starter program beneath the current
+  project root. It appends `.motif` when omitted and refuses to overwrite an
+  existing file. This is the first Phase 4 CLI capability; formatter, watch,
+  language-server, extension, and full export tooling remain in progress.
+
 ## Phase 2 architecture
 
 - The portable compiler pipeline lives in `src/compiler-core/`; canvas
