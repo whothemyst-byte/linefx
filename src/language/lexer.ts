@@ -1,0 +1,177 @@
+import { MotifError } from "./errors.js";
+
+export type TokenKind =
+  | "identifier"
+  | "number"
+  | "time"
+  | "string"
+  | "color"
+  | "operator"
+  | "punctuation"
+  | "newline"
+  | "eof";
+
+export interface Token {
+  kind: TokenKind;
+  value: string | number;
+  line: number;
+  column: number;
+}
+
+const isDigit = (char: string | undefined): boolean =>
+  char !== undefined && char >= "0" && char <= "9";
+
+const isIdentifierStart = (char: string | undefined): boolean =>
+  char !== undefined && /[A-Za-z_]/.test(char);
+
+const isIdentifierPart = (char: string | undefined): boolean =>
+  char !== undefined && /[A-Za-z0-9_]/.test(char);
+
+export function lex(source: string): Token[] {
+  const tokens: Token[] = [];
+  let offset = 0;
+  let line = 1;
+  let column = 1;
+
+  const current = (): string | undefined => source[offset];
+  const peek = (distance = 1): string | undefined => source[offset + distance];
+  const advance = (): string => {
+    const char = source[offset++]!;
+    if (char === "\n") {
+      line++;
+      column = 1;
+    } else {
+      column++;
+    }
+    return char;
+  };
+  const add = (
+    kind: TokenKind,
+    value: string | number,
+    tokenLine = line,
+    tokenColumn = column,
+  ): void => {
+    tokens.push({ kind, value, line: tokenLine, column: tokenColumn });
+  };
+
+  while (offset < source.length) {
+    const char = current()!;
+    if (char === " " || char === "\t" || char === "\f") {
+      advance();
+      continue;
+    }
+    if (char === "\r" || char === "\n") {
+      const tokenLine = line;
+      const tokenColumn = column;
+      if (char === "\r") {
+        advance();
+        if (current() === "\n") advance();
+        else {
+          line++;
+          column = 1;
+        }
+      } else {
+        advance();
+      }
+      add("newline", "\n", tokenLine, tokenColumn);
+      continue;
+    }
+    if (char === "/" && peek() === "/") {
+      while (current() !== undefined && current() !== "\n" && current() !== "\r") {
+        advance();
+      }
+      continue;
+    }
+
+    const tokenLine = line;
+    const tokenColumn = column;
+    if (isDigit(char) || (char === "." && isDigit(peek()))) {
+      let raw = "";
+      while (isDigit(current())) raw += advance();
+      if (current() === "." && isDigit(peek())) {
+        raw += advance();
+        while (isDigit(current())) raw += advance();
+      }
+      if ((current() === "e" || current() === "E") &&
+          (isDigit(peek()) || ((peek() === "+" || peek() === "-") && isDigit(peek(2))))) {
+        raw += advance();
+        if (current() === "+" || current() === "-") raw += advance();
+        while (isDigit(current())) raw += advance();
+      }
+      const numericValue = Number(raw);
+      if (!Number.isFinite(numericValue)) {
+        throw new MotifError("This number is outside the supported range.", tokenLine, tokenColumn, "Use a finite number.");
+      }
+      const unitStart = offset;
+      let unit = "";
+      while (/[A-Za-z]/.test(current() ?? "")) unit += advance();
+      if (unit === "s" || unit === "ms") {
+        add("time", numericValue * (unit === "s" ? 1000 : 1), tokenLine, tokenColumn);
+      } else if (unit) {
+        throw new MotifError(`Unknown number suffix "${unit}".`, tokenLine, tokenColumn, 'Use "s" or "ms" for time, or remove the suffix.');
+      } else {
+        offset = unitStart;
+        add("number", numericValue, tokenLine, tokenColumn);
+      }
+      continue;
+    }
+    if (isIdentifierStart(char)) {
+      let value = "";
+      while (isIdentifierPart(current())) value += advance();
+      add("identifier", value, tokenLine, tokenColumn);
+      continue;
+    }
+    if (char === "#") {
+      let value = advance();
+      while (/[A-Fa-f0-9]/.test(current() ?? "")) value += advance();
+      if (!/^#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{6})$/.test(value)) {
+        throw new MotifError("This hex color is incomplete or invalid.", tokenLine, tokenColumn, "Use a 3- or 6-digit hex color, such as #f08 or #ff0088.");
+      }
+      add("color", value, tokenLine, tokenColumn);
+      continue;
+    }
+    if (char === '"') {
+      advance();
+      let value = "";
+      while (current() !== undefined && current() !== '"' && current() !== "\n" && current() !== "\r") {
+        if (current() === "\\") {
+          advance();
+          const escape = current();
+          if (escape === undefined || !['"', "\\", "n", "t"].includes(escape)) {
+            throw new MotifError("This string has an unsupported escape.", line, column, 'Use \\" for a quote, \\\\ for a backslash, \\n for a new line, or \\t for a tab.');
+          }
+          advance();
+          value += escape === "n" ? "\n" : escape === "t" ? "\t" : escape;
+        } else {
+          value += advance();
+        }
+      }
+      if (current() !== '"') {
+        throw new MotifError("This string is missing its closing quote.", tokenLine, tokenColumn, "Add a closing double quote before the end of the line.");
+      }
+      advance();
+      add("string", value, tokenLine, tokenColumn);
+      continue;
+    }
+    if ("+-*/%<>!=".includes(char)) {
+      let value = advance();
+      if ((value === "=" || value === "!" || value === "<" || value === ">") && current() === "=") {
+        value += advance();
+      }
+      if (value === "!") {
+        throw new MotifError('Use "not" for boolean negation.', tokenLine, tokenColumn, 'Write "not" instead of "!".');
+      }
+      add("operator", value, tokenLine, tokenColumn);
+      continue;
+    }
+    if ("=(),".includes(char)) {
+      add("punctuation", advance(), tokenLine, tokenColumn);
+      continue;
+    }
+
+    throw new MotifError(`Unexpected character "${char}".`, tokenLine, tokenColumn, "Remove it or replace it with a Motif keyword.");
+  }
+
+  add("eof", "", line, column);
+  return tokens;
+}
