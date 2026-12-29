@@ -30,3 +30,11 @@ export interface CanvasSurface {
   height: number;
   getContext(type: "2d"): Canvas2DContext | null;
 }
+
+export interface InputSnapshot {
+  mouse: {
+    x: number;
+    y: number;
+  };
+  keys: ReadonlySet<string>;
+}

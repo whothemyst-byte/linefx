@@ -162,3 +162,21 @@
   requested render time. Both are read-only built-in animation-expression
   values. Rendering at a given time and frame rate is deterministic across
   display refresh rates.
+
+## Phase 3 mouse and keyboard input
+
+- `mouse x` and `mouse y` are contextual input expressions; `mouse` remains
+  an ordinary identifier when it is not followed by `x` or `y`.
+- `key "Space" is down` is a contextual input expression. Key names are
+  browser `KeyboardEvent.code` values, so the illustrative `"Space"` name
+  maps to the Space key.
+- An input snapshot has `{ mouse: { x, y }, keys: ReadonlySet<string> }`.
+  Core execution accepts the snapshot explicitly. `NEUTRAL_INPUT_SNAPSHOT`
+  has mouse 0/0 and an empty key set.
+- Node `execute`/`CompiledMotif.render` and standalone `renderMotif` use the
+  neutral snapshot by default. A caller may supply a snapshot.
+- The playground attaches pointer/key listeners only while preview playback
+  is active. Pointer movement is mapped from the canvas CSS rectangle to
+  canvas pixels. Pause detaches listeners and resets the snapshot.
+- Input expressions expose only the documented mouse/key snapshot. Programs
+  cannot register listeners or read arbitrary window/device state.

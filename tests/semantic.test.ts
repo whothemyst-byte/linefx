@@ -58,6 +58,16 @@ describe("semantic checks", () => {
     expect(check(parse("canvas 100 100\ncircle moon at center size 10\nanimate moon x to time + frame over 24 frames"))).toEqual([]);
   });
 
+  it("accepts contextual mouse/key input expressions", () => {
+    expect(check(parse([
+      "canvas 100 100",
+      "circle cursor at mouse x mouse y size 24",
+      'if key "Space" is down',
+      "  background midnightblue",
+      "end",
+    ].join("\n")))).toEqual([]);
+  });
+
   it("resolves variables, colors, functions, and shape targets", () => {
     const issues = check(parse([
       "canvas 100 100",

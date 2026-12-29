@@ -499,6 +499,15 @@ export class Parser {
       } else if (this.checkValue("(")) {
         const call = this.callArguments(token.value as string);
         left = { kind: "call", name: call.name, arguments: call.arguments, ...this.location(token) };
+      } else if (word === "mouse" && this.checkKind("identifier") &&
+          ["x", "y"].includes(this.word())) {
+        const axis = this.advance().value as "x" | "y";
+        left = { kind: "input", source: "mouse", axis, ...this.location(token) };
+      } else if (word === "key" && this.checkKind("string")) {
+        const key = this.advance().value as string;
+        this.requireWord("is");
+        this.requireWord("down");
+        left = { kind: "input", source: "key", key, ...this.location(token) };
       } else {
         left = { kind: "identifier", name: token.value as string, ...this.location(token) };
       }

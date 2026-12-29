@@ -262,6 +262,7 @@ export type Expression =
   | LiteralExpression
   | TimeExpression
   | FrameExpression
+  | InputExpression
   | IdentifierExpression
   | UnaryExpression
   | BinaryExpression
@@ -284,6 +285,13 @@ export interface TimeExpression extends Location {
 export interface FrameExpression extends Location {
   kind: "frame";
   value: number;
+}
+
+export interface InputExpression extends Location {
+  kind: "input";
+  source: "mouse" | "key";
+  axis?: "x" | "y";
+  key?: string;
 }
 
 export interface IdentifierExpression extends Location {

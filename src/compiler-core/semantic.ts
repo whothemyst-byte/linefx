@@ -135,6 +135,8 @@ export function check(program: Program): Diagnostic[] {
       case "time":
       case "frame":
         return;
+      case "input":
+        return;
       case "identifier":
         if (allowTimeFrame && (expression.name.toLowerCase() === "time" ||
             expression.name.toLowerCase() === "frame")) return;

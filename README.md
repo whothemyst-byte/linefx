@@ -296,7 +296,36 @@ the project root; browser callers pass an explicit virtual-file map. Remote
 URLs, root escapes, duplicate exports, missing exports, and cycles report
 diagnostics. Standalone HTML embeds the resolved dependency graph.
 
-### 11. Keep generative work reproducible
+### 11. Read mouse and keyboard input
+
+`mouse x` and `mouse y` read pointer coordinates in canvas pixels. `key
+"Space" is down` checks a browser key code. The playground listens only while
+the preview is active and maps pointer coordinates through the canvas CSS
+rectangle to canvas pixels.
+
+```motif
+canvas 640 640
+circle cursor at mouse x mouse y size 24 color coral
+if key "Space" is down
+  background midnightblue
+end
+```
+
+Core rendering accepts an explicit input snapshot:
+
+```ts
+compiled.render(canvas, time, {
+  mouse: { x: 320, y: 240 },
+  keys: new Set(["Space"]),
+});
+```
+
+Node and standalone rendering use a documented neutral snapshot (mouse
+0/0 and no keys down) unless a caller supplies one. Standalone callers can
+pass the snapshot as the third `renderMotif(canvas, time, input)` argument.
+Programs cannot register listeners or access arbitrary window/device state.
+
+### 12. Keep generative work reproducible
 
 Set a seed before using `random` or `noise`. The same seed and source produce
 the same values each run.

@@ -84,12 +84,15 @@ term          = factor, {("+" | "-"), factor} ;
 factor        = unary, {("*" | "/" | "%"), unary} ;
 unary         = ("+" | "-" | "not"), unary | postfix ;
 postfix       = primary, {("at", expression) | (".", name)} ;
-primary       = number | time | frame-literal | string | name | call-expression
+primary       = number | time | frame-literal | string | name | input-expression
+              | call-expression
               | list-literal | record-literal | "true" | "false"
               | "(", expression, ")" ;
 list-literal  = "[", [expression, {",", expression}], "]" ;
 record-literal = "{", [name, ":", expression, {",", name, ":", expression}], "}" ;
 call-expression = name, "(", [expression, {",", expression}], ")" ;
+input-expression = ("mouse", ("x" | "y"))
+                 | ("key", string, "is", "down") ;
 number        = digits, ["." , digits], [exponent]
               | ".", digits, [exponent] ;
 digits        = digit, {digit} ;
@@ -343,3 +346,20 @@ animate moon x to 200 + time / 100 + frame over 24 frames
 `time` is elapsed milliseconds and `frame` is the integer frame index at the
 requested render time. Both are read-only. `24 frames` uses the configured
 frame rate; omission defaults to 60 fps.
+
+### 15. Mouse and keyboard input
+
+```motif
+canvas 640 640
+circle cursor at mouse x mouse y size 24 color coral
+if key "Space" is down
+  background midnightblue
+end
+```
+
+`mouse x` and `mouse y` read pointer coordinates in canvas pixels. `key
+"Space" is down` is true while the browser reports that key code. The browser
+adapter listens only while the preview is active. Core rendering accepts an
+explicit input snapshot; Node and standalone rendering use a neutral snapshot
+(mouse at 0/0, no keys down) unless a caller supplies one. A program cannot
+register listeners or read arbitrary window state.

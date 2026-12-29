@@ -1,17 +1,20 @@
 import { compileProgram, compileSource, errorFromDiagnostics, type IRProgram } from "./compiler-core/index.js";
 import type { Program } from "./compiler-core/ast.js";
 import type { SourceMapV3 } from "./compiler-core/codegen.js";
-import type { CanvasSurface } from "./runtime/canvas-types.js";
+import type { CanvasSurface, InputSnapshot } from "./runtime/canvas-types.js";
 import { execute } from "./runtime/canvas.js";
 import { generateStandaloneRenderer } from "./runtime/standalone.js";
 import { linkProject, type ProjectLoader } from "./compiler-core/modules.js";
+
+export type { InputSnapshot } from "./runtime/canvas-types.js";
+export { NEUTRAL_INPUT_SNAPSHOT } from "./runtime/canvas.js";
 
 export interface CompiledMotif {
   program: Program;
   ir: IRProgram;
   javascript: string;
   sourceMap: SourceMapV3;
-  render: (canvas: CanvasSurface, time?: number) => number;
+  render: (canvas: CanvasSurface, time?: number, input?: InputSnapshot) => number;
 }
 
 export function compile(source: string, sourceName = "<input>"): CompiledMotif {
@@ -23,7 +26,7 @@ export function compile(source: string, sourceName = "<input>"): CompiledMotif {
     ir: result.ir,
     javascript: standalone.javascript,
     sourceMap: standalone.sourceMap,
-    render: (canvas, time = 0) => execute(canvas, result.ir, time),
+    render: (canvas, time = 0, input) => execute(canvas, result.ir, time, input),
   };
 }
 
@@ -37,7 +40,7 @@ export function compileWithLoader(source: string, sourceName: string, loader: Pr
     ir: result.ir,
     javascript: standalone.javascript,
     sourceMap: standalone.sourceMap,
-    render: (canvas, time = 0) => execute(canvas, result.ir, time),
+    render: (canvas, time = 0, input) => execute(canvas, result.ir, time, input),
   };
 }
 

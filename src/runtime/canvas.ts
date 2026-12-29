@@ -1,6 +1,22 @@
 import type { Expression, Program, ShapePosition, ShapeStyle, Statement } from "../compiler-core/ast.js";
 import type { IRProgram } from "../compiler-core/ir.js";
-import type { Canvas2DContext, CanvasSurface } from "./canvas-types.js";
+import type { Canvas2DContext, CanvasSurface, InputSnapshot } from "./canvas-types.js";
+
+const emptyIterator = <T>(): IterableIterator<T> =>
+  ([] as T[])[Symbol.iterator]();
+const neutralKeys = {
+  size: 0,
+  has: (): boolean => false,
+  entries: (): IterableIterator<[string, string]> => emptyIterator<[string, string]>(),
+  keys: (): IterableIterator<string> => emptyIterator<string>(),
+  values: (): IterableIterator<string> => emptyIterator<string>(),
+  forEach: (): void => undefined,
+  [Symbol.iterator]: (): IterableIterator<string> => emptyIterator<string>(),
+} as unknown as ReadonlySet<string>;
+export const NEUTRAL_INPUT_SNAPSHOT: InputSnapshot = Object.freeze({
+  mouse: Object.freeze({ x: 0, y: 0 }),
+  keys: neutralKeys,
+});
 
 interface DrawShape {
   kind: "circle" | "rect" | "line" | "polygon" | "text";
@@ -36,7 +52,13 @@ interface AnimationTrack {
   repeatPeriod?: number;
 }
 
-export function execute(canvas: CanvasSurface, source: Program | IRProgram, time = 0): number {
+export function execute(
+  canvas: CanvasSurface,
+  source: Program | IRProgram,
+  time = 0,
+  input?: InputSnapshot,
+): number {
+  const inputSnapshot = input ?? NEUTRAL_INPUT_SNAPSHOT;
   const program = "format" in source ? source.ast : source;
   const frameRateSetup = program.statements.find(
     (statement): statement is Extract<Statement, { kind: "frameRate" }> => statement.kind === "frameRate",
@@ -175,6 +197,9 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
         return node.value;
       case "frame":
         return node.value * frameDuration;
+      case "input":
+        if (node.source === "mouse") return node.axis === "x" ? inputSnapshot.mouse.x : inputSnapshot.mouse.y;
+        return inputSnapshot.keys.has(node.key!);
       case "identifier": {
         if (node.name.toLowerCase() === "time") return time;
         if (node.name.toLowerCase() === "frame") return frameIndex;

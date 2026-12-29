@@ -1,0 +1,5 @@
+canvas 640 640
+circle cursor at mouse x mouse y size 24 color coral
+if key "Space" is down
+  background midnightblue
+end

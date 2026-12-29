@@ -27,6 +27,24 @@ describe("portable compiler core", () => {
     expect(result.generated.sourceMap.mappings).not.toBe("");
   });
 
+  it("uses a neutral input snapshot for Node rendering unless a snapshot is supplied", () => {
+    const source = [
+      "canvas 100 100",
+      "circle cursor at mouse x mouse y size 24",
+      'if key "Space" is down',
+      "  background coral",
+      "end",
+    ].join("\n");
+    const compiled = compileProject(source, "input.motif", {});
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: () => null,
+    } as unknown as HTMLCanvasElement;
+    expect(() => compiled.render(canvas)).toThrow(/couldn't create a 2D canvas/);
+    expect(compiled.javascript).toContain("function renderMotif(canvas, time = 0, input = NEUTRAL_INPUT_SNAPSHOT)");
+  });
+
   it("serializes HTML-sensitive text as executable JavaScript data", () => {
     const result = compileSource('canvas 100 100\ntext label "</script>" at center size 18');
     expect(result.ok).toBe(true);

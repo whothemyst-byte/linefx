@@ -144,7 +144,7 @@ describe("canvas runtime and compiler", () => {
   it("generates a self-contained JavaScript renderer and draws a named shape", () => {
     const compiled = compile("canvas 200 100\nbackground ivory\ncircle sun at center size 40 color coral");
     const { canvas, calls } = createCanvas();
-    expect(compiled.javascript).toContain("function renderMotif(canvas, time = 0)");
+    expect(compiled.javascript).toContain("function renderMotif(canvas, time = 0, input = NEUTRAL_INPUT_SNAPSHOT)");
     const renderer = new Function(`${compiled.javascript}\nreturn renderMotif;`)() as
       (target: HTMLCanvasElement, time?: number) => number;
     expect(renderer(canvas, 0)).toBe(0);
@@ -189,6 +189,24 @@ describe("canvas runtime and compiler", () => {
     const at24Canvas = createCanvas();
     at24fps.render(at24Canvas.canvas, 400);
     expect(at24Canvas.canvas.width).toBe(200);
+  });
+
+  it("reads explicit mouse and key input snapshots", () => {
+    const source = [
+      "canvas 100 100",
+      "circle cursor at mouse x mouse y size 24 color coral",
+      'if key "Space" is down',
+      "  background midnightblue",
+      "end",
+    ].join("\n");
+    const compiled = compile(source);
+    const { canvas, translations, calls } = createCanvas();
+    compiled.render(canvas, 0, {
+      mouse: { x: 45, y: 67 },
+      keys: new Set(["Space"]),
+    });
+    expect(translations).toEqual([[45, 67]]);
+    expect(calls).toContain("fillRect");
   });
 
   it("uses default 60 fps and completes 24 frames at 400 milliseconds", () => {
@@ -335,7 +353,7 @@ describe("canvas runtime and compiler", () => {
 
   it("compiles and renders each documented example", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
-    expect(examples).toHaveLength(16);
+    expect(examples).toHaveLength(17);
     for (const example of examples) {
       if (example === "brand.motif" || example === "14-modules.motif") continue;
       const source = readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8");
@@ -347,7 +365,7 @@ describe("canvas runtime and compiler", () => {
   it("compiles and renders the thirteen programs embedded in SPEC.md", () => {
     const spec = readFileSync(new URL("../SPEC.md", import.meta.url), "utf8");
     const programs = [...spec.matchAll(/```motif\r?\n([\s\S]*?)\r?\n```/g)].map((match) => match[1]!);
-    expect(programs).toHaveLength(15);
+    expect(programs).toHaveLength(16);
     programs.forEach((source, index) => {
       if (source.trimStart().startsWith("export {")) return;
       const { canvas } = createCanvas();

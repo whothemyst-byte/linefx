@@ -1,5 +1,6 @@
 import "./style.css";
 import { compile, compileProject, type CompiledMotif } from "./compiler-api.js";
+import type { InputSnapshot } from "./runtime/canvas-types.js";
 import { isDiagnosticCode, MotifError, type Diagnostic } from "./compiler-core/errors.js";
 import orbit from "../examples/01-coral-orbit.motif?raw";
 import rectangles from "../examples/02-stacked-rectangles.motif?raw";
@@ -16,6 +17,7 @@ import cardRecord from "../examples/12-card-record.motif?raw";
 import componentExample from "../examples/13-components.motif?raw";
 import moduleExample from "../examples/14-modules.motif?raw";
 import timeFrameExample from "../examples/15-time-frame.motif?raw";
+import inputExample from "../examples/16-input.motif?raw";
 import brandModule from "../examples/brand.motif?raw";
 
 const examples = [
@@ -34,6 +36,7 @@ const examples = [
   { title: "Reusable component", tag: "COMPONENTS", source: componentExample },
   { title: "Modules and imports", tag: "MODULES", source: moduleExample },
   { title: "Time and frames", tag: "TIME", source: timeFrameExample },
+  { title: "Mouse and keyboard", tag: "INPUT", source: inputExample },
 ];
 
 const app = document.querySelector<HTMLDivElement>("#app")!;
@@ -45,7 +48,7 @@ app.innerHTML = `
   </header>
   <main class="workbench">
     <aside class="library">
-      <div class="library-heading"><span class="eyebrow">YOUR MATERIALS</span><span class="library-count">15</span></div>
+      <div class="library-heading"><span class="eyebrow">YOUR MATERIALS</span><span class="library-count">16</span></div>
       <div class="library-title">Examples</div>
       <nav class="example-list" aria-label="Example programs"></nav>
       <div class="library-note"><span class="note-mark">↳</span><span>Every shape starts<br>as a few good lines.</span></div>
@@ -98,7 +101,7 @@ app.innerHTML = `
       <div id="toast" class="toast" role="status"></div>
     </section>
   </main>
-  <footer class="app-footer"><span>MADE OF SHAPES &amp; TIME</span><span><b>●</b> RUNNING ENTIRELY IN YOUR BROWSER</span><span>01 <i>/</i> 15</span></footer>
+  <footer class="app-footer"><span>MADE OF SHAPES &amp; TIME</span><span><b>●</b> RUNNING ENTIRELY IN YOUR BROWSER</span><span>01 <i>/</i> 16</span></footer>
 `;
 
 const textarea = document.querySelector<HTMLTextAreaElement>("#source")!;
@@ -131,6 +134,51 @@ let toastTimer = 0;
 let recording = false;
 let recorder: MediaRecorder | undefined;
 let recordingFailed = false;
+const inputSnapshot: InputSnapshot = { mouse: { x: 0, y: 0 }, keys: new Set() };
+let inputListening = false;
+
+const resetInput = (): void => {
+  inputSnapshot.mouse.x = 0;
+  inputSnapshot.mouse.y = 0;
+  (inputSnapshot.keys as Set<string>).clear();
+};
+const pointerMove = (event: PointerEvent): void => {
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+  inputSnapshot.mouse.x = Math.max(0, Math.min(canvas.width,
+    (event.clientX - rect.left) * canvas.width / rect.width));
+  inputSnapshot.mouse.y = Math.max(0, Math.min(canvas.height,
+    (event.clientY - rect.top) * canvas.height / rect.height));
+};
+const pointerLeave = (): void => {
+  inputSnapshot.mouse.x = 0;
+  inputSnapshot.mouse.y = 0;
+};
+const keyDown = (event: KeyboardEvent): void => {
+  (inputSnapshot.keys as Set<string>).add(event.code);
+};
+const keyUp = (event: KeyboardEvent): void => {
+  (inputSnapshot.keys as Set<string>).delete(event.code);
+};
+const startInput = (): void => {
+  if (inputListening || !isPlaying) return;
+  inputListening = true;
+  canvas.addEventListener("pointermove", pointerMove);
+  canvas.addEventListener("pointerleave", pointerLeave);
+  window.addEventListener("keydown", keyDown);
+  window.addEventListener("keyup", keyUp);
+  window.addEventListener("blur", resetInput);
+};
+const stopInput = (): void => {
+  if (!inputListening) return;
+  inputListening = false;
+  canvas.removeEventListener("pointermove", pointerMove);
+  canvas.removeEventListener("pointerleave", pointerLeave);
+  window.removeEventListener("keydown", keyDown);
+  window.removeEventListener("keyup", keyUp);
+  window.removeEventListener("blur", resetInput);
+  resetInput();
+};
 
 const escapeHtml = (value: string): string => value
   .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
@@ -144,7 +192,7 @@ function highlightSource(source: string): string {
     "scale", "move", "animate", "over", "delay", "easing", "ease", "in", "out", "back",
     "bounce", "sequence", "parallel", "loop", "forever", "times", "group", "if", "else",
     "end", "repeat", "for", "step", "function", "call", "return", "and", "or", "not",
-    "import", "export", "from",
+    "import", "export", "from", "mouse", "key", "is", "down",
   ]);
   return source.split("\n").map((line) => {
     const commentAt = line.indexOf("//");
@@ -228,6 +276,8 @@ function setPlayback(playing: boolean): void {
   playIcon.textContent = playing ? "Ⅱ" : "▶";
   playButton.setAttribute("aria-label", playing ? "Pause preview" : "Play preview");
   playButton.classList.toggle("is-playing", playing);
+  if (playing) startInput();
+  else stopInput();
   if (playing && duration > 0) {
     startedAt = performance.now() - pausedAt;
     cancelAnimationFrame(animationFrame);
@@ -246,7 +296,7 @@ function getPlayheadTime(now = performance.now()): number {
 
 function renderAt(time: number): void {
   if (!compiled) return;
-  duration = compiled.render(canvas, time);
+  duration = compiled.render(canvas, time, inputSnapshot);
   playhead.textContent = `00:${(time / 1000).toFixed(1).padStart(4, "0")}`;
   timelineProgress.style.transform = `scaleX(${duration > 0 && Number.isFinite(duration) ? (time % duration) / duration : 0})`;
 }
@@ -263,7 +313,7 @@ function compileAndRender(): void {
           "examples/brand.motif": brandModule,
         })
       : compile(textarea.value);
-    duration = compiled.render(canvas, 0);
+    duration = compiled.render(canvas, 0, inputSnapshot);
     pausedAt = 0;
     startedAt = performance.now();
     showDiagnostic();
@@ -272,6 +322,7 @@ function compileAndRender(): void {
     document.querySelector<HTMLElement>("#coordinate-y")!.textContent = String(Math.round(canvas.height / 2));
     cancelAnimationFrame(animationFrame);
     if (isPlaying && duration > 0) animationFrame = requestAnimationFrame(frame);
+    if (isPlaying) startInput();
   } catch (error) {
     showDiagnostic(error);
   }

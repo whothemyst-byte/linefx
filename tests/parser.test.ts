@@ -6,7 +6,7 @@ import { MotifError } from "../src/compiler-core/errors.js";
 describe("parse", () => {
   it("parses all documented programs", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
-    expect(examples).toHaveLength(16);
+    expect(examples).toHaveLength(17);
     for (const example of examples) {
       expect(() => parse(readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8")), example).not.toThrow();
     }
@@ -22,8 +22,31 @@ describe("parse", () => {
     expect(program.statements[1]).toMatchObject({
       kind: "frameRate", value: { kind: "literal", value: 60 },
     });
+
     expect(program.statements[3]).toMatchObject({
       kind: "animate", duration: { kind: "frame", value: 24 },
+    });
+  });
+
+  it("parses mouse coordinates and key-down input expressions", () => {
+    const program = parse([
+      "canvas 100 100",
+      "circle cursor at mouse x mouse y size 24 color coral",
+      'if key "Space" is down',
+      "  background midnightblue",
+      "end",
+    ].join("\n"));
+    expect(program.statements[1]).toMatchObject({
+      kind: "circle",
+      position: {
+        kind: "coordinates",
+        x: { kind: "input", source: "mouse", axis: "x" },
+        y: { kind: "input", source: "mouse", axis: "y" },
+      },
+    });
+    expect(program.statements[2]).toMatchObject({
+      kind: "if",
+      condition: { kind: "input", source: "key", key: "Space" },
     });
   });
 
