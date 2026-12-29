@@ -8,6 +8,7 @@ import { compileWithLoader } from "../src/compiler-api.js";
 import { MotifError } from "../src/compiler-core/errors.js";
 import { standaloneHtml } from "../src/cli/standalone.js";
 import { formatMotif } from "../src/cli/formatter.js";
+import { exportMotif, type ExportFormat } from "../src/cli/export.js";
 
 const usage = `Motif v1
 
@@ -15,6 +16,7 @@ Usage:
   motif new <name.motif>
   motif check <file.motif>
   motif build <file.motif> [output.html]
+  motif export <file.motif> --format <png|svg|gif|webm|mp4|html> [--output <path>]
   motif fmt <file.motif> [--check]
   motif dev <file.motif> [--port <number>]
 
@@ -22,6 +24,7 @@ Commands:
   new    Create a starter Motif program.
   check  Parse and validate a program.
   build  Write a standalone animated HTML file.
+  export Write a PNG, SVG, GIF, WebM, MP4, or standalone HTML file.
   fmt    Format a Motif source file.
   dev    Serve a live-reloading standalone preview.`;
 
@@ -31,23 +34,61 @@ export async function runCli(args: string[]): Promise<number> {
     console.log(usage);
     return command ? 0 : 1;
   }
-  if (!["new", "check", "build", "fmt", "dev"].includes(command)) {
+  if (!["new", "check", "build", "export", "fmt", "dev"].includes(command)) {
     console.error(`Unknown command "${command}".`);
     console.error(usage);
     return 1;
   }
-  const inputPath = commandArgs.find((argument, index) =>
-    !argument.startsWith("--") && commandArgs[index - 1] !== "--port");
-  const outputPath = command === "build" ? commandArgs.find((argument, index) =>
-    argument !== inputPath && index > 0 && !argument.startsWith("--")) : undefined;
+  let inputPath: string | undefined;
+  let outputPath: string | undefined;
+  let exportFormat: ExportFormat | undefined;
+  if (command === "export") {
+    inputPath = commandArgs[0];
+    const positional: string[] = [];
+    for (let index = 1; index < commandArgs.length; index += 1) {
+      const argument = commandArgs[index];
+      if (argument === "--format" || argument === "--output") {
+        const value = commandArgs[index + 1];
+        if (!value) {
+          console.error(`Usage: motif export <file.motif> --format <png|svg|gif|webm|mp4|html> [--output <path>]`);
+          return 1;
+        }
+        if (argument === "--format") exportFormat = value as ExportFormat;
+        else outputPath = value;
+        index += 1;
+      } else if (argument.startsWith("--format=")) {
+        exportFormat = argument.slice(9) as ExportFormat;
+      } else if (argument.startsWith("--output=")) {
+        outputPath = argument.slice(9);
+      } else if (argument.startsWith("--")) {
+        console.error(`Unknown export option "${argument}".`);
+        return 1;
+      } else {
+        positional.push(argument);
+      }
+    }
+    if (positional.length > 1 || (positional.length && outputPath)) {
+      console.error(`Usage: motif export <file.motif> --format <png|svg|gif|webm|mp4|html> [--output <path>]`);
+      return 1;
+    }
+    if (positional.length) outputPath = positional[0];
+  } else {
+    inputPath = commandArgs.find((argument, index) =>
+      !argument.startsWith("--") && commandArgs[index - 1] !== "--port");
+    outputPath = command === "build" ? commandArgs.find((argument, index) =>
+      argument !== inputPath && index > 0 && !argument.startsWith("--")) : undefined;
+  }
   const check = command === "fmt" && commandArgs.includes("--check");
-  if (!inputPath || (command === "check" && commandArgs.length > 1) ||
+  if (!inputPath || (command === "export" && (!exportFormat || !["png", "svg", "gif", "webm", "mp4", "html"].includes(exportFormat))) ||
+      (command === "check" && commandArgs.length > 1) ||
       (command === "fmt" && commandArgs.some((argument) =>
         argument !== inputPath && argument !== "--check")) ||
       (command === "dev" && commandArgs.some((argument, index) =>
         argument !== inputPath && argument !== "--port" && commandArgs[index - 1] !== "--port" &&
         !/^--port=\d+$/.test(argument)))) {
-    console.error(`Usage: motif ${command} <file.motif>${command === "build" ? " [output.html]" : command === "fmt" ? " [--check]" : command === "dev" ? " [--port <number>]" : ""}`);
+    console.error(command === "export"
+      ? `Usage: motif export <file.motif> --format <png|svg|gif|webm|mp4|html> [--output <path>]`
+      : `Usage: motif ${command} <file.motif>${command === "build" ? " [output.html]" : command === "fmt" ? " [--check]" : command === "dev" ? " [--port <number>]" : ""}`);
     return 1;
   }
 
@@ -225,12 +266,21 @@ animate mark x to 500 over 2s easing ease in out
       console.log(`OK ${path.relative(process.cwd(), input) || path.basename(input)}`);
       return 0;
     }
-    const output = outputPath
+    const output = command === "export"
+      ? outputPath
+        ? path.resolve(outputPath)
+        : path.join(path.dirname(input), `${path.basename(input, path.extname(input))}.${exportFormat}`)
+      : outputPath
       ? path.resolve(outputPath)
       : path.join(path.dirname(input), `${path.basename(input, path.extname(input))}.html`);
     if (output === input) {
       console.error("The output file can't be the same as the source file.");
       return 1;
+    }
+    if (command === "export") {
+      await exportMotif(compiled.javascript, exportFormat!, output, path.basename(output, path.extname(output)));
+      console.log(`Exported ${output}`);
+      return 0;
     }
     await writeFile(output, standaloneHtml(path.basename(output, path.extname(output)), compiled.javascript), "utf8");
     console.log(`Built ${output}`);

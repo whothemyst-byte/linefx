@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { compile } from "../src/compiler-api.js";
 import { standaloneHtml } from "../src/cli/standalone.js";
 import { runCli } from "../tools/cli.js";
 import { formatMotif } from "../src/cli/formatter.js";
+import { renderSvg } from "../src/cli/svg.js";
 
 describe("standalone HTML output", () => {
   it("embeds the generated renderer without external assets", () => {
@@ -30,6 +31,29 @@ describe("standalone HTML output", () => {
     const html = standaloneHtml("<img src=x onerror=alert(1)>", "function renderMotif() {}");
     expect(html).not.toContain("<img");
     expect(html).toContain("&lt;img");
+  });
+
+  it("renders a static SVG snapshot without a browser", () => {
+    const { javascript } = compile("canvas 200 120\nbackground \"#101820\"\ncircle mark at center size 40 color coral");
+    const svg = renderSvg(javascript, 0);
+    expect(svg).toContain('width="200" height="120"');
+    expect(svg).toContain('fill="#101820"');
+    expect(svg).toContain('fill="coral"');
+    expect(svg).toContain("<path");
+  });
+
+  it("exports standalone HTML through the CLI", async () => {
+    const directory = mkdtempSync(path.join(process.cwd(), ".tmp-motif-"));
+    const source = path.join(directory, "study.motif");
+    const output = path.join(directory, "study.html");
+    try {
+      const sourceText = "canvas 200 200\ncircle mark at center size 40";
+      writeFileSync(source, sourceText);
+      expect(await runCli(["export", source, "--format", "html", "--output", output])).toBe(0);
+      expect(readFileSync(output, "utf8")).toContain("function renderMotif");
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it("creates a starter Motif file without overwriting it", async () => {
