@@ -1,8 +1,9 @@
 #!/usr/bin/env node
+import { readFileSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { compile } from "../src/compiler-api.js";
+import { compileWithLoader } from "../src/compiler-api.js";
 import { MotifError } from "../src/compiler-core/errors.js";
 import { standaloneHtml } from "../src/cli/standalone.js";
 
@@ -33,6 +34,12 @@ export async function runCli(args: string[]): Promise<number> {
   }
 
   const input = path.resolve(inputPath);
+  const projectRoot = path.resolve(process.cwd());
+  const relativeInput = path.relative(projectRoot, input);
+  if (relativeInput.startsWith("..") || path.isAbsolute(relativeInput)) {
+    console.error(`The input file must be beneath the project root "${projectRoot}".`);
+    return 1;
+  }
   let source: string;
   try {
     source = await readFile(input, "utf8");
@@ -42,7 +49,17 @@ export async function runCli(args: string[]): Promise<number> {
   }
 
   try {
-    const compiled = compile(source, path.basename(input));
+    const sourceName = relativeInput.replace(/\\/g, "/");
+    const compiled = compileWithLoader(source, sourceName, (name) => {
+      const resolved = path.resolve(projectRoot, ...name.split("/"));
+      const relative = path.relative(projectRoot, resolved);
+      if (relative.startsWith("..") || path.isAbsolute(relative)) return undefined;
+      try {
+        return readFileSync(resolved, "utf8");
+      } catch {
+        return undefined;
+      }
+    });
     if (command === "check") {
       console.log(`OK ${path.relative(process.cwd(), input) || path.basename(input)}`);
       return 0;

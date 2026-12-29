@@ -136,3 +136,17 @@
   per placement.
 - Component bodies are declarative groups, not dynamic UI widgets. Nested
   component definitions and placements are excluded from this initial slice.
+
+## Phase 3 modules
+
+- `export { name, name }` explicitly publishes names. `import { name } from
+  "./file.motif"` imports only those names. Imported names are ordinary
+  variables/functions/components in the importing program.
+- Relative `.motif` imports resolve through a project source loader. The CLI
+  resolves beneath `process.cwd()`; browser callers pass a virtual-file map.
+  Remote URLs and paths escaping the project root are rejected.
+- A module graph is acyclic. Duplicate exports, missing exports, missing
+  files, and cycles are diagnostics. Each module is namespaced internally so
+  declarations do not collide across files.
+- Standalone HTML embeds the resolved dependency graph. Module loading never
+  performs network access or executes arbitrary JavaScript.

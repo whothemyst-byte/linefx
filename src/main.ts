@@ -1,5 +1,5 @@
 import "./style.css";
-import { compile, type CompiledMotif } from "./compiler-api.js";
+import { compile, compileProject, type CompiledMotif } from "./compiler-api.js";
 import { isDiagnosticCode, MotifError, type Diagnostic } from "./compiler-core/errors.js";
 import orbit from "../examples/01-coral-orbit.motif?raw";
 import rectangles from "../examples/02-stacked-rectangles.motif?raw";
@@ -14,6 +14,8 @@ import random from "../examples/10-seeded-variation.motif?raw";
 import listPalette from "../examples/11-palette-list.motif?raw";
 import cardRecord from "../examples/12-card-record.motif?raw";
 import componentExample from "../examples/13-components.motif?raw";
+import moduleExample from "../examples/14-modules.motif?raw";
+import brandModule from "../examples/brand.motif?raw";
 
 const examples = [
   { title: "Coral orbit", tag: "ANIMATION", source: orbit },
@@ -29,6 +31,7 @@ const examples = [
   { title: "Palette list", tag: "LISTS", source: listPalette },
   { title: "Card record", tag: "RECORDS", source: cardRecord },
   { title: "Reusable component", tag: "COMPONENTS", source: componentExample },
+  { title: "Modules and imports", tag: "MODULES", source: moduleExample },
 ];
 
 const app = document.querySelector<HTMLDivElement>("#app")!;
@@ -40,7 +43,7 @@ app.innerHTML = `
   </header>
   <main class="workbench">
     <aside class="library">
-      <div class="library-heading"><span class="eyebrow">YOUR MATERIALS</span><span class="library-count">13</span></div>
+      <div class="library-heading"><span class="eyebrow">YOUR MATERIALS</span><span class="library-count">14</span></div>
       <div class="library-title">Examples</div>
       <nav class="example-list" aria-label="Example programs"></nav>
       <div class="library-note"><span class="note-mark">↳</span><span>Every shape starts<br>as a few good lines.</span></div>
@@ -93,7 +96,7 @@ app.innerHTML = `
       <div id="toast" class="toast" role="status"></div>
     </section>
   </main>
-  <footer class="app-footer"><span>MADE OF SHAPES &amp; TIME</span><span><b>●</b> RUNNING ENTIRELY IN YOUR BROWSER</span><span>01 <i>/</i> 13</span></footer>
+  <footer class="app-footer"><span>MADE OF SHAPES &amp; TIME</span><span><b>●</b> RUNNING ENTIRELY IN YOUR BROWSER</span><span>01 <i>/</i> 14</span></footer>
 `;
 
 const textarea = document.querySelector<HTMLTextAreaElement>("#source")!;
@@ -139,6 +142,7 @@ function highlightSource(source: string): string {
     "scale", "move", "animate", "over", "delay", "easing", "ease", "in", "out", "back",
     "bounce", "sequence", "parallel", "loop", "forever", "times", "group", "if", "else",
     "end", "repeat", "for", "step", "function", "call", "return", "and", "or", "not",
+    "import", "export", "from",
   ]);
   return source.split("\n").map((line) => {
     const commentAt = line.indexOf("//");
@@ -252,7 +256,11 @@ function frame(now: number): void {
 
 function compileAndRender(): void {
   try {
-    compiled = compile(textarea.value);
+    compiled = activeExample === 13
+      ? compileProject(textarea.value, "examples/14-modules.motif", {
+          "examples/brand.motif": brandModule,
+        })
+      : compile(textarea.value);
     duration = compiled.render(canvas, 0);
     pausedAt = 0;
     startedAt = performance.now();

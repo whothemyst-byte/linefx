@@ -6,7 +6,7 @@ import { MotifError } from "../src/compiler-core/errors.js";
 describe("parse", () => {
   it("parses all documented programs", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
-    expect(examples).toHaveLength(13);
+    expect(examples).toHaveLength(15);
     for (const example of examples) {
       expect(() => parse(readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8")), example).not.toThrow();
     }
@@ -72,6 +72,7 @@ describe("parse", () => {
       parameters: ["label", "tint"],
       body: [{ kind: "circle", name: "back", position: { kind: "anchor", x: "center", y: "center" } }],
     });
+
     expect(program.statements[2]).toMatchObject({
       kind: "place",
       component: "badge",
@@ -79,6 +80,22 @@ describe("parse", () => {
       name: "hero",
       x: { value: 320 },
       y: { value: 320 },
+    });
+
+  });
+
+  it("parses explicit exports and relative module imports", () => {
+    const program = parse([
+      "canvas 100 100",
+      'import { palette, drawMark } from "./brand.motif"',
+      "call drawMark(palette)",
+    ].join("\n"));
+    expect(program.statements[1]).toMatchObject({
+      kind: "import", names: ["palette", "drawMark"], source: "./brand.motif",
+    });
+    const brand = parse('let palette be [coral]\nfunction drawMark(tint)\nend\nexport { palette, drawMark }');
+    expect(brand.statements[2]).toMatchObject({
+      kind: "export", names: ["palette", "drawMark"],
     });
   });
 

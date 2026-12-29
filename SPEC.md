@@ -15,7 +15,8 @@ program       = { statement, newline } ;
 block         = newline, { statement, newline } ;
 statement     = canvas | background | seed | let | set | add | shape | transform
               | animate | sequence | parallel | loop | group | if
-              | repeat | for | function | call | return | component | place ;
+              | repeat | for | function | call | return | component | place
+              | import | export ;
 canvas        = "canvas", expression, expression ;
 background    = "background", color ;
 seed          = "seed", expression ;
@@ -66,6 +67,8 @@ component     = "component", name, "(", [name, {",", name}], ")",
                 block, "end" ;
 place         = "place", name, "(", [expression, {",", expression}], ")",
                 "as", name, "at", expression, expression ;
+import        = "import", "{", name, {",", name}, "}", "from", string ;
+export        = "export", "{", name, {",", name}, "}" ;
 color         = name | hex-color | quoted-hex-color ;
 hex-color     = "#", hex-digit, hex-digit, hex-digit,
                 [hex-digit, hex-digit, hex-digit] ;
@@ -136,6 +139,21 @@ animation can target that identity (`move hero by ...`, `rotate hero by ...`,
 `scale hero by ...`, or `animate hero ...`). Component body shape names are
 local and are prefixed per placement, so two placements can use the same local
 shape name without sharing target identity.
+
+An explicit export list makes names available to relative `.motif` imports:
+
+```motif
+export { palette, drawMark }
+```
+
+`import { palette, drawMark } from "./brand.motif"` imports only those
+explicitly exported names. Imports are relative to the importing file and
+must end in `.motif`. A project source loader resolves files; the CLI resolves
+relative files beneath the current project root, while browsers receive an
+explicit virtual-file map. Remote URLs, root escapes, duplicate exports,
+missing exports, and import cycles are diagnostics. Standalone HTML embeds
+the resolved dependency graph. Imports do not execute arbitrary JavaScript or
+perform network requests.
 
 `random()` returns a seeded number in [0, 1); `random(min, max)` returns a
 number in [min, max). `noise(x)` and `noise(x, y)` return stable values in

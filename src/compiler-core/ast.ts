@@ -34,7 +34,9 @@ export type Statement =
   | CallStatement
   | ReturnStatement
   | ComponentStatement
-  | PlaceStatement;
+  | PlaceStatement
+  | ImportStatement
+  | ExportStatement;
 
 interface BaseStatement extends Location {}
 
@@ -237,6 +239,17 @@ export interface PlaceStatement extends BaseStatement {
   name: string;
   x: Expression;
   y: Expression;
+}
+
+export interface ImportStatement extends BaseStatement {
+  kind: "import";
+  names: string[];
+  source: string;
+}
+
+export interface ExportStatement extends BaseStatement {
+  kind: "export";
+  names: string[];
 }
 
 export type Expression =

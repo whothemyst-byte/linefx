@@ -37,6 +37,12 @@ removed during the 1.x line; new codes may be added in compatible releases.
 | `MOTIF-S021` | Semantic | Component body defines or places another component. |
 | `MOTIF-S022` | Semantic | Component is not declared. |
 | `MOTIF-S023` | Semantic | Component placement has the wrong number of arguments. |
+| `MOTIF-S024` | Semantic | A module export name is declared more than once. |
+| `MOTIF-S025` | Semantic | Module imports form a cycle. |
+| `MOTIF-S026` | Semantic | Imported name is not exported or export is undeclared. |
+| `MOTIF-S027` | Semantic | Remote module URL is not supported. |
+| `MOTIF-S028` | Semantic | Module path escapes the project root or isn't relative `.motif`. |
+| `MOTIF-S029` | Semantic | A referenced module file could not be loaded. |
 | `MOTIF-R001` | Runtime | Program exceeded its per-frame instruction budget. |
 | `MOTIF-R002` | Runtime | Numeric operation received a non-number value. |
 | `MOTIF-R003` | Runtime | Numeric operation produced or received a non-finite value. |

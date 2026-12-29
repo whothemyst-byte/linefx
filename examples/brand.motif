@@ -1,0 +1,7 @@
+let palette be [coral, ivory, gold]
+
+function drawMark(tint)
+  circle mark at center size 120 color tint
+end
+
+export { palette, drawMark }

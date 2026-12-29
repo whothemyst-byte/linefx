@@ -146,6 +146,10 @@ export class Parser {
         return this.parseComponent(start);
       case "place":
         return this.parsePlace(start);
+      case "import":
+        return this.parseImport(start);
+      case "export":
+        return this.parseExport(start);
       default:
         this.fail(start, `I don't recognize "${String(start.value)}" as a statement.`, "Start with a Motif keyword such as circle, canvas, let, or animate.");
     }
@@ -383,6 +387,34 @@ export class Parser {
     this.advance();
     const { name, arguments: args } = this.callArguments();
     return { kind: "call", ...this.location(start), name, arguments: args };
+  }
+
+  private parseImport(start: Token): Statement {
+    this.advance();
+    this.requireValue("{");
+    const names: string[] = [];
+    if (!this.checkValue("}")) {
+      do {
+        names.push(this.identifier().value as string);
+      } while (this.matchValue(","));
+    }
+    this.requireValue("}");
+    this.requireWord("from");
+    const source = this.consumeKind("string", "Expected a relative .motif file path.", 'Write from "./brand.motif".');
+    return { kind: "import", ...this.location(start), names, source: source.value as string };
+  }
+
+  private parseExport(start: Token): Statement {
+    this.advance();
+    this.requireValue("{");
+    const names: string[] = [];
+    if (!this.checkValue("}")) {
+      do {
+        names.push(this.identifier().value as string);
+      } while (this.matchValue(","));
+    }
+    this.requireValue("}");
+    return { kind: "export", ...this.location(start), names };
   }
 
   private position(): ShapePosition {

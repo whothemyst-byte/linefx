@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { compileSource, diagnosticCodes, isDiagnosticCode } from "../src/compiler-core/index.js";
+import { compileSource, diagnosticCodes, isDiagnosticCode, MotifError } from "../src/compiler-core/index.js";
+import { compileProject } from "../src/compiler-api.js";
 
 describe("portable compiler core", () => {
   it("recognizes only registered stable diagnostic codes", () => {
@@ -32,6 +33,40 @@ describe("portable compiler core", () => {
     if (!result.ok) return;
     expect(result.generated.code).not.toContain("</script>");
     expect(() => new Function(result.generated.code)).not.toThrow();
+  });
+
+  it("links explicit exports and relative imports from a browser virtual-file map", () => {
+    const entry = [
+      "canvas 100 100",
+      'import { palette, drawMark } from "./brand.motif"',
+      "call drawMark(palette at 0)",
+    ].join("\n");
+    const brand = [
+      "let palette be [coral, ivory]",
+      "function drawMark(tint)",
+      "  circle mark at center size 20 color tint",
+      "end",
+      "export { palette, drawMark }",
+    ].join("\n");
+    const compiled = compileProject(entry, "entry.motif", { "brand.motif": brand });
+    expect(compiled.program.statements.some((statement) => statement.kind === "import")).toBe(false);
+    expect(compiled.javascript).toContain("function renderMotif");
+  });
+
+  it("rejects duplicate exports, missing exports, cycles, remote URLs, and root escapes", () => {
+    const duplicate = 'let palette be coral\nexport { palette }\nexport { palette }';
+    expect(() => compileProject(duplicate, "brand.motif", {})).toThrow(MotifError);
+    const missing = 'canvas 100 100\nimport { missing } from "./brand.motif"';
+    expect(() => compileProject(missing, "entry.motif", { "brand.motif": "let palette be coral\nexport { palette }" }))
+      .toThrow(/doesn't export "missing"/);
+    const cycle = 'canvas 100 100\nimport { b } from "./b.motif"\nexport { a }';
+    expect(() => compileProject(cycle, "a.motif", {
+      "b.motif": 'import { a } from "./a.motif"\nexport { b }',
+    })).toThrow(/import cycle/);
+    const remote = 'canvas 100 100\nimport { palette } from "https://example.com/brand.motif"';
+    expect(() => compileProject(remote, "entry.motif", {})).toThrow(/Remote module URLs/);
+    const escape = 'canvas 100 100\nimport { palette } from "../brand.motif"';
+    expect(() => compileProject(escape, "entry.motif", {})).toThrow(/escapes the project root/);
   });
 
   it("collects multiple lexical, syntax, and semantic errors with stable codes", () => {

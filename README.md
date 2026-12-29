@@ -252,7 +252,33 @@ rotate mark by 20
 scale mark by 1.2
 ```
 
-### 9. Keep generative work reproducible
+### 9. Share names with explicit modules
+
+A module exports only the names listed by `export { ... }`. A relative import
+brings those names into the importing program:
+
+```motif
+canvas 640 640
+import { palette, drawMark } from "./brand.motif"
+call drawMark(palette at 0)
+```
+
+`brand.motif` explicitly exports both names:
+
+```motif
+let palette be [coral, ivory, gold]
+function drawMark(tint)
+  circle mark at center size 120 color tint
+end
+export { palette, drawMark }
+```
+
+Imports are local `.motif` files only. The CLI resolves relative paths beneath
+the project root; browser callers pass an explicit virtual-file map. Remote
+URLs, root escapes, duplicate exports, missing exports, and cycles report
+diagnostics. Standalone HTML embeds the resolved dependency graph.
+
+### 10. Keep generative work reproducible
 
 Set a seed before using `random` or `noise`. The same seed and source produce
 the same values each run.

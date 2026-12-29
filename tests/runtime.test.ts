@@ -306,8 +306,9 @@ describe("canvas runtime and compiler", () => {
 
   it("compiles and renders each documented example", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
-    expect(examples).toHaveLength(13);
+    expect(examples).toHaveLength(15);
     for (const example of examples) {
+      if (example === "brand.motif" || example === "14-modules.motif") continue;
       const source = readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8");
       const { canvas } = createCanvas();
       expect(() => compile(source).render(canvas), example).not.toThrow();
@@ -317,8 +318,9 @@ describe("canvas runtime and compiler", () => {
   it("compiles and renders the thirteen programs embedded in SPEC.md", () => {
     const spec = readFileSync(new URL("../SPEC.md", import.meta.url), "utf8");
     const programs = [...spec.matchAll(/```motif\r?\n([\s\S]*?)\r?\n```/g)].map((match) => match[1]!);
-    expect(programs).toHaveLength(13);
+    expect(programs).toHaveLength(14);
     programs.forEach((source, index) => {
+      if (source.trimStart().startsWith("export {")) return;
       const { canvas } = createCanvas();
       expect(() => compile(source).render(canvas), `SPEC example ${index + 1}`).not.toThrow();
     });

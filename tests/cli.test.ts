@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { compile } from "../src/compiler-api.js";
 import { standaloneHtml } from "../src/cli/standalone.js";
+import { runCli } from "../tools/cli.js";
 
 describe("standalone HTML output", () => {
   it("embeds the generated renderer without external assets", () => {
@@ -11,6 +12,12 @@ describe("standalone HTML output", () => {
     expect(html).toContain("requestAnimationFrame(frame)");
     expect(html).not.toContain("<script src=");
     expect(html).not.toContain("https://");
+  });
+
+  describe("CLI project modules", () => {
+    it("checks the module example through relative project loading", async () => {
+      expect(await runCli(["check", "examples/14-modules.motif"])).toBe(0);
+    });
   });
 
   it("escapes file titles used in HTML", () => {

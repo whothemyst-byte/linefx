@@ -21,6 +21,20 @@ export interface CompileFailure {
 
 export type CompileResult = CompileSuccess | CompileFailure;
 
+export function compileProgram(program: Program, sourceText: string, sourceName = "<input>"): CompileResult {
+  const diagnostics = check(program).sort((left, right) =>
+    left.line - right.line || left.column - right.column);
+  if (diagnostics.length > 0) return { ok: false, diagnostics };
+  const ir = lowerToIR(program, sourceText, sourceName);
+  return {
+    ok: true,
+    program,
+    ir,
+    generated: generateProgram(ir),
+    diagnostics: [],
+  };
+}
+
 export function compileSource(source: string, sourceName = "<input>"): CompileResult {
   const lexed = lexRecovering(source);
   const parsed = parseTokensRecovering(lexed.tokens);
@@ -28,12 +42,5 @@ export function compileSource(source: string, sourceName = "<input>"): CompileRe
     .sort((left, right) => left.line - right.line || left.column - right.column);
   if (diagnostics.length > 0) return { ok: false, diagnostics };
 
-  const ir = lowerToIR(parsed.program, source, sourceName);
-  return {
-    ok: true,
-    program: parsed.program,
-    ir,
-    generated: generateProgram(ir),
-    diagnostics: [],
-  };
+  return compileProgram(parsed.program, source, sourceName);
 }
