@@ -2,6 +2,12 @@ import "./style.css";
 import { compile, compileProject, type CompiledMotif } from "./compiler-api.js";
 import type { InputSnapshot } from "./runtime/canvas-types.js";
 import { isDiagnosticCode, MotifError, type Diagnostic } from "./compiler-core/errors.js";
+import {
+  loadAutosave,
+  readHashSource,
+  saveAutosave,
+  shareUrl,
+} from "./playground-helpers.js";
 import orbit from "../examples/01-coral-orbit.motif?raw";
 import rectangles from "../examples/02-stacked-rectangles.motif?raw";
 import lines from "../examples/03-crossing-lines.motif?raw";
@@ -53,11 +59,11 @@ app.innerHTML = `
   <header class="topbar">
     <a class="wordmark" href="#" aria-label="Motif home">motif<span class="wordmark-dot">.</span></a>
     <div class="topbar-center"><span class="live-pip"></span><span>THE MOTION LANGUAGE</span><i></i><span>V 1.0</span></div>
-    <div class="topbar-actions"><span class="local-badge">LOCAL BY DESIGN</span><button id="load-assets" class="asset-button" type="button">LOAD ASSETS</button><input id="asset-files" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" hidden></div>
+    <div class="topbar-actions"><span class="local-badge">LOCAL BY DESIGN</span><button id="share" class="asset-button" type="button">SHARE</button><button id="load-assets" class="asset-button" type="button">LOAD ASSETS</button><input id="asset-files" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" hidden></div>
   </header>
   <main class="workbench">
     <aside class="library">
-      <div class="library-heading"><span class="eyebrow">YOUR MATERIALS</span><span class="library-count">19</span></div>
+      <div class="library-heading"><span class="eyebrow">YOUR MATERIALS</span><span class="library-count">20</span></div>
       <div class="library-title">Examples</div>
       <nav class="example-list" aria-label="Example programs"></nav>
       <div class="library-note"><span class="note-mark">↳</span><span>Every shape starts<br>as a few good lines.</span></div>
@@ -110,7 +116,7 @@ app.innerHTML = `
       <div id="toast" class="toast" role="status"></div>
     </section>
   </main>
-  <footer class="app-footer"><span>MADE OF SHAPES &amp; TIME</span><span><b>●</b> RUNNING ENTIRELY IN YOUR BROWSER</span><span>01 <i>/</i> 18</span></footer>
+  <footer class="app-footer"><span>MADE OF SHAPES &amp; TIME</span><span><b>●</b> RUNNING ENTIRELY IN YOUR BROWSER</span><span id="footer-position">01 <i>/</i> 20</span></footer>
 `;
 
 const textarea = document.querySelector<HTMLTextAreaElement>("#source")!;
@@ -132,6 +138,7 @@ const toast = document.querySelector<HTMLElement>("#toast")!;
 const exportWebm = document.querySelector<HTMLButtonElement>("#export-webm")!;
 const assetFiles = document.querySelector<HTMLInputElement>("#asset-files")!;
 const loadAssets = document.querySelector<HTMLButtonElement>("#load-assets")!;
+const shareButton = document.querySelector<HTMLButtonElement>("#share")!;
 
 let compiled: CompiledMotif | undefined;
 let duration = 0;
@@ -320,7 +327,7 @@ function frame(now: number): void {
 
 function compileAndRender(): void {
   try {
-    compiled = activeExample === 13
+    compiled = activeExample === 13 || textarea.value.includes('from "./brand.motif"')
       ? compileProject(textarea.value, "examples/14-modules.motif", {
           "examples/brand.motif": brandModule,
         }, assetMap)
@@ -379,6 +386,8 @@ function loadExample(index: number): void {
   textarea.value = example.source.trimEnd();
   document.querySelector<HTMLElement>("#filename")!.textContent =
     `${example.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.motif`;
+  document.querySelector<HTMLElement>("#footer-position")!.innerHTML =
+    `${String(index + 1).padStart(2, "0")} <i>/</i> ${examples.length}`;
   exampleList.querySelectorAll<HTMLButtonElement>(".example-item").forEach((item, itemIndex) => {
     item.classList.toggle("active", itemIndex === index);
     item.setAttribute("aria-current", itemIndex === index ? "true" : "false");
@@ -387,6 +396,33 @@ function loadExample(index: number): void {
   textarea.scrollLeft = 0;
   updateEditorChrome();
   compileAndRender();
+  saveCurrentAutosave();
+}
+
+function saveCurrentAutosave(): void {
+  try {
+    saveAutosave(localStorage, textarea.value);
+  } catch {
+    // Storage can be unavailable in private or restricted browser contexts.
+  }
+}
+
+function loadCustomSource(source: string): void {
+  activeExample = source.trimEnd() === moduleExample.trimEnd() ? 13 : -1;
+  textarea.value = source;
+  document.querySelector<HTMLElement>("#filename")!.textContent =
+    activeExample === 13 ? "modules-and-imports.motif" : "shared.motif";
+  document.querySelector<HTMLElement>("#footer-position")!.innerHTML =
+    `SHARED <i>/</i> ${examples.length}`;
+  exampleList.querySelectorAll<HTMLButtonElement>(".example-item").forEach((item) => {
+    item.classList.remove("active");
+    item.setAttribute("aria-current", "false");
+  });
+  textarea.scrollTop = 0;
+  textarea.scrollLeft = 0;
+  updateEditorChrome();
+  compileAndRender();
+  saveCurrentAutosave();
 }
 
 exampleList.innerHTML = examples.map((example, index) => `
@@ -405,7 +441,10 @@ exampleList.addEventListener("click", (event) => {
 textarea.addEventListener("input", () => {
   updateEditorChrome();
   window.clearTimeout(debounceTimer);
-  debounceTimer = window.setTimeout(compileAndRender, 180);
+  debounceTimer = window.setTimeout(() => {
+    compileAndRender();
+    saveCurrentAutosave();
+  }, 180);
 });
 textarea.addEventListener("scroll", updateEditorChrome);
 
@@ -497,7 +536,9 @@ function finishRecording(): void {
 }
 
 function fileStem(): string {
-  return examples[activeExample]!.title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  return activeExample >= 0
+    ? examples[activeExample]!.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")
+    : "shared";
 }
 
 function downloadBlob(blob: Blob, name: string): void {
@@ -517,4 +558,42 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-loadExample(0);
+shareButton.addEventListener("click", async () => {
+  const link = shareUrl(location.href, textarea.value);
+  try {
+    await navigator.clipboard.writeText(link);
+  } catch {
+    const input = document.createElement("textarea");
+    input.value = link;
+    input.style.position = "fixed";
+    input.style.opacity = "0";
+    document.body.append(input);
+    input.select();
+    document.execCommand("copy");
+    input.remove();
+  }
+  notify("Share link copied.");
+});
+
+let initialSource: string | undefined;
+try {
+  initialSource = readHashSource(location.hash);
+} catch {
+  notify("This share link is invalid.", true);
+}
+if (initialSource !== undefined) {
+  loadCustomSource(initialSource);
+} else {
+  let restored: string | undefined;
+  try {
+    restored = loadAutosave(localStorage);
+  } catch {
+    restored = undefined;
+  }
+  if (restored !== undefined) {
+    loadCustomSource(restored);
+    notify("Restored your autosaved program.");
+  } else {
+    loadExample(0);
+  }
+}

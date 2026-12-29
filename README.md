@@ -19,6 +19,14 @@ the program, and the canvas updates as you type. Press **Ctrl/⌘ + Enter** to
 compile immediately. Use **Pause** to stop the preview, **PNG** to save a
 still, or **Record WebM** to save a five-second looping clip.
 
+The example gallery contains all 20 numbered example programs. The playground
+automatically saves the current source to browser localStorage and restores it
+on the next visit. **Share** copies a URL whose hash contains the complete
+UTF-8 source encoded as URL-safe base64; opening that URL loads the shared
+source without a backend. Hash links take priority over autosave. Very large
+programs can exceed browser URL-length limits, so a share link is best for
+normal-sized playground programs.
+
 Run the tests and make a production build:
 
 ```sh

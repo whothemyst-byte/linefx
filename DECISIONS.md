@@ -112,6 +112,17 @@
   the workspace `dist-cli/tools/lsp.js` when present and otherwise uses a
   bundled `server/dist-cli` copy. The extension contributes syntax grammar,
   snippets, and the LSP-backed providers.
+- The playground gallery lists every numbered `.motif` example. The support
+  `brand.motif` module is not a standalone gallery item because it is imported
+  by the modules example.
+- Playground sharing uses a URL hash payload (`#p=<url-safe-base64>`). The
+  payload is UTF-8 source, decoded locally in the browser, and requires no
+  backend or runtime dependency. URL length limits remain a browser/platform
+  constraint for unusually large programs.
+- The current playground source is autosaved to localStorage and restored
+  automatically on a later visit. A valid hash share has priority over
+  autosave. Storage errors are ignored so restricted/private browser contexts
+  can still use the playground.
 
 ## Phase 2 architecture
 
