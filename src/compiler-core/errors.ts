@@ -36,6 +36,9 @@ export const diagnosticCodes = {
   runtimeMissingAnimationTarget: "MOTIF-R009",
   runtimeInvalidAnimationProperty: "MOTIF-R010",
   runtimeLoopLimit: "MOTIF-R011",
+  runtimeListTarget: "MOTIF-R012",
+  runtimeListIndex: "MOTIF-R013",
+  runtimeDataBudget: "MOTIF-R014",
 } as const;
 
 export type DiagnosticCode = typeof diagnosticCodes[keyof typeof diagnosticCodes];

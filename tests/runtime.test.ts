@@ -34,6 +34,46 @@ function createCanvas(): { canvas: HTMLCanvasElement; calls: string[]; translati
 }
 
 describe("canvas runtime and compiler", () => {
+  it("reads, writes, appends, and nests list values", () => {
+    const source = [
+      "canvas 100 100",
+      "let grid be [[10, 20], [30, 40]]",
+      "let first be grid at 0 at 1",
+      "set grid at 1 to [99, 40]",
+      "add 50 to grid",
+      "if grid at 0 at 1 == 20 and grid at 1 at 0 == 99 and grid at 2 == 50",
+      "  background coral",
+      "end",
+      "circle dot at center size grid at 0 at 1 color ivory",
+    ].join("\n");
+    const compiled = compile(source);
+    const { canvas, calls } = createCanvas();
+    expect(compiled.render(canvas, 0)).toBe(0);
+    expect(calls).toContain("fillRect");
+    expect(calls).toContain("arc");
+  });
+
+  it("reports invalid list indexes and the list data budget", () => {
+    const invalid = compile("canvas 20 20\nlet palette be [1, 2]\nlet bad be palette at 2");
+    const invalidCanvas = createCanvas();
+    try {
+      invalid.render(invalidCanvas.canvas);
+      throw new Error("Expected invalid list index to fail");
+    } catch (error) {
+      expect(error).toMatchObject({ code: "MOTIF-R013" });
+    }
+
+    const values = Array.from({ length: 10001 }, (_, index) => String(index)).join(", ");
+    const budget = compile(`canvas 20 20\nlet data be [${values}]`);
+    const budgetCanvas = createCanvas();
+    try {
+      budget.render(budgetCanvas.canvas);
+      throw new Error("Expected list budget to fail");
+    } catch (error) {
+      expect(error).toMatchObject({ code: "MOTIF-R014" });
+    }
+  });
+
   it("generates a self-contained JavaScript renderer and draws a named shape", () => {
     const compiled = compile("canvas 200 100\nbackground ivory\ncircle sun at center size 40 color coral");
     const { canvas, calls } = createCanvas();
@@ -199,7 +239,7 @@ describe("canvas runtime and compiler", () => {
 
   it("compiles and renders each documented example", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
-    expect(examples).toHaveLength(10);
+    expect(examples).toHaveLength(11);
     for (const example of examples) {
       const source = readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8");
       const { canvas } = createCanvas();
@@ -207,10 +247,10 @@ describe("canvas runtime and compiler", () => {
     }
   });
 
-  it("compiles and renders the ten programs embedded in SPEC.md", () => {
+  it("compiles and renders the eleven programs embedded in SPEC.md", () => {
     const spec = readFileSync(new URL("../SPEC.md", import.meta.url), "utf8");
     const programs = [...spec.matchAll(/```motif\r?\n([\s\S]*?)\r?\n```/g)].map((match) => match[1]!);
-    expect(programs).toHaveLength(10);
+    expect(programs).toHaveLength(11);
     programs.forEach((source, index) => {
       const { canvas } = createCanvas();
       expect(() => compile(source).render(canvas), `SPEC example ${index + 1}`).not.toThrow();

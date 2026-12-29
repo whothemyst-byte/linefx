@@ -120,7 +120,27 @@ circle center at center size size color ivory
 Use `//` for comments. Time literals such as `2s` or `250ms` convert to
 milliseconds. Angles are degrees; coordinates and sizes are pixels.
 
-### 3. Repeat a pattern
+### 3. Use ordered lists
+
+List literals use brackets. `at` reads a zero-based index; `set name at index
+to value` replaces an element; `add value to name` appends one. Lists can
+contain numbers, strings, booleans, named colors, and nested lists.
+
+```motif
+canvas 640 640
+let palette be [coral, ivory, gold]
+set palette at 1 to midnightblue
+add coral to palette
+for index from 0 to 3
+  circle dot at 120 + index * 120 320 size 50 color palette at index % 4
+end
+```
+
+Indexes must be whole numbers in range. Invalid reads and writes report a
+runtime diagnostic. A list has a safe 10,000-value budget, including nested
+elements, so untrusted or generated data cannot exhaust the browser.
+
+### 4. Repeat a pattern
 
 `repeat` runs its block a fixed number of times. `for` includes the end value
 when the step reaches it. Every loop counts against a per-frame instruction
@@ -145,7 +165,7 @@ for row from 0 to 3
 end
 ```
 
-### 4. Reuse a function
+### 5. Reuse a function
 
 Functions take named parameters and can return an expression:
 
@@ -160,7 +180,7 @@ circle button at center size diameter color coral
 
 Use `call functionName(arguments)` for a function whose result you don't need.
 
-### 5. Animate and transform
+### 6. Animate and transform
 
 Animation targets a named shape and one numeric property: `x`, `y`, `size`,
 `width`, `height`, `opacity`, `rotation`, or `scale`. Easing options are
@@ -190,7 +210,7 @@ rotate mark by 20
 scale mark by 1.2
 ```
 
-### 6. Keep generative work reproducible
+### 7. Keep generative work reproducible
 
 Set a seed before using `random` or `noise`. The same seed and source produce
 the same values each run.

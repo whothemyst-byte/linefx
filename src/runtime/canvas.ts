@@ -43,7 +43,7 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
   let randomState = 1;
   let background: string | null = null;
   let totalDuration = 0;
-  type Value = number | string | boolean;
+  type Value = number | string | boolean | Value[];
   let environments: Map<string, Value>[] = [new Map()];
   const functions = new Map<string, Extract<Statement, { kind: "function" }>>();
   const shapes = new Map<string, DrawShape[]>();
@@ -52,7 +52,7 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
   const groupStack: string[] = [];
   const transforms: Array<{ kind: "move" | "rotate" | "scale"; name: string; x?: number; y?: number; value?: number }> = [];
   const tracks: AnimationTrack[] = [];
-  const returnFrames: Array<{ returned: boolean; value?: number | string | boolean }> = [];
+  const returnFrames: Array<{ returned: boolean; value?: Value }> = [];
 
   const fail = (
     node: { line: number; column: number },
@@ -88,6 +88,30 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
     }
     environments[0]!.set(name, value);
   };
+  const listTarget = (name: string, node: { line: number; column: number }): Value[] => {
+    const value = variable(name);
+    if (!Array.isArray(value)) {
+      return fail(node, `The variable "${name}" isn't a list.`, 'Use "let name be [...]" before reading or changing this list.', "MOTIF-R012");
+    }
+    return value;
+  };
+  const listIndex = (value: Value, node: { line: number; column: number }, length: number): number => {
+    const index = number(value, node, "List index");
+    if (!Number.isInteger(index) || index < 0 || index >= length) {
+      fail(node, `List index ${index} is outside the list.`, "Use a whole-number index from 0 up to the last element.", "MOTIF-R013");
+    }
+    return index;
+  };
+  const dataValueCount = (value: Value): number => {
+    if (!Array.isArray(value)) return 1;
+    return 1 + value.reduce<number>((total, item) => total + dataValueCount(item), 0);
+  };
+  const createList = (elements: Value[], node: { line: number; column: number }): Value[] => {
+    if (elements.reduce<number>((total, item) => total + dataValueCount(item), 0) > 10000) {
+      fail(node, "This list exceeds the safe data budget.", "Use fewer elements or smaller nested lists.", "MOTIF-R014");
+    }
+    return elements;
+  };
   const step = (node: { line: number; column: number }): void => {
     instructionBudget--;
     if (instructionBudget < 0) {
@@ -101,7 +125,7 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
     if (!Number.isFinite(value)) fail(node, `${label} must be a finite number.`, "Use a finite numeric value.", "MOTIF-R003");
     return value;
   };
-  const expression = (node: Expression, depth = 0): number | string | boolean => {
+  const expression = (node: Expression, depth = 0): Value => {
     switch (node.kind) {
       case "literal":
         return node.value;
@@ -158,6 +182,16 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
       }
       case "call":
         return call(node.name, node.arguments, node, depth);
+      case "list":
+        return createList(node.elements.map((element) => expression(element, depth)), node);
+      case "index": {
+        const target = expression(node.target, depth);
+        if (!Array.isArray(target)) {
+          return fail(node, "This value isn't a list.", "Read an index from a list variable.", "MOTIF-R012");
+        }
+        const index = listIndex(expression(node.index, depth), node, target.length);
+        return target[index]!;
+      }
     }
   };
   const call = (
@@ -165,7 +199,7 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
     args: Expression[],
     node: { line: number; column: number },
     depth: number,
-  ): number | string | boolean => {
+  ): Value => {
     if (depth >= 128) {
       fail(node, "This function call is too deeply nested.", "Reduce recursive calls or add a base case.", "MOTIF-R005");
     }
@@ -182,7 +216,7 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
     if (!fn) return name;
     const previous = environments;
     environments = [new Map(fn.parameters.map((parameter, index) => [parameter, values[index]!] as const))];
-    const frame = { returned: false, value: undefined as number | string | boolean | undefined };
+    const frame = { returned: false, value: undefined as Value | undefined };
     returnFrames.push(frame);
     try {
       runStatements(fn.body, depth + 1, 0, "parallel");
@@ -251,7 +285,7 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
     start: number,
     mode: "sequence" | "parallel",
     repeating = false,
-  ): { duration: number; returned: boolean; value?: number | string | boolean } => {
+  ): { duration: number; returned: boolean; value?: Value } => {
     environments.push(new Map());
     try {
       let cursor = start;
@@ -289,6 +323,21 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
       case "set":
         assign(statement.name, expression(statement.value, depth));
         return 0;
+      case "setIndex": {
+        const target = listTarget(statement.name, statement);
+        const index = listIndex(expression(statement.index, depth), statement.index, target.length);
+        target[index] = expression(statement.value, depth);
+        return 0;
+      }
+      case "add": {
+        const target = listTarget(statement.name, statement);
+        const added = expression(statement.value, depth);
+        if (target.length >= 10000 || dataValueCount(added) + dataValueCount(target) > 10000) {
+          fail(statement, "This list exceeds the safe data budget.", "Use a smaller list or remove elements before adding more.", "MOTIF-R014");
+        }
+        target.push(added);
+        return 0;
+      }
       case "circle": {
         const [x, y] = position(statement.position);
         addShape({ kind: "circle", name: statement.name, x, y,

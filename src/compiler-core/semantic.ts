@@ -116,6 +116,16 @@ export function check(program: Program): Diagnostic[] {
         for (const argument of expression.arguments) checkExpression(argument, scope);
         return;
       }
+      case "list":
+        for (const element of expression.elements) {
+          if (element.kind === "identifier" && namedColors.has(element.name.toLowerCase())) continue;
+          checkExpression(element, scope);
+        }
+        return;
+      case "index":
+        checkExpression(expression.target, scope);
+        checkExpression(expression.index, scope);
+        return;
     }
   };
 
@@ -163,6 +173,25 @@ export function check(program: Program): Diagnostic[] {
             report(statement, `I can't set "${statement.name}" because it hasn't been declared.`, `Declare it first with "let ${statement.name} be ...".`, diagnosticCodes.undeclaredAssignment);
           }
           checkExpression(statement.value, scope);
+          break;
+        case "setIndex":
+          if (!scope.has(statement.name)) {
+            report(statement, `I can't set "${statement.name}" because it hasn't been declared.`, `Declare it first with "let ${statement.name} be ...".`, diagnosticCodes.undeclaredAssignment);
+          }
+          checkExpression(statement.index, scope);
+          if (!(statement.value.kind === "identifier" &&
+              namedColors.has(statement.value.name.toLowerCase()))) {
+            checkExpression(statement.value, scope);
+          }
+          break;
+        case "add":
+          if (!(statement.value.kind === "identifier" &&
+              namedColors.has(statement.value.name.toLowerCase()))) {
+            checkExpression(statement.value, scope);
+          }
+          if (!scope.has(statement.name)) {
+            report(statement, `I can't add to "${statement.name}" because it hasn't been declared.`, `Declare it first with "let ${statement.name} be ...".`, diagnosticCodes.undeclaredAssignment);
+          }
           break;
         case "circle":
           checkPosition(statement.position, scope);

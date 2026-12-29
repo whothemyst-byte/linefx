@@ -101,9 +101,9 @@ export class Parser {
         return { kind: "let", ...this.location(start), name: this.identifier().value as string,
           value: (this.requireWord("be"), this.expression()) };
       case "set":
-        this.advance();
-        return { kind: "set", ...this.location(start), name: this.identifier().value as string,
-          value: (this.requireWord("to"), this.expression()) };
+        return this.parseSet(start);
+      case "add":
+        return this.parseAdd(start);
       case "circle":
         return this.parseCircle(start);
       case "rect":
@@ -153,6 +153,26 @@ export class Parser {
     this.requireWord("size");
     const size = this.expression();
     return { kind: "circle", ...this.location(start), name, position, size, style: this.style() };
+  }
+
+  private parseSet(start: Token): Statement {
+    this.advance();
+    const name = this.identifier().value as string;
+    if (this.matchWord("at")) {
+      const index = this.expression(4, false, true);
+      this.requireWord("to");
+      return { kind: "setIndex", ...this.location(start), name, index, value: this.expression() };
+    }
+    this.requireWord("to");
+    return { kind: "set", ...this.location(start), name, value: this.expression() };
+  }
+
+  private parseAdd(start: Token): Statement {
+    this.advance();
+    const value = this.expression();
+    this.requireWord("to");
+    const name = this.identifier().value as string;
+    return { kind: "add", ...this.location(start), value, name };
   }
 
   private parseRect(start: Token): Statement {
@@ -379,7 +399,11 @@ export class Parser {
     return `__shape_${token.line}_${token.column}_${this.anonymousShape}`;
   }
 
-  private expression(minPrecedence = 0, stopAtAttachedMinus = false): Expression {
+  private expression(
+    minPrecedence = 0,
+    stopAtAttachedMinus = false,
+    stopAtAttachedAt = false,
+  ): Expression {
     const token = this.advance();
     let left: Expression;
     if (token.kind === "number" || token.kind === "time") {
@@ -403,8 +427,22 @@ export class Parser {
     } else if (token.value === "(") {
       left = this.expression();
       this.requireValue(")");
+    } else if (token.value === "[") {
+      const elements: Expression[] = [];
+      if (!this.checkValue("]")) {
+        do {
+          elements.push(this.expression());
+        } while (this.matchValue(","));
+      }
+      this.requireValue("]");
+      left = { kind: "list", elements, ...this.location(token) };
     } else {
       this.fail(token, "Expected a number, name, or expression.", "Add a value here, such as 12, size, or random(0, 1).");
+    }
+
+    while (!stopAtAttachedAt && this.matchWord("at")) {
+      const index = this.expression(4, false, true);
+      left = { kind: "index", target: left, index, ...this.location(token) };
     }
 
     while (true) {

@@ -34,6 +34,12 @@ describe("lex", () => {
     ]);
   });
 
+  it("reads list brackets as punctuation", () => {
+    expect(lex("[coral, ivory]").map((token) => token.value)).toEqual([
+      "[", "coral", ",", "ivory", "]", "",
+    ]);
+  });
+
   it("reports invalid characters, suffixes, colors, and strings with actionable locations", () => {
     for (const [source, line, column] of [
       ["canvas 10\n@", 2, 1],

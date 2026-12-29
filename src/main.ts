@@ -11,6 +11,7 @@ import grid from "../examples/07-numbered-grid.motif?raw";
 import conditional from "../examples/08-conditional-color.motif?raw";
 import functionExample from "../examples/09-reusable-function.motif?raw";
 import random from "../examples/10-seeded-variation.motif?raw";
+import listPalette from "../examples/11-palette-list.motif?raw";
 
 const examples = [
   { title: "Coral orbit", tag: "ANIMATION", source: orbit },
@@ -23,6 +24,7 @@ const examples = [
   { title: "Conditional color", tag: "LOGIC", source: conditional },
   { title: "Reusable function", tag: "FUNCTIONS", source: functionExample },
   { title: "Seeded variation", tag: "RANDOM", source: random },
+  { title: "Palette list", tag: "LISTS", source: listPalette },
 ];
 
 const app = document.querySelector<HTMLDivElement>("#app")!;
@@ -34,7 +36,7 @@ app.innerHTML = `
   </header>
   <main class="workbench">
     <aside class="library">
-      <div class="library-heading"><span class="eyebrow">YOUR MATERIALS</span><span class="library-count">10</span></div>
+      <div class="library-heading"><span class="eyebrow">YOUR MATERIALS</span><span class="library-count">11</span></div>
       <div class="library-title">Examples</div>
       <nav class="example-list" aria-label="Example programs"></nav>
       <div class="library-note"><span class="note-mark">↳</span><span>Every shape starts<br>as a few good lines.</span></div>
@@ -87,7 +89,7 @@ app.innerHTML = `
       <div id="toast" class="toast" role="status"></div>
     </section>
   </main>
-  <footer class="app-footer"><span>MADE OF SHAPES &amp; TIME</span><span><b>●</b> RUNNING ENTIRELY IN YOUR BROWSER</span><span>01 <i>/</i> 10</span></footer>
+  <footer class="app-footer"><span>MADE OF SHAPES &amp; TIME</span><span><b>●</b> RUNNING ENTIRELY IN YOUR BROWSER</span><span>01 <i>/</i> 11</span></footer>
 `;
 
 const textarea = document.querySelector<HTMLTextAreaElement>("#source")!;
@@ -127,7 +129,7 @@ const escapeHtml = (value: string): string => value
 
 function highlightSource(source: string): string {
   const keywords = new Set([
-    "canvas", "background", "seed", "let", "be", "set", "to", "circle", "rect", "line",
+    "canvas", "background", "seed", "let", "be", "set", "add", "to", "circle", "rect", "line",
     "polygon", "text", "at", "center", "left", "right", "top", "bottom", "size",
     "width", "height", "color", "fill", "stroke", "opacity", "from", "by", "rotate",
     "scale", "move", "animate", "over", "delay", "easing", "ease", "in", "out", "back",

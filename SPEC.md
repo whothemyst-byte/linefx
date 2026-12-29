@@ -13,14 +13,16 @@ The grammar below uses `newline` as a statement separator. Blocks end with
 ```ebnf
 program       = { statement, newline } ;
 block         = newline, { statement, newline } ;
-statement     = canvas | background | seed | let | set | shape | transform
+statement     = canvas | background | seed | let | set | add | shape | transform
               | animate | sequence | parallel | loop | group | if
               | repeat | for | function | call | return ;
 canvas        = "canvas", expression, expression ;
 background    = "background", color ;
 seed          = "seed", expression ;
 let           = "let", name, "be", expression ;
-set           = "set", name, "to", expression ;
+set           = "set", name, ("to", expression
+              | "at", expression, "to", expression) ;
+add           = "add", expression, "to", name ;
 shape         = circle | rect | line | polygon | text ;
 circle        = "circle", [name], "at", position, "size", expression, style ;
 rect          = "rect", [name], "at", position, "width", expression,
@@ -71,9 +73,11 @@ equality      = comparison, {("==" | "!="), comparison} ;
 comparison    = term, {("<" | "<=" | ">" | ">="), term} ;
 term          = factor, {("+" | "-"), factor} ;
 factor        = unary, {("*" | "/" | "%"), unary} ;
-unary         = ("+" | "-" | "not"), unary | primary ;
+unary         = ("+" | "-" | "not"), unary | postfix ;
+postfix       = primary, {"at", expression} ;
 primary       = number | time | string | name | call-expression
-              | "true" | "false" | "(", expression, ")" ;
+              | list-literal | "true" | "false" | "(", expression, ")" ;
+list-literal  = "[", [expression, {",", expression}], "]" ;
 call-expression = name, "(", [expression, {",", expression}], ")" ;
 number        = digits, ["." , digits], [exponent]
               | ".", digits, [exponent] ;
@@ -246,5 +250,17 @@ seed 42
 background "#101820"
 for index from 0 to 11
   circle grain at random(40, 600) random(40, 600) size random(8, 24) color coral opacity noise(index)
+end
+```
+
+### 11. A palette list
+
+```motif
+canvas 640 640
+let palette be [coral, ivory, gold]
+set palette at 1 to midnightblue
+add coral to palette
+for index from 0 to 3
+  circle dot at 120 + index * 120 320 size 50 color palette at index % 4
 end
 ```

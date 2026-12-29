@@ -43,3 +43,6 @@ removed during the 1.x line; new codes may be added in compatible releases.
 | `MOTIF-R009` | Runtime | Animation target does not exist when the animation runs. |
 | `MOTIF-R010` | Runtime | Animation property or runtime operation is invalid. |
 | `MOTIF-R011` | Runtime | Loop exceeds the configured iteration limit. |
+| `MOTIF-R012` | Runtime | Value used as a list is not a list. |
+| `MOTIF-R013` | Runtime | List index is not an integer or is out of range. |
+| `MOTIF-R014` | Runtime | List or nested data exceeds the 10,000-value budget. |

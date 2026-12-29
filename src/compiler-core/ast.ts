@@ -13,6 +13,8 @@ export type Statement =
   | SeedStatement
   | LetStatement
   | SetStatement
+  | SetIndexStatement
+  | AddStatement
   | CircleStatement
   | RectStatement
   | LineStatement
@@ -59,6 +61,19 @@ export interface SetStatement extends BaseStatement {
   kind: "set";
   name: string;
   value: Expression;
+}
+
+export interface SetIndexStatement extends BaseStatement {
+  kind: "setIndex";
+  name: string;
+  index: Expression;
+  value: Expression;
+}
+
+export interface AddStatement extends BaseStatement {
+  kind: "add";
+  value: Expression;
+  name: string;
 }
 
 export interface Position {
@@ -203,7 +218,9 @@ export type Expression =
   | IdentifierExpression
   | UnaryExpression
   | BinaryExpression
-  | CallExpression;
+  | CallExpression
+  | ListExpression
+  | IndexExpression;
 
 export interface LiteralExpression extends Location {
   kind: "literal";
@@ -232,4 +249,15 @@ export interface CallExpression extends Location {
   kind: "call";
   name: string;
   arguments: Expression[];
+}
+
+export interface ListExpression extends Location {
+  kind: "list";
+  elements: Expression[];
+}
+
+export interface IndexExpression extends Location {
+  kind: "index";
+  target: Expression;
+  index: Expression;
 }

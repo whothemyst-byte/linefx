@@ -6,7 +6,7 @@ import { MotifError } from "../src/compiler-core/errors.js";
 describe("parse", () => {
   it("parses all ten documented programs", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
-    expect(examples).toHaveLength(10);
+    expect(examples).toHaveLength(11);
     for (const example of examples) {
       expect(() => parse(readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8")), example).not.toThrow();
     }
@@ -22,10 +22,36 @@ describe("parse", () => {
         operator: "+",
         right: { kind: "binary", operator: "*", left: { value: 3 }, right: { value: 4 } },
       });
+
     }
     expect(program.statements[1]).toMatchObject({
       kind: "if",
       condition: { kind: "binary", operator: "and", left: { operator: ">=" } },
+    });
+
+  });
+
+  it("parses list literals, indexed reads, indexed writes, and append", () => {
+    const program = parse([
+      "canvas 100 100",
+      "let palette be [coral, ivory, gold]",
+      "let accent be palette at 0",
+      "set palette at 1 to midnightblue",
+      "add coral to palette",
+    ].join("\n"));
+    expect(program.statements[1]).toMatchObject({
+      kind: "let",
+      value: { kind: "list", elements: [{ name: "coral" }, { name: "ivory" }, { name: "gold" }] },
+    });
+    expect(program.statements[2]).toMatchObject({
+      kind: "let",
+      value: { kind: "index", target: { name: "palette" }, index: { value: 0 } },
+    });
+    expect(program.statements[3]).toMatchObject({
+      kind: "setIndex", name: "palette", index: { value: 1 }, value: { name: "midnightblue" },
+    });
+    expect(program.statements[4]).toMatchObject({
+      kind: "add", value: { name: "coral" }, name: "palette",
     });
   });
 

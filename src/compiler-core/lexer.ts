@@ -164,7 +164,7 @@ export function lex(source: string): Token[] {
       add("operator", value, tokenLine, tokenColumn);
       continue;
     }
-    if ("=(),".includes(char)) {
+    if ("=(),[]".includes(char)) {
       add("punctuation", advance(), tokenLine, tokenColumn);
       continue;
     }

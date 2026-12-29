@@ -1,0 +1,7 @@
+canvas 640 640
+let palette be [coral, ivory, gold]
+set palette at 1 to midnightblue
+add coral to palette
+for index from 0 to 3
+  circle dot at 120 + index * 120 320 size 50 color palette at index % 4
+end

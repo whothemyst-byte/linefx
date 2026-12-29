@@ -97,3 +97,17 @@
   median to compile 500 shapes, and under 33.33 ms average to interpret a
   500-shape mock-canvas frame. These isolate compiler/runtime overhead from
   real browser rasterization.
+
+## Phase 3 lists
+
+- Lists are ordered, zero-based values. Literal syntax is `[item, item]`;
+  reads use `list at index`; writes use `set list at index to value`; and
+  `add value to list` appends.
+- Lists may contain numbers, strings, booleans, named colors, and nested
+  lists. Named colors are resolved as list values, while unknown identifiers
+  remain unknown variables.
+- A list index must be a finite integer in range. Reading or writing a
+  non-list target, or using an invalid index, is a runtime diagnostic.
+- The generic data budget is 10,000 values including nested list elements.
+  Creating or appending a list beyond that budget reports `MOTIF-R014`.
+  This budget will be shared by later record data when records are added.
