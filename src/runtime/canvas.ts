@@ -558,6 +558,9 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
         return 0;
       case "component":
         return 0;
+      case "import":
+      case "export":
+        return 0;
       case "place": {
         const component = components.get(statement.component);
         if (!component) return 0;
