@@ -1,0 +1,10 @@
+canvas 640 640
+background "#101820"
+path ribbon at center fill coral stroke ivory 3
+  move 0 0
+  curve 20 -40 80 40 120 0
+  quadratic 100 40 100 60
+  cubic 80 80 40 100 20 60
+  line 100 60
+  close
+end

@@ -6,7 +6,7 @@ import { MotifError } from "../src/compiler-core/errors.js";
 describe("parse", () => {
   it("parses all documented programs", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
-    expect(examples).toHaveLength(19);
+    expect(examples).toHaveLength(20);
     for (const example of examples) {
       expect(() => parse(readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8")), example).not.toThrow();
     }
@@ -42,6 +42,39 @@ describe("parse", () => {
       width: { kind: "literal", value: 480 },
       height: { kind: "literal", value: 640 },
     });
+
+  });
+
+  it("parses path commands, curve alias, and exact arity", () => {
+      const program = parse([
+        "canvas 100 100",
+        "path ribbon at center fill coral stroke ivory 3",
+        "  move 0 0",
+        "  curve 20 -40 80 40 120 0",
+        "  quadratic 30 20 60 40",
+        "  cubic 10 20 30 40 50 60",
+        "  line 100 60",
+        "  close",
+        "end",
+      ].join("\n"));
+      expect(program.statements[1]).toMatchObject({
+        kind: "path",
+        name: "ribbon",
+        position: { kind: "anchor", x: "center", y: "center" },
+        style: { color: { name: "coral" }, strokeColor: { name: "ivory" }, strokeWidth: { value: 3 } },
+        commands: [
+          { kind: "move", x: { value: 0 }, y: { value: 0 } },
+          { kind: "cubic", c1x: { value: 20 }, c1y: { kind: "unary", operator: "-", operand: { value: 40 } }, c2x: { value: 80 }, c2y: { value: 40 }, x: { value: 120 }, y: { value: 0 } },
+          { kind: "quadratic", cx: { value: 30 }, cy: { value: 20 }, x: { value: 60 }, y: { value: 40 } },
+          { kind: "cubic", c1x: { value: 10 }, c1y: { value: 20 }, c2x: { value: 30 }, c2y: { value: 40 }, x: { value: 50 }, y: { value: 60 } },
+          { kind: "line", x: { value: 100 }, y: { value: 60 } },
+          { kind: "close" },
+        ],
+      });
+      expect(() => parse("canvas 100 100\npath p at center\n  move 0\nend")).toThrow(/wrong number|Expected/);
+      expect(() => parse("canvas 100 100\npath p at center\n  close 1\nend")).toThrow(/wrong number/);
+      const lines = Array.from({ length: 1001 }, (_, index) => `  line ${index} ${index}`).join("\n");
+      expect(() => parse(`canvas 100 100\npath p at center\n${lines}\nend`)).toThrow(/1000 path segment limit/);
   });
 
   it("parses named linear and radial gradients with ordered stops", () => {
@@ -57,6 +90,7 @@ describe("parse", () => {
       to: { x: { value: 1 }, y: { value: 1 } },
       stops: [{ offset: { value: 1 }, color: { name: "gold" } }, { offset: { value: 0 }, color: { name: "coral" } }],
     });
+
     expect(program.statements[2]).toMatchObject({
       kind: "gradient", name: "glow", type: "radial",
       at: { x: { value: 0.5 }, y: { value: 0.5 } },

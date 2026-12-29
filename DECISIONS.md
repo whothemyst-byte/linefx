@@ -49,8 +49,9 @@
 
 - `PHASE-1-PROPOSALS.md` contains recommendations for the ten requested
   language additions. They remain proposals, not accepted grammar or runtime
-  behavior, except the gradients proposal was approved and implemented as
-  named linear/radial resources with normalized local coordinates.
+  behavior, except gradients and paths were approved and implemented. Gradients
+  are named linear/radial resources with normalized local coordinates; paths
+  use local-coordinate blocks with parser-validated command arity.
 - Recommended 1.x promise: patch releases fix defects, minor releases add
   compatible syntax/API, and breaking changes require 2.0. Existing valid
   post-Phase-0 programs remain compatible throughout 1.x, except for
@@ -61,6 +62,11 @@
 - Keep the current product/package name until the Phase 7 availability report
   and user choice. Release preparation is authorized; public npm publishing
   is not authorized and requires a separate approval.
+
+- Paths are accepted as local-coordinate blocks with `move`, `line`,
+  `quadratic`, `cubic`, `close`, and `curve` as a cubic alias. Path fills use
+  the Canvas2D nonzero rule. Command arity is parser-validated and programs
+  are capped at 1,000 path segments.
 
 ## Tooling and interface
 

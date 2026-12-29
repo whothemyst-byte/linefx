@@ -6,6 +6,7 @@ import type {
   PlaceStatement,
   Position,
   Program,
+  PathStatement,
   ShapePosition,
   ShapeStyle,
   Statement,
@@ -37,6 +38,7 @@ export class Parser {
   private readonly tokens: Token[];
   private current = 0;
   private anonymousShape = 0;
+  private pathSegments = 0;
   private recovering = false;
   private readonly diagnostics: Diagnostic[] = [];
 
@@ -120,6 +122,8 @@ export class Parser {
         return this.parseLine(start);
       case "polygon":
         return this.parsePolygon(start);
+      case "path":
+        return this.parsePath(start);
       case "text":
         return this.parseText(start);
       case "image":
@@ -277,7 +281,58 @@ export class Parser {
     if (points.length < 3) {
       this.fail(start, "A polygon needs at least three points.", "Add three or more x/y point pairs.");
     }
+
     return { kind: "polygon", ...this.location(start), name, position, points, style: this.style() };
+  }
+
+  private parsePath(start: Token): Statement {
+    this.advance();
+    const name = this.optionalShapeName();
+    this.requireWord("at");
+    const position = this.position();
+    const style = this.style();
+    const commands: PathStatement["commands"] = [];
+    this.skipNewlines();
+    while (!this.isAtEnd() && !this.isWord("end")) {
+      const command = this.peek();
+      const word = this.word();
+      this.advance();
+      let parsed: PathStatement["commands"][number];
+      if (word === "move" || word === "line") {
+        const x = this.expression(0, true);
+        const y = this.expression();
+        parsed = { kind: word, ...this.location(command), x, y };
+      } else if (word === "quadratic") {
+        const cx = this.expression(0, true);
+        const cy = this.expression(0, true);
+        const x = this.expression(0, true);
+        const y = this.expression();
+        parsed = { kind: "quadratic", ...this.location(command), cx, cy, x, y };
+      } else if (word === "cubic" || word === "curve") {
+        const c1x = this.expression(0, true);
+        const c1y = this.expression(0, true);
+        const c2x = this.expression(0, true);
+        const c2y = this.expression(0, true);
+        const x = this.expression(0, true);
+        const y = this.expression();
+        parsed = { kind: "cubic", ...this.location(command), c1x, c1y, c2x, c2y, x, y };
+      } else if (word === "close") {
+        parsed = { kind: "close", ...this.location(command) };
+      } else {
+        this.fail(command, `I don't recognize "${word}" as a path command.`, "Use move, line, quadratic, cubic, curve, or close.");
+      }
+      if (!this.checkKind("newline") && !this.isAtEnd() && !this.isWord("end")) {
+        this.fail(this.peek(), `"${word}" got the wrong number of values.`, "Use the exact command arity: move/line 2, quadratic 4, cubic/curve 6, close 0.");
+      }
+      if (word !== "move" && word !== "close") {
+        this.pathSegments++;
+        if (this.pathSegments > 1000) this.fail(command, "This program exceeds the 1000 path segment limit.", "Split the drawing across fewer path segments.");
+      }
+      commands.push(parsed);
+      this.skipNewlines();
+    }
+    this.requireWord("end");
+    return { kind: "path", ...this.location(start), name, position, style, commands };
   }
 
   private parseText(start: Token): Statement {

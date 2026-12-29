@@ -99,6 +99,26 @@ The default fill is coral. `fill` and `color` are equivalent. Stroke is
 optional; opacity ranges from 0 to 1. Hex colors accept three or six digits.
 Named colors use standard CSS color names.
 
+### Draw paths and curves
+
+A path block uses local coordinates relative to its anchor. `move` starts a
+subpath, `line` draws a line, `quadratic cx cy x y` draws a quadratic curve,
+`cubic c1x c1y c2x c2y x y` draws a cubic curve, and `close` closes the
+current subpath. `curve` is a cubic alias, so the exact example is:
+
+```motif
+canvas 640 640
+path ribbon at center fill coral stroke ivory 3
+  move 0 0
+  curve 20 -40 80 40 120 0
+  line 100 60
+  close
+end
+```
+
+Paths use the canvas nonzero fill rule and reuse shape fill, stroke, opacity,
+and transforms. A program is capped at 1,000 path segments.
+
 ### 2. Add variables and expressions
 
 Declare values with `let name be value`, then update them with `set name to

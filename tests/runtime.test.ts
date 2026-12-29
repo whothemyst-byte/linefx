@@ -10,12 +10,14 @@ function createCanvas(): {
   arcRadii: number[];
   gradients: Array<{ kind: "linear" | "radial"; values: number[] }>;
   gradientStops: Array<[number, string]>;
+  fillRules: Array<string | undefined>;
 } {
   const calls: string[] = [];
   const translations: Array<[number, number]> = [];
   const arcRadii: number[] = [];
   const gradients: Array<{ kind: "linear" | "radial"; values: number[] }> = [];
   const gradientStops: Array<[number, string]> = [];
+  const fillRules: Array<string | undefined> = [];
   const context = new Proxy({} as CanvasRenderingContext2D, {
     get(_target, key) {
       if (key === "translate") {
@@ -52,8 +54,14 @@ function createCanvas(): {
           } };
         };
       }
+      if (key === "fill") {
+        return (fillRule?: string) => {
+          calls.push("fill");
+          fillRules.push(fillRule);
+        };
+      }
       if (typeof key === "string" && ["clearRect", "fillRect", "save", "restore", "rotate", "scale",
-        "beginPath", "arc", "fill", "stroke", "rect", "moveTo", "lineTo", "closePath", "fillText", "strokeText", "drawImage"].includes(key)) {
+        "beginPath", "arc", "stroke", "rect", "moveTo", "lineTo", "quadraticCurveTo", "bezierCurveTo", "closePath", "fillText", "strokeText", "drawImage"].includes(key)) {
         return () => calls.push(key);
       }
       return undefined;
@@ -68,7 +76,7 @@ function createCanvas(): {
     height: 0,
     getContext: () => context,
   } as unknown as HTMLCanvasElement;
-  return { canvas, calls, translations, arcRadii, gradients, gradientStops };
+  return { canvas, calls, translations, arcRadii, gradients, gradientStops, fillRules };
 }
 
 describe("canvas runtime and compiler", () => {
@@ -95,6 +103,23 @@ describe("canvas runtime and compiler", () => {
     await Promise.resolve();
     expect(calls).toContain("drawImage");
     vi.unstubAllGlobals();
+  });
+  it("draws path move, quadratic, cubic, line, close with nonzero fill", () => {
+    const source = [
+      "canvas 640 640",
+      "path ribbon at center fill coral stroke ivory 3",
+      "  move 0 0",
+      "  curve 20 -40 80 40 120 0",
+      "  quadratic 30 20 60 40",
+      "  cubic 10 20 30 40 50 60",
+      "  line 100 60",
+      "  close",
+      "end",
+    ].join("\n");
+    const { canvas, calls, fillRules } = createCanvas();
+    compile(source).render(canvas);
+    expect(calls).toEqual(expect.arrayContaining(["moveTo", "bezierCurveTo", "quadraticCurveTo", "lineTo", "closePath", "stroke"]));
+    expect(fillRules).toContain("nonzero");
   });
   it("reads, writes, appends, and nests list values", () => {
     const source = [
@@ -440,7 +465,7 @@ describe("canvas runtime and compiler", () => {
 
   it("compiles and renders each documented example", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
-    expect(examples).toHaveLength(19);
+    expect(examples).toHaveLength(20);
     for (const example of examples) {
       if (example === "brand.motif" || example === "14-modules.motif") continue;
       const source = readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8");
@@ -457,7 +482,7 @@ describe("canvas runtime and compiler", () => {
   it("compiles and renders the documented programs embedded in SPEC.md", () => {
     const spec = readFileSync(new URL("../SPEC.md", import.meta.url), "utf8");
     const programs = [...spec.matchAll(/```motif\r?\n([\s\S]*?)\r?\n```/g)].map((match) => match[1]!);
-    expect(programs).toHaveLength(18);
+    expect(programs).toHaveLength(19);
     const posterDataUrl = `data:image/webp;base64,${readFileSync(new URL("../assets/poster.webp", import.meta.url)).toString("base64")}`;
     programs.forEach((source, index) => {
       if (source.trimStart().startsWith("export {")) return;

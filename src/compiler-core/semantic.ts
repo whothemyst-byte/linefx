@@ -322,6 +322,28 @@ export function check(program: Program): Diagnostic[] {
           }
           checkStyle(statement.style, scope);
           break;
+        case "path":
+          checkPosition(statement.position, scope);
+          for (const command of statement.commands) {
+            if (command.kind === "move" || command.kind === "line") {
+              checkExpression(command.x, scope);
+              checkExpression(command.y, scope);
+            } else if (command.kind === "quadratic") {
+              checkExpression(command.cx, scope);
+              checkExpression(command.cy, scope);
+              checkExpression(command.x, scope);
+              checkExpression(command.y, scope);
+            } else if (command.kind === "cubic") {
+              checkExpression(command.c1x, scope);
+              checkExpression(command.c1y, scope);
+              checkExpression(command.c2x, scope);
+              checkExpression(command.c2y, scope);
+              checkExpression(command.x, scope);
+              checkExpression(command.y, scope);
+            }
+          }
+          checkStyle(statement.style, scope);
+          break;
         case "text":
           checkPosition(statement.position, scope);
           checkExpression(statement.size, scope);
@@ -546,8 +568,8 @@ export function validate(program: Program): void {
   }
 }
 
-function isShape(statement: Statement): statement is Extract<Statement, { kind: "circle" | "rect" | "line" | "polygon" | "text" | "image" }> {
-  return ["circle", "rect", "line", "polygon", "text", "image"].includes(statement.kind);
+function isShape(statement: Statement): statement is Extract<Statement, { kind: "circle" | "rect" | "line" | "polygon" | "path" | "text" | "image" }> {
+  return ["circle", "rect", "line", "polygon", "path", "text", "image"].includes(statement.kind);
 }
 
 function nestedStatements(statement: Statement): Statement[][] {

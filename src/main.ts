@@ -20,6 +20,7 @@ import timeFrameExample from "../examples/15-time-frame.motif?raw";
 import inputExample from "../examples/16-input.motif?raw";
 import gradientExample from "../examples/17-gradients.motif?raw";
 import imageExample from "../examples/18-images.motif?raw";
+import pathExample from "../examples/19-paths.motif?raw";
 import posterDataUrl from "../assets/poster.webp?inline";
 import brandModule from "../examples/brand.motif?raw";
 
@@ -42,6 +43,7 @@ const examples = [
   { title: "Mouse and keyboard", tag: "INPUT", source: inputExample },
   { title: "Gradient sunset", tag: "COLOR", source: gradientExample },
   { title: "Local poster", tag: "IMAGES", source: imageExample },
+  { title: "Curved ribbon", tag: "PATHS", source: pathExample },
 ];
 
 const app = document.querySelector<HTMLDivElement>("#app")!;
@@ -53,7 +55,7 @@ app.innerHTML = `
   </header>
   <main class="workbench">
     <aside class="library">
-      <div class="library-heading"><span class="eyebrow">YOUR MATERIALS</span><span class="library-count">18</span></div>
+      <div class="library-heading"><span class="eyebrow">YOUR MATERIALS</span><span class="library-count">19</span></div>
       <div class="library-title">Examples</div>
       <nav class="example-list" aria-label="Example programs"></nav>
       <div class="library-note"><span class="note-mark">↳</span><span>Every shape starts<br>as a few good lines.</span></div>

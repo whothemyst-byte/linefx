@@ -22,6 +22,7 @@ export type Statement =
   | RectStatement
   | LineStatement
   | PolygonStatement
+  | PathStatement
   | TextStatement
   | ImageStatement
   | TransformStatement
@@ -161,6 +162,17 @@ export interface LineStatement extends BaseStatement {
 export interface PolygonStatement extends BaseShapeStatement {
   kind: "polygon";
   points: Array<[Expression, Expression]>;
+}
+
+export type PathCommand =
+  | { kind: "move" | "line"; line: number; column: number; x: Expression; y: Expression }
+  | { kind: "quadratic"; line: number; column: number; cx: Expression; cy: Expression; x: Expression; y: Expression }
+  | { kind: "cubic"; line: number; column: number; c1x: Expression; c1y: Expression; c2x: Expression; c2y: Expression; x: Expression; y: Expression }
+  | { kind: "close"; line: number; column: number };
+
+export interface PathStatement extends BaseShapeStatement {
+  kind: "path";
+  commands: PathCommand[];
 }
 
 export interface TextStatement extends BaseShapeStatement {

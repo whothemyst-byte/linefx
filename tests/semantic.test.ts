@@ -68,6 +68,22 @@ describe("semantic checks", () => {
     ].join("\n")))).toEqual([]);
   });
 
+  it("checks path command expressions and path shape targets", () => {
+    const source = [
+      "canvas 100 100",
+      "path ribbon at center fill coral",
+      "  move 0 0",
+      "  quadratic missing 20 60 40",
+      "  cubic 10 20 30 40 50 60",
+      "  close",
+      "end",
+      "rotate ribbon by 10",
+    ].join("\n");
+    expect(check(parse(source))[0]?.message).toContain('variable named "missing"');
+    expect(check(parse(source.replace("missing", "0").replace("rotate ribbon", "rotate absent")))[0]?.message)
+      .toContain('shape or group named "absent"');
+  });
+
   it("resolves variables, colors, functions, and shape targets", () => {
     const issues = check(parse([
       "canvas 100 100",

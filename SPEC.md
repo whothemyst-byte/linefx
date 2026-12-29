@@ -31,13 +31,20 @@ set           = "set", name, ("to", expression
               | "at", expression, "to", expression
               | ".", name, "to", expression) ;
 add           = "add", expression, "to", name ;
-shape         = circle | rect | line | polygon | text | image ;
+shape         = circle | rect | line | polygon | path | text | image ;
 circle        = "circle", [name], "at", position, "size", expression, style ;
 rect          = "rect", [name], "at", position, "width", expression,
                 "height", expression, style ;
 line          = "line", [name], "from", position, "to", position, style ;
 polygon       = "polygon", [name], "at", position, "points",
                 point, {",", point}, style ;
+path          = "path", [name], "at", position, style, newline,
+                {path-command, newline}, "end" ;
+path-command  = ("move" | "line"), expression, expression
+              | "quadratic", expression, expression, expression, expression
+              | ("cubic" | "curve"), expression, expression, expression,
+                expression, expression, expression
+              | "close" ;
 text          = "text", [name], string, "at", position, "size", expression,
                 style ;
 image         = "image", [name], string, "at", position, "width", expression,
@@ -114,6 +121,25 @@ hex-digit     = digit | "a" | "b" | "c" | "d" | "e" | "f"
               | "A" | "B" | "C" | "D" | "E" | "F" ;
 letter        = "A"…"Z" | "a"…"z" | "_" ;
 character     = ? any character except quote, backslash, CR, or LF ? ;
+```
+
+## Paths and curves
+
+Path commands are local coordinates relative to the path's anchor. `move`
+starts a subpath, `line` draws a line, `quadratic` takes control point `cx cy`
+and endpoint `x y`, `cubic` takes two control points and an endpoint, and
+`close` closes the current subpath. `curve` is a cubic alias. Path fills use
+the canvas nonzero rule; fill, stroke, opacity, and transforms reuse shape
+behavior. A program may contain at most 1,000 path segments.
+
+```motif
+canvas 640 640
+path ribbon at center fill coral stroke ivory 3
+  move 0 0
+  curve 20 -40 80 40 120 0
+  line 100 60
+  close
+end
 ```
 
 For `animate`, the optional name is omitted when the word after `animate` is a

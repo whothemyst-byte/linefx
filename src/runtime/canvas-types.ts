@@ -15,11 +15,13 @@ export interface Canvas2DContext {
   scale(x: number, y: number): void;
   beginPath(): void;
   arc(x: number, y: number, radius: number, startAngle: number, endAngle: number): void;
-  fill(): void;
+  fill(fillRule?: "nonzero" | "evenodd"): void;
   stroke(): void;
   rect(x: number, y: number, width: number, height: number): void;
   moveTo(x: number, y: number): void;
   lineTo(x: number, y: number): void;
+  quadraticCurveTo(cx: number, cy: number, x: number, y: number): void;
+  bezierCurveTo(c1x: number, c1y: number, c2x: number, c2y: number, x: number, y: number): void;
   closePath(): void;
   fillText(text: string, x: number, y: number): void;
   strokeText(text: string, x: number, y: number): void;

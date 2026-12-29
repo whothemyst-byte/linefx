@@ -20,7 +20,7 @@ export const NEUTRAL_INPUT_SNAPSHOT: InputSnapshot = Object.freeze({
 });
 
 interface DrawShape {
-  kind: "circle" | "rect" | "line" | "polygon" | "text" | "image";
+  kind: "circle" | "rect" | "line" | "polygon" | "path" | "text" | "image";
   name: string;
   x: number;
   y: number;
@@ -30,6 +30,7 @@ interface DrawShape {
   width?: number;
   height?: number;
   points?: Array<[number, number]>;
+  commands?: PathCommand[];
   text?: string;
   source?: string;
   aspect?: number;
@@ -40,6 +41,12 @@ interface DrawShape {
   rotation: number;
   scale: number;
 }
+
+type PathCommand =
+  | { kind: "move" | "line"; x: number; y: number }
+  | { kind: "quadratic"; cx: number; cy: number; x: number; y: number }
+  | { kind: "cubic"; c1x: number; c1y: number; c2x: number; c2y: number; x: number; y: number }
+  | { kind: "close" };
 
 interface AnimationTrack {
   name?: string;
@@ -384,6 +391,7 @@ export function execute(
       case "rect":
       case "line":
       case "polygon":
+      case "path":
       case "text":
         return { ...statement, name: localName(statement.name) };
       case "group":
@@ -515,6 +523,35 @@ export function execute(
             number(expression(py, depth), py, "Polygon point"),
           ]),
           ...style(statement.style, "polygon"), rotation: 0, scale: 1 });
+        return 0;
+      }
+      case "path": {
+        const [x, y] = position(statement.position);
+        const commands = statement.commands.map((command): PathCommand => {
+          if (command.kind === "close") return { kind: "close" };
+          if (command.kind === "move" || command.kind === "line") {
+            return { kind: command.kind,
+              x: number(expression(command.x, depth), command.x, "Path X"),
+              y: number(expression(command.y, depth), command.y, "Path Y") };
+          }
+          if (command.kind === "quadratic") {
+            return { kind: "quadratic",
+              cx: number(expression(command.cx, depth), command.cx, "Quadratic control X"),
+              cy: number(expression(command.cy, depth), command.cy, "Quadratic control Y"),
+              x: number(expression(command.x, depth), command.x, "Path X"),
+              y: number(expression(command.y, depth), command.y, "Path Y") };
+          }
+          if (command.kind !== "cubic") throw new Error("Invalid path command");
+          return { kind: "cubic",
+            c1x: number(expression(command.c1x, depth), command.c1x, "Cubic control X"),
+            c1y: number(expression(command.c1y, depth), command.c1y, "Cubic control Y"),
+            c2x: number(expression(command.c2x, depth), command.c2x, "Cubic control X"),
+            c2y: number(expression(command.c2y, depth), command.c2y, "Cubic control Y"),
+            x: number(expression(command.x, depth), command.x, "Path X"),
+            y: number(expression(command.y, depth), command.y, "Path Y") };
+        });
+        addShape({ kind: "path", name: statement.name, x, y, commands,
+          ...style(statement.style, "path"), rotation: 0, scale: 1 });
         return 0;
       }
       case "text": {
@@ -810,6 +847,16 @@ export function execute(
       ctx.closePath();
       ctx.fill();
       if (shape.strokeColor) ctx.stroke();
+    } else if (shape.kind === "path") {
+      for (const command of shape.commands!) {
+        if (command.kind === "move") ctx.moveTo(command.x, command.y);
+        else if (command.kind === "line") ctx.lineTo(command.x, command.y);
+        else if (command.kind === "quadratic") ctx.quadraticCurveTo(command.cx, command.cy, command.x, command.y);
+        else if (command.kind === "cubic") ctx.bezierCurveTo(command.c1x, command.c1y, command.c2x, command.c2y, command.x, command.y);
+        else ctx.closePath();
+      }
+      ctx.fill("nonzero");
+      if (shape.strokeColor) ctx.stroke();
     } else if (shape.kind === "image") {
       const cache = (canvas as CanvasSurface & {
         __motifImageCache?: Map<string, { image: unknown; loaded: boolean; aspect: number }>;
@@ -870,6 +917,24 @@ export function execute(
       const xs = shape.points!.map(([x]) => x);
       const ys = shape.points!.map(([, y]) => y);
       return { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) };
+    }
+    if (shape.kind === "path") {
+      const xs: number[] = [];
+      const ys: number[] = [];
+      for (const command of shape.commands!) {
+        if (command.kind === "close") continue;
+        if (command.kind === "move" || command.kind === "line") {
+          xs.push(command.x); ys.push(command.y);
+        } else if (command.kind === "quadratic") {
+          xs.push(command.cx, command.x); ys.push(command.cy, command.y);
+        } else if (command.kind === "cubic") {
+          xs.push(command.c1x, command.c2x, command.x); ys.push(command.c1y, command.c2y, command.y);
+        } else {
+          xs.push(command.x); ys.push(command.y);
+        }
+      }
+      return { minX: Math.min(...xs, 0), minY: Math.min(...ys, 0),
+        maxX: Math.max(...xs, 0), maxY: Math.max(...ys, 0) };
     }
     const width = ctx.measureText?.(shape.text!)?.width ?? shape.text!.length * shape.size! * 0.6;
     return { minX: -width / 2, minY: -shape.size! / 2, maxX: width / 2, maxY: shape.size! / 2 };
