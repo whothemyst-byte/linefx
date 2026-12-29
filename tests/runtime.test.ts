@@ -129,4 +129,14 @@ describe("canvas runtime and compiler", () => {
       expect(() => compile(source).render(canvas), example).not.toThrow();
     }
   });
+
+  it("compiles and renders the ten programs embedded in SPEC.md", () => {
+    const spec = readFileSync(new URL("../SPEC.md", import.meta.url), "utf8");
+    const programs = [...spec.matchAll(/```motif\r?\n([\s\S]*?)\r?\n```/g)].map((match) => match[1]!);
+    expect(programs).toHaveLength(10);
+    programs.forEach((source, index) => {
+      const { canvas } = createCanvas();
+      expect(() => compile(source).render(canvas), `SPEC example ${index + 1}`).not.toThrow();
+    });
+  });
 });
