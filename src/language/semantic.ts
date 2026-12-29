@@ -1,0 +1,329 @@
+import type {
+  Expression,
+  FunctionStatement,
+  Program,
+  ShapePosition,
+  Statement,
+} from "./ast.js";
+import { MotifError } from "./errors.js";
+
+export interface Diagnostic {
+  line: number;
+  column: number;
+  message: string;
+  suggestion: string;
+}
+
+const namedColors = new Set(
+  `aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen transparent`.split(" "),
+);
+
+const builtins = new Map([
+  ["random", { min: 0, max: 2 }],
+  ["noise", { min: 1, max: 2 }],
+]);
+
+export function check(program: Program): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  const functions = new Map<string, FunctionStatement>();
+  const shapes = new Map<string, Statement>();
+
+  const report = (node: { line: number; column: number }, message: string, suggestion: string): void => {
+    diagnostics.push({ ...node, message, suggestion });
+  };
+  const walkDeclarations = (statements: Statement[]): void => {
+    for (const statement of statements) {
+      if (statement.kind === "function") {
+        if (functions.has(statement.name)) {
+          report(statement, `The function "${statement.name}" is defined more than once.`, "Give each function a unique name.");
+        } else {
+          functions.set(statement.name, statement);
+        }
+      }
+      if (isShape(statement)) {
+        if (shapes.has(statement.name)) {
+          report(statement, `The shape "${statement.name}" is defined more than once.`, "Rename one of the shapes.");
+        } else {
+          shapes.set(statement.name, statement);
+        }
+      }
+      if (statement.kind === "group") {
+        if (shapes.has(statement.name)) {
+          report(statement, `The name "${statement.name}" is already used by a shape.`, "Choose a unique group name.");
+        } else {
+          shapes.set(statement.name, statement);
+        }
+      }
+      for (const child of nestedStatements(statement)) walkDeclarations(child);
+    }
+  };
+  walkDeclarations(program.statements);
+
+  const canvases = program.statements.filter((statement) => statement.kind === "canvas");
+  if (canvases.length === 0) {
+    report({ line: 1, column: 1 }, "This program doesn't set up a canvas.", "Add a line such as: canvas 640 640");
+  } else if (canvases.length > 1) {
+    for (const extra of canvases.slice(1)) {
+      report(extra, "A program can only have one canvas.", "Remove this canvas statement; the first one sets the size.");
+    }
+  }
+  if (canvases.length > 0 && program.statements[0] !== canvases[0]) {
+    report(canvases[0]!, "The canvas must be the first statement.", "Move the canvas statement to the top of the file.");
+  }
+  for (const statement of program.statements) {
+    if (statement.kind === "canvas") {
+      checkPositiveLiteral(statement.width, "Canvas width", report);
+      checkPositiveLiteral(statement.height, "Canvas height", report);
+    }
+  }
+
+  const checkExpression = (
+    expression: Expression,
+    scope: Set<string>,
+    allowColor = false,
+  ): void => {
+    switch (expression.kind) {
+      case "literal":
+        return;
+      case "identifier":
+        if (scope.has(expression.name)) return;
+        if (allowColor && namedColors.has(expression.name.toLowerCase())) return;
+        if (allowColor) {
+          report(expression, `I don't recognize "${expression.name}" as a named color.`, "Use a standard CSS color name, a hex color, or a variable containing a color.");
+          return;
+        }
+        report(expression, `I can't find a variable named "${expression.name}".`, `Declare it first with "let ${expression.name} be ...", or check the spelling.`);
+        return;
+      case "unary":
+        checkExpression(expression.operand, scope);
+        return;
+      case "binary":
+        checkExpression(expression.left, scope);
+        checkExpression(expression.right, scope);
+        return;
+      case "call": {
+        const builtin = builtins.get(expression.name.toLowerCase());
+        const fn = functions.get(expression.name);
+        if (!builtin && !fn) {
+          report(expression, `I can't find a function named "${expression.name}".`, "Define the function first, or use random() or noise() for built-in variation.");
+        } else if (builtin && (expression.arguments.length < builtin.min || expression.arguments.length > builtin.max)) {
+          report(expression, `"${expression.name}" got the wrong number of arguments.`, expression.name.toLowerCase() === "random" ? "Use random(), random(max), or random(min, max)." : "Use noise(x) or noise(x, y).");
+        } else if (fn && expression.arguments.length !== fn.parameters.length) {
+          report(expression, `"${expression.name}" expects ${fn.parameters.length} argument${fn.parameters.length === 1 ? "" : "s"}, but got ${expression.arguments.length}.`, `Pass ${fn.parameters.length} value${fn.parameters.length === 1 ? "" : "s"} when calling "${expression.name}".`);
+        }
+        for (const argument of expression.arguments) checkExpression(argument, scope);
+        return;
+      }
+    }
+  };
+
+  const checkPosition = (position: ShapePosition, scope: Set<string>): void => {
+    if (position.kind === "coordinates") {
+      checkExpression(position.x, scope);
+      checkExpression(position.y, scope);
+    }
+  };
+  const checkStyle = (
+    style: { color?: Expression; strokeColor?: Expression; strokeWidth?: Expression; opacity?: Expression },
+    scope: Set<string>,
+  ): void => {
+    if (style.color) checkExpression(style.color, scope, true);
+    if (style.strokeColor) checkExpression(style.strokeColor, scope, true);
+    if (style.strokeWidth) checkExpression(style.strokeWidth, scope);
+    if (style.opacity) checkExpression(style.opacity, scope);
+  };
+
+  const checkStatements = (statements: Statement[], parentScope: Set<string>, inFunction: boolean): void => {
+    const scope = new Set(parentScope);
+    const declaredHere = new Set<string>();
+    for (const statement of statements) {
+      switch (statement.kind) {
+        case "canvas":
+          checkExpression(statement.width, scope);
+          checkExpression(statement.height, scope);
+          break;
+        case "background":
+          checkExpression(statement.color, scope, true);
+          break;
+        case "seed":
+          checkExpression(statement.value, scope);
+          break;
+        case "let":
+          checkExpression(statement.value, scope);
+          if (declaredHere.has(statement.name)) {
+            report(statement, `The variable "${statement.name}" is already declared in this block.`, "Use a different name or update it with set.");
+          }
+          scope.add(statement.name);
+          declaredHere.add(statement.name);
+          break;
+        case "set":
+          if (!scope.has(statement.name)) {
+            report(statement, `I can't set "${statement.name}" because it hasn't been declared.`, `Declare it first with "let ${statement.name} be ...".`);
+          }
+          checkExpression(statement.value, scope);
+          break;
+        case "circle":
+          checkPosition(statement.position, scope);
+          checkExpression(statement.size, scope);
+          checkStyle(statement.style, scope);
+          break;
+        case "rect":
+          checkPosition(statement.position, scope);
+          checkExpression(statement.width, scope);
+          checkExpression(statement.height, scope);
+          checkStyle(statement.style, scope);
+          break;
+        case "line":
+          checkPosition(statement.from, scope);
+          checkPosition(statement.to, scope);
+          checkStyle(statement.style, scope);
+          break;
+        case "polygon":
+          checkPosition(statement.position, scope);
+          for (const [x, y] of statement.points) {
+            checkExpression(x, scope);
+            checkExpression(y, scope);
+          }
+          checkStyle(statement.style, scope);
+          break;
+        case "text":
+          checkPosition(statement.position, scope);
+          checkExpression(statement.size, scope);
+          checkStyle(statement.style, scope);
+          break;
+        case "move":
+          checkShape(statement, statement.name, shapes, report);
+          checkExpression(statement.x!, scope);
+          checkExpression(statement.y!, scope);
+          break;
+        case "rotate":
+        case "scale":
+          checkShape(statement, statement.name, shapes, report);
+          checkExpression(statement.value!, scope);
+          break;
+        case "animate":
+          checkShape(statement, statement.name, shapes, report);
+          checkExpression(statement.value, scope);
+          checkExpression(statement.duration, scope);
+          if (statement.delay) checkExpression(statement.delay, scope);
+          checkPositiveLiteral(statement.duration, "Animation duration", report, true);
+          if (statement.delay) checkPositiveLiteral(statement.delay, "Animation delay", report, true);
+          break;
+        case "sequence":
+        case "parallel":
+        case "group":
+          checkStatements(statement.body, scope, inFunction);
+          break;
+        case "loop":
+        case "repeat":
+          if (statement.kind === "loop" && statement.count) {
+            checkExpression(statement.count, scope);
+            checkPositiveLiteral(statement.count, "Loop count", report, true);
+          } else if (statement.kind === "repeat") {
+            checkExpression(statement.count, scope);
+            checkPositiveLiteral(statement.count, "Repeat count", report, true);
+          }
+          checkStatements(statement.body, scope, inFunction);
+          break;
+        case "if":
+          checkExpression(statement.condition, scope);
+          checkStatements(statement.consequent, scope, inFunction);
+          checkStatements(statement.alternate, scope, inFunction);
+          break;
+        case "for": {
+          checkExpression(statement.start, scope);
+          checkExpression(statement.end, scope);
+          checkExpression(statement.step, scope);
+          if (statement.step.kind === "literal" && statement.step.value === 0) {
+            report(statement.step, "A for-loop step can't be zero.", "Use a positive or negative step so the loop can advance.");
+          }
+          const loopScope = new Set(scope);
+          loopScope.add(statement.name);
+          checkStatements(statement.body, loopScope, inFunction);
+          break;
+        }
+        case "function": {
+          const parameterScope = new Set<string>();
+          for (const parameter of statement.parameters) {
+            if (parameterScope.has(parameter)) {
+              report(statement, `The parameter "${parameter}" is listed more than once.`, "Give each parameter a unique name.");
+            }
+            parameterScope.add(parameter);
+          }
+          checkStatements(statement.body, parameterScope, true);
+          break;
+        }
+        case "call": {
+          const fn = functions.get(statement.name);
+          if (!fn) {
+            report(statement, `I can't find a function named "${statement.name}".`, "Define this function before calling it.");
+          } else if (statement.arguments.length !== fn.parameters.length) {
+            report(statement, `"${statement.name}" expects ${fn.parameters.length} argument${fn.parameters.length === 1 ? "" : "s"}, but got ${statement.arguments.length}.`, `Pass ${fn.parameters.length} value${fn.parameters.length === 1 ? "" : "s"} when calling "${statement.name}".`);
+          }
+          for (const argument of statement.arguments) checkExpression(argument, scope);
+          break;
+        }
+        case "return":
+          if (!inFunction) {
+            report(statement, "Return can only be used inside a function.", "Move this return into a function, or remove it.");
+          }
+          if (statement.value) checkExpression(statement.value, scope);
+          break;
+      }
+    }
+  };
+
+  checkStatements(program.statements, new Set(), false);
+  return diagnostics;
+}
+
+export function validate(program: Program): void {
+  const [diagnostic] = check(program);
+  if (diagnostic) {
+    throw new MotifError(diagnostic.message, diagnostic.line, diagnostic.column, diagnostic.suggestion);
+  }
+}
+
+function isShape(statement: Statement): statement is Extract<Statement, { kind: "circle" | "rect" | "line" | "polygon" | "text" }> {
+  return ["circle", "rect", "line", "polygon", "text"].includes(statement.kind);
+}
+
+function nestedStatements(statement: Statement): Statement[][] {
+  switch (statement.kind) {
+    case "sequence":
+    case "parallel":
+    case "loop":
+    case "group":
+    case "repeat":
+    case "function":
+    case "for":
+      return [statement.body];
+    case "if":
+      return [statement.consequent, statement.alternate];
+    default:
+      return [];
+  }
+}
+
+function checkShape(
+  statement: Statement,
+  name: string,
+  shapes: Map<string, Statement>,
+  report: (node: { line: number; column: number }, message: string, suggestion: string) => void,
+): void {
+  if (!shapes.has(name)) {
+    report(statement, `I can't find a shape or group named "${name}".`, "Check the name, or declare the shape before transforming or animating it.");
+  }
+}
+
+function checkPositiveLiteral(
+  expression: Expression,
+  label: string,
+  report: (node: { line: number; column: number }, message: string, suggestion: string) => void,
+  allowZero = false,
+): void {
+  if (expression.kind !== "literal" || typeof expression.value !== "number") return;
+  if (expression.value < 0 || (!allowZero && expression.value === 0)) {
+    report(expression, `${label} must be ${allowZero ? "zero or greater" : "greater than zero"}.`, "Use a non-negative value.");
+  }
+}

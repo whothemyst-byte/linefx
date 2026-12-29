@@ -1,0 +1,63 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { parse } from "../src/language/parser.js";
+import { check, validate } from "../src/language/semantic.js";
+import { MotifError } from "../src/language/errors.js";
+
+describe("semantic checks", () => {
+  it("accepts every documented program", () => {
+    const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
+    for (const example of examples) {
+      expect(check(parse(readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8"))), example).toEqual([]);
+    }
+  });
+
+  it("reports missing canvas, out-of-order setup, and duplicate names", () => {
+    expect(check(parse("background coral"))[0]).toMatchObject({
+      message: expect.stringContaining("doesn't set up a canvas"),
+      line: 1,
+      suggestion: expect.stringContaining("canvas"),
+    });
+    const issues = check(parse("circle dot at center size 20\ncanvas 100 100\ncircle dot at center size 30"));
+    expect(issues.map((issue) => issue.message)).toEqual([
+      'The shape "dot" is defined more than once.',
+      "The canvas must be the first statement.",
+    ]);
+  });
+
+  it("resolves variables, colors, functions, and shape targets", () => {
+    const issues = check(parse([
+      "canvas 100 100",
+      "let count be missing",
+      "circle dot at center size count color notAColor",
+      "animate ghost x to 20 over 1s",
+      "call doubled(1)",
+    ].join("\n")));
+    expect(issues.map((issue) => issue.message)).toEqual([
+      "I can't find a variable named \"missing\".",
+      "I don't recognize \"notAColor\" as a named color.",
+      "I can't find a shape or group named \"ghost\".",
+      "I can't find a function named \"doubled\".",
+    ]);
+    expect(() => validate(parse("canvas 40 40\nset count to 2"))).toThrow(MotifError);
+  });
+
+  it("checks function arity, loop steps, and return placement", () => {
+    const issues = check(parse([
+      "canvas 100 100",
+      "function twice(value)",
+      "  return value * 2",
+      "end",
+      "let result be twice()",
+      "for i from 0 to 4 step 0",
+      "  circle dot at center size 10",
+      "end",
+      "return",
+    ].join("\n")));
+    expect(issues.map((issue) => issue.message)).toEqual([
+      '"twice" expects 1 argument, but got 0.',
+      "A for-loop step can't be zero.",
+      "Return can only be used inside a function.",
+    ]);
+  });
+});
