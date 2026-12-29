@@ -159,9 +159,14 @@ export class Parser {
     this.advance();
     const name = this.identifier().value as string;
     if (this.matchWord("at")) {
-      const index = this.expression(4, false, true);
+      const index = this.expression(4, false, true, true);
       this.requireWord("to");
       return { kind: "setIndex", ...this.location(start), name, index, value: this.expression() };
+    }
+    if (this.matchValue(".")) {
+      const field = this.identifier().value as string;
+      this.requireWord("to");
+      return { kind: "setField", ...this.location(start), name, field, value: this.expression() };
     }
     this.requireWord("to");
     return { kind: "set", ...this.location(start), name, value: this.expression() };
@@ -403,6 +408,7 @@ export class Parser {
     minPrecedence = 0,
     stopAtAttachedMinus = false,
     stopAtAttachedAt = false,
+    stopAtAttachedDot = false,
   ): Expression {
     const token = this.advance();
     let left: Expression;
@@ -436,13 +442,34 @@ export class Parser {
       }
       this.requireValue("]");
       left = { kind: "list", elements, ...this.location(token) };
+    } else if (token.value === "{") {
+      const fields: Array<{ name: string; value: Expression }> = [];
+      const names = new Set<string>();
+      if (!this.checkValue("}")) {
+        do {
+          const field = this.identifier().value as string;
+          if (names.has(field)) this.fail(this.previous(), `The field "${field}" is declared more than once.`, "Give each record field a unique name.");
+          names.add(field);
+          this.requireValue(":");
+          fields.push({ name: field, value: this.expression() });
+        } while (this.matchValue(","));
+      }
+      this.requireValue("}");
+      left = { kind: "record", fields, ...this.location(token) };
     } else {
       this.fail(token, "Expected a number, name, or expression.", "Add a value here, such as 12, size, or random(0, 1).");
     }
 
-    while (!stopAtAttachedAt && this.matchWord("at")) {
-      const index = this.expression(4, false, true);
-      left = { kind: "index", target: left, index, ...this.location(token) };
+    while (true) {
+      if (!stopAtAttachedAt && this.matchWord("at")) {
+        const index = this.expression(4, false, true, true);
+        left = { kind: "index", target: left, index, ...this.location(token) };
+      } else if (!stopAtAttachedDot && this.matchValue(".")) {
+        const field = this.identifier().value as string;
+        left = { kind: "field", target: left, field, ...this.location(token) };
+      } else {
+        break;
+      }
     }
 
     while (true) {

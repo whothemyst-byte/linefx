@@ -6,7 +6,7 @@ import { MotifError } from "../src/compiler-core/errors.js";
 describe("parse", () => {
   it("parses all ten documented programs", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
-    expect(examples).toHaveLength(11);
+    expect(examples).toHaveLength(12);
     for (const example of examples) {
       expect(() => parse(readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8")), example).not.toThrow();
     }
@@ -43,15 +43,47 @@ describe("parse", () => {
       kind: "let",
       value: { kind: "list", elements: [{ name: "coral" }, { name: "ivory" }, { name: "gold" }] },
     });
+
     expect(program.statements[2]).toMatchObject({
       kind: "let",
       value: { kind: "index", target: { name: "palette" }, index: { value: 0 } },
     });
+
     expect(program.statements[3]).toMatchObject({
       kind: "setIndex", name: "palette", index: { value: 1 }, value: { name: "midnightblue" },
     });
+
     expect(program.statements[4]).toMatchObject({
       kind: "add", value: { name: "coral" }, name: "palette",
+    });
+  });
+
+  it("parses record literals, field reads, field writes, and list fields", () => {
+    const program = parse([
+      "canvas 100 100",
+      'let card be { title: "MOTIF", tint: coral, sizes: [10, 20] }',
+      "let title be card.title",
+      "set card.tint to gold",
+      "let first be card.sizes at 0",
+    ].join("\n"));
+    expect(program.statements[1]).toMatchObject({
+      kind: "let",
+      value: { kind: "record", fields: [
+        { name: "title", value: { value: "MOTIF" } },
+        { name: "tint", value: { name: "coral" } },
+        { name: "sizes", value: { kind: "list" } },
+      ] },
+    });
+    expect(program.statements[2]).toMatchObject({
+      kind: "let",
+      value: { kind: "field", target: { name: "card" }, field: "title" },
+    });
+    expect(program.statements[3]).toMatchObject({
+      kind: "setField", name: "card", field: "tint", value: { name: "gold" },
+    });
+    expect(program.statements[4]).toMatchObject({
+      kind: "let",
+      value: { kind: "index", target: { kind: "field", field: "sizes" }, index: { value: 0 } },
     });
   });
 

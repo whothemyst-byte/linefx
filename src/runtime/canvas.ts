@@ -43,7 +43,10 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
   let randomState = 1;
   let background: string | null = null;
   let totalDuration = 0;
-  type Value = number | string | boolean | Value[];
+  interface MotifRecord {
+    [field: string]: Value;
+  }
+  type Value = number | string | boolean | Value[] | MotifRecord;
   let environments: Map<string, Value>[] = [new Map()];
   const functions = new Map<string, Extract<Statement, { kind: "function" }>>();
   const shapes = new Map<string, DrawShape[]>();
@@ -103,14 +106,44 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
     return index;
   };
   const dataValueCount = (value: Value): number => {
-    if (!Array.isArray(value)) return 1;
-    return 1 + value.reduce<number>((total, item) => total + dataValueCount(item), 0);
+    if (Array.isArray(value)) {
+      return 1 + value.reduce<number>((total, item) => total + dataValueCount(item), 0);
+    }
+    if (value !== null && typeof value === "object") {
+      return 1 + Object.values(value).reduce<number>((total, item) => total + dataValueCount(item), 0);
+    }
+    return 1;
   };
   const createList = (elements: Value[], node: { line: number; column: number }): Value[] => {
     if (elements.reduce<number>((total, item) => total + dataValueCount(item), 0) > 10000) {
       fail(node, "This list exceeds the safe data budget.", "Use fewer elements or smaller nested lists.", "MOTIF-R014");
     }
     return elements;
+  };
+  const createRecord = (fields: Array<[string, Value]>, node: { line: number; column: number }): MotifRecord => {
+    const record = Object.create(null) as MotifRecord;
+    for (const [field, value] of fields) record[field] = value;
+    if (dataValueCount(record) > 10000) {
+      fail(node, "This record exceeds the safe data budget.", "Use fewer fields or smaller nested values.", "MOTIF-R014");
+    }
+    return record;
+  };
+  const recordTarget = (name: string, node: { line: number; column: number }): MotifRecord => {
+    const value = variable(name);
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      return fail(node, `The variable "${name}" isn't a record.`, 'Use "let name be {...}" before reading or changing this record.', "MOTIF-R016");
+    }
+    return value as MotifRecord;
+  };
+  const recordField = (target: Value, field: string, node: { line: number; column: number }): Value => {
+    if (!target || typeof target !== "object" || Array.isArray(target)) {
+      return fail(node, "This value isn't a record.", "Read a field from a record value.", "MOTIF-R016");
+    }
+    const record = target as MotifRecord;
+    if (!Object.prototype.hasOwnProperty.call(record, field)) {
+      return fail(node, `The record has no field named "${field}".`, "Check the field name or add it to the record literal.", "MOTIF-R015");
+    }
+    return record[field]!;
   };
   const step = (node: { line: number; column: number }): void => {
     instructionBudget--;
@@ -192,6 +225,10 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
         const index = listIndex(expression(node.index, depth), node, target.length);
         return target[index]!;
       }
+      case "record":
+        return createRecord(node.fields.map((field) => [field.name, expression(field.value, depth)]), node);
+      case "field":
+        return recordField(expression(node.target, depth), node.field, node);
     }
   };
   const call = (
@@ -327,6 +364,20 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
         const target = listTarget(statement.name, statement);
         const index = listIndex(expression(statement.index, depth), statement.index, target.length);
         target[index] = expression(statement.value, depth);
+        return 0;
+      }
+      case "setField": {
+        const target = recordTarget(statement.name, statement);
+        if (!Object.prototype.hasOwnProperty.call(target, statement.field)) {
+          fail(statement, `The record has no field named "${statement.field}".`, "Check the field name or add it to the record literal.", "MOTIF-R015");
+        }
+        const added = expression(statement.value, depth);
+        const oldCount = dataValueCount(target[statement.field]!);
+        const nextCount = dataValueCount(target) - oldCount + dataValueCount(added);
+        if (nextCount > 10000) {
+          fail(statement, "This record exceeds the safe data budget.", "Use a smaller nested value.", "MOTIF-R014");
+        }
+        target[statement.field] = added;
         return 0;
       }
       case "add": {

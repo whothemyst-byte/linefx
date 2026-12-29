@@ -1,0 +1,7 @@
+canvas 640 640
+let card be { title: "MOTIF", tint: coral, sizes: [80, 120] }
+let title be card.title
+set card.tint to gold
+set card.sizes to [99, 120]
+circle badge at center size card.sizes at 0 color card.tint
+text label "MOTIF" at 320 430 size 28 color ivory

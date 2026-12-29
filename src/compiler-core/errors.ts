@@ -39,6 +39,8 @@ export const diagnosticCodes = {
   runtimeListTarget: "MOTIF-R012",
   runtimeListIndex: "MOTIF-R013",
   runtimeDataBudget: "MOTIF-R014",
+  runtimeMissingField: "MOTIF-R015",
+  runtimeRecordTarget: "MOTIF-R016",
 } as const;
 
 export type DiagnosticCode = typeof diagnosticCodes[keyof typeof diagnosticCodes];

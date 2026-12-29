@@ -40,6 +40,12 @@ describe("lex", () => {
     ]);
   });
 
+  it("reads record braces, colons, and dot field punctuation", () => {
+    expect(lex("{title: card.tint}").map((token) => token.value)).toEqual([
+      "{", "title", ":", "card", ".", "tint", "}", "",
+    ]);
+  });
+
   it("reports invalid characters, suffixes, colors, and strings with actionable locations", () => {
     for (const [source, line, column] of [
       ["canvas 10\n@", 2, 1],

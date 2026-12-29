@@ -111,3 +111,16 @@
 - The generic data budget is 10,000 values including nested list elements.
   Creating or appending a list beyond that budget reports `MOTIF-R014`.
   This budget will be shared by later record data when records are added.
+
+## Phase 3 records
+
+- Records are ordered named-field values with `{ field: value }` literals.
+  Dot access reads `record.field`; `set record.field to value` updates an
+  existing field. Missing fields are runtime diagnostics.
+- Record fields may contain numbers, strings, booleans, named colors, lists,
+  and nested records. Lists may contain records.
+- Records use null-prototype objects in the runtime, so no host prototype,
+  method, or inherited property can be read.
+- The 10,000-value data budget applies to each record and nested value,
+  including nested lists and records. Replacing a field checks the resulting
+  record budget before mutation.

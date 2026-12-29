@@ -21,7 +21,8 @@ background    = "background", color ;
 seed          = "seed", expression ;
 let           = "let", name, "be", expression ;
 set           = "set", name, ("to", expression
-              | "at", expression, "to", expression) ;
+              | "at", expression, "to", expression
+              | ".", name, "to", expression) ;
 add           = "add", expression, "to", name ;
 shape         = circle | rect | line | polygon | text ;
 circle        = "circle", [name], "at", position, "size", expression, style ;
@@ -74,10 +75,12 @@ comparison    = term, {("<" | "<=" | ">" | ">="), term} ;
 term          = factor, {("+" | "-"), factor} ;
 factor        = unary, {("*" | "/" | "%"), unary} ;
 unary         = ("+" | "-" | "not"), unary | postfix ;
-postfix       = primary, {"at", expression} ;
+postfix       = primary, {("at", expression) | (".", name)} ;
 primary       = number | time | string | name | call-expression
-              | list-literal | "true" | "false" | "(", expression, ")" ;
+              | list-literal | record-literal | "true" | "false"
+              | "(", expression, ")" ;
 list-literal  = "[", [expression, {",", expression}], "]" ;
+record-literal = "{", [name, ":", expression, {",", name, ":", expression}], "}" ;
 call-expression = name, "(", [expression, {",", expression}], ")" ;
 number        = digits, ["." , digits], [exponent]
               | ".", digits, [exponent] ;
@@ -263,4 +266,16 @@ add coral to palette
 for index from 0 to 3
   circle dot at 120 + index * 120 320 size 50 color palette at index % 4
 end
+```
+
+### 12. A reusable card record
+
+```motif
+canvas 640 640
+let card be { title: "MOTIF", tint: coral, sizes: [80, 120] }
+let title be card.title
+set card.tint to gold
+set card.sizes to [99, 120]
+circle badge at center size card.sizes at 0 color card.tint
+text label "MOTIF" at 320 430 size 28 color ivory
 ```

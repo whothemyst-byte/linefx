@@ -72,6 +72,46 @@ describe("canvas runtime and compiler", () => {
     } catch (error) {
       expect(error).toMatchObject({ code: "MOTIF-R014" });
     }
+
+    const fields = Array.from({ length: 10001 }, (_, index) => `f${index}: ${index}`).join(", ");
+    const recordBudget = compile(`canvas 20 20\nlet data be { ${fields} }`);
+    const recordCanvas = createCanvas();
+    try {
+      recordBudget.render(recordCanvas.canvas);
+      throw new Error("Expected record budget to fail");
+    } catch (error) {
+      expect(error).toMatchObject({ code: "MOTIF-R014" });
+    }
+  });
+
+  it("reads and updates records with nested lists and missing-field diagnostics", () => {
+    const source = [
+      "canvas 100 100",
+      'let card be { title: "MOTIF", tint: coral, sizes: [10, 20] }',
+      "let cards be [{ tint: coral }]",
+      "let cardTint be cards at 0.tint",
+      "let title be card.title",
+      "set card.tint to gold",
+      "set card.sizes to [99, 20]",
+      "if card.title == \"MOTIF\" and card.tint == \"gold\" and card.sizes at 0 == 99 and cardTint == \"coral\"",
+      "  background coral",
+      "end",
+      "circle dot at center size card.sizes at 0 color ivory",
+    ].join("\n");
+    const compiled = compile(source);
+    const { canvas, calls } = createCanvas();
+    expect(compiled.render(canvas, 0)).toBe(0);
+    expect(calls).toContain("fillRect");
+    expect(calls).toContain("arc");
+
+    const missing = compile("canvas 20 20\nlet card be { tint: coral }\nlet bad be card.missing");
+    const missingCanvas = createCanvas();
+    try {
+      missing.render(missingCanvas.canvas);
+      throw new Error("Expected missing field to fail");
+    } catch (error) {
+      expect(error).toMatchObject({ code: "MOTIF-R015" });
+    }
   });
 
   it("generates a self-contained JavaScript renderer and draws a named shape", () => {
@@ -239,7 +279,7 @@ describe("canvas runtime and compiler", () => {
 
   it("compiles and renders each documented example", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
-    expect(examples).toHaveLength(11);
+    expect(examples).toHaveLength(12);
     for (const example of examples) {
       const source = readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8");
       const { canvas } = createCanvas();
@@ -247,10 +287,10 @@ describe("canvas runtime and compiler", () => {
     }
   });
 
-  it("compiles and renders the eleven programs embedded in SPEC.md", () => {
+  it("compiles and renders the twelve programs embedded in SPEC.md", () => {
     const spec = readFileSync(new URL("../SPEC.md", import.meta.url), "utf8");
     const programs = [...spec.matchAll(/```motif\r?\n([\s\S]*?)\r?\n```/g)].map((match) => match[1]!);
-    expect(programs).toHaveLength(11);
+    expect(programs).toHaveLength(12);
     programs.forEach((source, index) => {
       const { canvas } = createCanvas();
       expect(() => compile(source).render(canvas), `SPEC example ${index + 1}`).not.toThrow();

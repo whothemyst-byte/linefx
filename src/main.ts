@@ -12,6 +12,7 @@ import conditional from "../examples/08-conditional-color.motif?raw";
 import functionExample from "../examples/09-reusable-function.motif?raw";
 import random from "../examples/10-seeded-variation.motif?raw";
 import listPalette from "../examples/11-palette-list.motif?raw";
+import cardRecord from "../examples/12-card-record.motif?raw";
 
 const examples = [
   { title: "Coral orbit", tag: "ANIMATION", source: orbit },
@@ -25,6 +26,7 @@ const examples = [
   { title: "Reusable function", tag: "FUNCTIONS", source: functionExample },
   { title: "Seeded variation", tag: "RANDOM", source: random },
   { title: "Palette list", tag: "LISTS", source: listPalette },
+  { title: "Card record", tag: "RECORDS", source: cardRecord },
 ];
 
 const app = document.querySelector<HTMLDivElement>("#app")!;
@@ -36,7 +38,7 @@ app.innerHTML = `
   </header>
   <main class="workbench">
     <aside class="library">
-      <div class="library-heading"><span class="eyebrow">YOUR MATERIALS</span><span class="library-count">11</span></div>
+      <div class="library-heading"><span class="eyebrow">YOUR MATERIALS</span><span class="library-count">12</span></div>
       <div class="library-title">Examples</div>
       <nav class="example-list" aria-label="Example programs"></nav>
       <div class="library-note"><span class="note-mark">↳</span><span>Every shape starts<br>as a few good lines.</span></div>
@@ -89,7 +91,7 @@ app.innerHTML = `
       <div id="toast" class="toast" role="status"></div>
     </section>
   </main>
-  <footer class="app-footer"><span>MADE OF SHAPES &amp; TIME</span><span><b>●</b> RUNNING ENTIRELY IN YOUR BROWSER</span><span>01 <i>/</i> 11</span></footer>
+  <footer class="app-footer"><span>MADE OF SHAPES &amp; TIME</span><span><b>●</b> RUNNING ENTIRELY IN YOUR BROWSER</span><span>01 <i>/</i> 12</span></footer>
 `;
 
 const textarea = document.querySelector<HTMLTextAreaElement>("#source")!;

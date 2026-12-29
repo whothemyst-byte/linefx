@@ -14,6 +14,7 @@ export type Statement =
   | LetStatement
   | SetStatement
   | SetIndexStatement
+  | SetFieldStatement
   | AddStatement
   | CircleStatement
   | RectStatement
@@ -67,6 +68,13 @@ export interface SetIndexStatement extends BaseStatement {
   kind: "setIndex";
   name: string;
   index: Expression;
+  value: Expression;
+}
+
+export interface SetFieldStatement extends BaseStatement {
+  kind: "setField";
+  name: string;
+  field: string;
   value: Expression;
 }
 
@@ -220,7 +228,9 @@ export type Expression =
   | BinaryExpression
   | CallExpression
   | ListExpression
-  | IndexExpression;
+  | IndexExpression
+  | RecordExpression
+  | FieldExpression;
 
 export interface LiteralExpression extends Location {
   kind: "literal";
@@ -260,4 +270,15 @@ export interface IndexExpression extends Location {
   kind: "index";
   target: Expression;
   index: Expression;
+}
+
+export interface RecordExpression extends Location {
+  kind: "record";
+  fields: Array<{ name: string; value: Expression }>;
+}
+
+export interface FieldExpression extends Location {
+  kind: "field";
+  target: Expression;
+  field: string;
 }

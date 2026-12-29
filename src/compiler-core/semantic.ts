@@ -126,6 +126,15 @@ export function check(program: Program): Diagnostic[] {
         checkExpression(expression.target, scope);
         checkExpression(expression.index, scope);
         return;
+      case "record":
+        for (const field of expression.fields) {
+          if (field.value.kind === "identifier" && namedColors.has(field.value.name.toLowerCase())) continue;
+          checkExpression(field.value, scope);
+        }
+        return;
+      case "field":
+        checkExpression(expression.target, scope);
+        return;
     }
   };
 
@@ -179,6 +188,15 @@ export function check(program: Program): Diagnostic[] {
             report(statement, `I can't set "${statement.name}" because it hasn't been declared.`, `Declare it first with "let ${statement.name} be ...".`, diagnosticCodes.undeclaredAssignment);
           }
           checkExpression(statement.index, scope);
+          if (!(statement.value.kind === "identifier" &&
+              namedColors.has(statement.value.name.toLowerCase()))) {
+            checkExpression(statement.value, scope);
+          }
+          break;
+        case "setField":
+          if (!scope.has(statement.name)) {
+            report(statement, `I can't set "${statement.name}" because it hasn't been declared.`, `Declare it first with "let ${statement.name} be ...".`, diagnosticCodes.undeclaredAssignment);
+          }
           if (!(statement.value.kind === "identifier" &&
               namedColors.has(statement.value.name.toLowerCase()))) {
             checkExpression(statement.value, scope);

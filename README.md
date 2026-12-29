@@ -140,7 +140,28 @@ Indexes must be whole numbers in range. Invalid reads and writes report a
 runtime diagnostic. A list has a safe 10,000-value budget, including nested
 elements, so untrusted or generated data cannot exhaust the browser.
 
-### 4. Repeat a pattern
+### 4. Use named-field records
+
+Record literals use braces and colon-separated fields. Read a field with
+`record.field`; update an existing field with `set record.field to value`.
+Fields retain declaration order and missing fields are runtime errors.
+
+```motif
+canvas 640 640
+let card be { title: "MOTIF", tint: coral, sizes: [80, 120] }
+let title be card.title
+set card.tint to gold
+set card.sizes to [99, 120]
+circle badge at center size card.sizes at 0 color card.tint
+text label "MOTIF" at 320 430 size 28 color ivory
+```
+
+Records may contain numbers, strings, booleans, named colors, lists, and
+nested records. Lists may contain records. Record field names are identifiers;
+computed keys, methods, prototypes, and inheritance are deliberately absent.
+The 10,000-value data budget applies to each record and nested value.
+
+### 5. Repeat a pattern
 
 `repeat` runs its block a fixed number of times. `for` includes the end value
 when the step reaches it. Every loop counts against a per-frame instruction
@@ -165,7 +186,7 @@ for row from 0 to 3
 end
 ```
 
-### 5. Reuse a function
+### 6. Reuse a function
 
 Functions take named parameters and can return an expression:
 
@@ -180,7 +201,7 @@ circle button at center size diameter color coral
 
 Use `call functionName(arguments)` for a function whose result you don't need.
 
-### 6. Animate and transform
+### 7. Animate and transform
 
 Animation targets a named shape and one numeric property: `x`, `y`, `size`,
 `width`, `height`, `opacity`, `rotation`, or `scale`. Easing options are
@@ -210,7 +231,7 @@ rotate mark by 20
 scale mark by 1.2
 ```
 
-### 7. Keep generative work reproducible
+### 8. Keep generative work reproducible
 
 Set a seed before using `random` or `noise`. The same seed and source produce
 the same values each run.
