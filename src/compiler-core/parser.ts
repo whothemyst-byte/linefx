@@ -92,6 +92,10 @@ export class Parser {
         this.advance();
         return { kind: "canvas", ...this.location(start), width: this.expression(), height: this.expression() };
       }
+      case "frame":
+        this.advance();
+        this.requireWord("rate");
+        return { kind: "frameRate", ...this.location(start), value: this.expression() };
       case "background":
         this.advance();
         return { kind: "background", ...this.location(start), color: this.expression() };
@@ -478,8 +482,12 @@ export class Parser {
   ): Expression {
     const token = this.advance();
     let left: Expression;
-    if (token.kind === "number" || token.kind === "time") {
+    if (token.kind === "number") {
       left = { kind: "literal", value: token.value as number, ...this.location(token) };
+    } else if (token.kind === "time") {
+      left = { kind: "time", value: token.value as number, ...this.location(token) };
+    } else if (token.kind === "frame") {
+      left = { kind: "frame", value: token.value as number, ...this.location(token) };
     } else if (token.kind === "string" || token.kind === "color") {
       left = { kind: "literal", value: token.value as string, ...this.location(token) };
     } else if (token.kind === "identifier") {

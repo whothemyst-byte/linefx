@@ -9,6 +9,7 @@ export interface Program {
 
 export type Statement =
   | CanvasStatement
+  | FrameRateStatement
   | BackgroundStatement
   | SeedStatement
   | LetStatement
@@ -44,6 +45,11 @@ export interface CanvasStatement extends BaseStatement {
   kind: "canvas";
   width: Expression;
   height: Expression;
+}
+
+export interface FrameRateStatement extends BaseStatement {
+  kind: "frameRate";
+  value: Expression;
 }
 
 export interface BackgroundStatement extends BaseStatement {
@@ -254,6 +260,8 @@ export interface ExportStatement extends BaseStatement {
 
 export type Expression =
   | LiteralExpression
+  | TimeExpression
+  | FrameExpression
   | IdentifierExpression
   | UnaryExpression
   | BinaryExpression
@@ -266,6 +274,16 @@ export type Expression =
 export interface LiteralExpression extends Location {
   kind: "literal";
   value: number | string | boolean;
+}
+
+export interface TimeExpression extends Location {
+  kind: "time";
+  value: number;
+}
+
+export interface FrameExpression extends Location {
+  kind: "frame";
+  value: number;
 }
 
 export interface IdentifierExpression extends Location {

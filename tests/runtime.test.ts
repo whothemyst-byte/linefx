@@ -173,6 +173,35 @@ describe("canvas runtime and compiler", () => {
     expect(calls).toContain("translate");
   });
 
+  it("converts frames at the configured rate and exposes deterministic time/frame values", () => {
+    const source = [
+      "canvas 200 200",
+      "frame rate 60",
+      "circle moon at 20 30 size 40 color coral",
+      "animate moon x to time + frame over 24 frames",
+    ].join("\n");
+    const compiled = compile(source);
+    const { canvas, translations } = createCanvas();
+    compiled.render(canvas, 400);
+    expect(translations).toEqual([[424, 30]]);
+    expect(compiled.render(canvas, 400)).toBe(400);
+    const at24fps = compile(source.replace("frame rate 60", "frame rate 24"));
+    const at24Canvas = createCanvas();
+    at24fps.render(at24Canvas.canvas, 400);
+    expect(at24Canvas.canvas.width).toBe(200);
+  });
+
+  it("uses default 60 fps and completes 24 frames at 400 milliseconds", () => {
+    const compiled = compile([
+      "canvas 200 200",
+      "circle moon at 20 30 size 40 color coral",
+      "animate moon x to 100 over 24 frames",
+    ].join("\n"));
+    const { canvas, translations } = createCanvas();
+    expect(compiled.render(canvas, 400)).toBe(400);
+    expect(translations).toEqual([[100, 30]]);
+  });
+
   it("targets only the most recently created shape for an unnamed animation", () => {
     const compiled = compile([
       "canvas 100 100",
@@ -306,7 +335,7 @@ describe("canvas runtime and compiler", () => {
 
   it("compiles and renders each documented example", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
-    expect(examples).toHaveLength(15);
+    expect(examples).toHaveLength(16);
     for (const example of examples) {
       if (example === "brand.motif" || example === "14-modules.motif") continue;
       const source = readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8");
@@ -318,7 +347,7 @@ describe("canvas runtime and compiler", () => {
   it("compiles and renders the thirteen programs embedded in SPEC.md", () => {
     const spec = readFileSync(new URL("../SPEC.md", import.meta.url), "utf8");
     const programs = [...spec.matchAll(/```motif\r?\n([\s\S]*?)\r?\n```/g)].map((match) => match[1]!);
-    expect(programs).toHaveLength(14);
+    expect(programs).toHaveLength(15);
     programs.forEach((source, index) => {
       if (source.trimStart().startsWith("export {")) return;
       const { canvas } = createCanvas();

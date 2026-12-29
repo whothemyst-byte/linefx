@@ -150,3 +150,15 @@
   declarations do not collide across files.
 - Standalone HTML embeds the resolved dependency graph. Module loading never
   performs network access or executes arbitrary JavaScript.
+
+## Phase 3 time and frames
+
+- `frame rate 60` is a top-level statement after `canvas` and before statements
+  that use time values. A single frame rate is allowed; omission defaults to
+  60 fps.
+- A frame-duration literal uses `frames` and converts to
+  `count * 1000 / configured frame rate` milliseconds.
+- `time` is elapsed milliseconds and `frame` is the integer frame index at the
+  requested render time. Both are read-only built-in animation-expression
+  values. Rendering at a given time and frame rate is deterministic across
+  display refresh rates.

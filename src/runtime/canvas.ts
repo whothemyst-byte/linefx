@@ -38,6 +38,12 @@ interface AnimationTrack {
 
 export function execute(canvas: CanvasSurface, source: Program | IRProgram, time = 0): number {
   const program = "format" in source ? source.ast : source;
+  const frameRateSetup = program.statements.find(
+    (statement): statement is Extract<Statement, { kind: "frameRate" }> => statement.kind === "frameRate",
+  );
+  let frameRate = 60;
+  let frameDuration = 1000 / frameRate;
+  let frameIndex = Math.floor(time / frameDuration);
   let instructionBudget = 50000;
   let seed = 1;
   let randomState = 1;
@@ -165,7 +171,13 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
     switch (node.kind) {
       case "literal":
         return node.value;
+      case "time":
+        return node.value;
+      case "frame":
+        return node.value * frameDuration;
       case "identifier": {
+        if (node.name.toLowerCase() === "time") return time;
+        if (node.name.toLowerCase() === "frame") return frameIndex;
         const value = variable(node.name);
         if (value !== undefined) return value;
         return node.name;
@@ -234,6 +246,11 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
         return recordField(expression(node.target, depth), node.field, node);
     }
   };
+  if (frameRateSetup) {
+    frameRate = number(expression(frameRateSetup.value), frameRateSetup, "Frame rate");
+    frameDuration = 1000 / frameRate;
+    frameIndex = Math.floor(time / frameDuration);
+  }
   const call = (
     name: string,
     args: Expression[],
@@ -388,6 +405,8 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
   const runStatement = (statement: Statement, depth: number, start: number, repeating: boolean): number => {
     switch (statement.kind) {
       case "canvas":
+        return 0;
+      case "frameRate":
         return 0;
       case "background":
         background = String(expression(statement.color, depth));

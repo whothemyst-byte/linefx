@@ -43,6 +43,10 @@ removed during the 1.x line; new codes may be added in compatible releases.
 | `MOTIF-S027` | Semantic | Remote module URL is not supported. |
 | `MOTIF-S028` | Semantic | Module path escapes the project root or isn't relative `.motif`. |
 | `MOTIF-S029` | Semantic | A referenced module file could not be loaded. |
+| `MOTIF-S030` | Semantic | Frame rate is out of order or a time value precedes it. |
+| `MOTIF-S031` | Semantic | A program declares more than one frame rate. |
+| `MOTIF-S032` | Semantic | Frame rate is not a positive finite numeric literal. |
+| `MOTIF-S033` | Semantic | A read-only time or frame name is declared or assigned. |
 | `MOTIF-R001` | Runtime | Program exceeded its per-frame instruction budget. |
 | `MOTIF-R002` | Runtime | Numeric operation received a non-number value. |
 | `MOTIF-R003` | Runtime | Numeric operation produced or received a non-finite value. |

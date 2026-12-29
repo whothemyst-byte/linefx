@@ -6,10 +6,25 @@ import { MotifError } from "../src/compiler-core/errors.js";
 describe("parse", () => {
   it("parses all documented programs", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
-    expect(examples).toHaveLength(15);
+    expect(examples).toHaveLength(16);
     for (const example of examples) {
       expect(() => parse(readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8")), example).not.toThrow();
     }
+  });
+
+  it("parses frame rate statements and frame duration literals", () => {
+    const program = parse([
+      "canvas 100 100",
+      "frame rate 60",
+      "circle moon at center size 20",
+      "animate moon x to 200 over 24 frames",
+    ].join("\n"));
+    expect(program.statements[1]).toMatchObject({
+      kind: "frameRate", value: { kind: "literal", value: 60 },
+    });
+    expect(program.statements[3]).toMatchObject({
+      kind: "animate", duration: { kind: "frame", value: 24 },
+    });
   });
 
   it("builds expression trees with arithmetic precedence and boolean logic", () => {

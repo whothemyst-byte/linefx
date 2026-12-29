@@ -28,6 +28,11 @@ describe("lex", () => {
     expect(lex("2s")[0]?.kind).toBe("time");
   });
 
+  it("recognizes frames as a duration unit", () => {
+    expect(lex("24 frames").slice(0, 1).map((token) => token.value)).toEqual([24]);
+    expect(lex("24 frames")[0]?.kind).toBe("frame");
+  });
+
   it("reads hex colors and escaped strings", () => {
     expect(lex('#f08 "#hello \\"Motif\\"\\\\!"').slice(0, 2).map((token) => token.value)).toEqual([
       "#f08", '#hello "Motif"\\!',

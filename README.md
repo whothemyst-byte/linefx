@@ -252,7 +252,25 @@ rotate mark by 20
 scale mark by 1.2
 ```
 
-### 9. Share names with explicit modules
+### 9. Use deterministic time and frames
+
+`frame rate` is a top-level statement after `canvas`. It sets the configured
+frame rate; without it, Motif uses 60 fps. `24 frames` converts to
+`24 * 1000 / configured frame rate` milliseconds.
+
+```motif
+canvas 640 640
+frame rate 60
+circle moon at 320 320 size 40 color ivory
+animate moon x to 200 + time / 100 + frame over 24 frames
+```
+
+`time` is elapsed milliseconds and `frame` is the integer frame index at the
+requested render time. Both are read-only animation-expression values.
+Rendering at the same requested time and frame rate produces the same result
+regardless of display refresh rate.
+
+### 10. Share names with explicit modules
 
 A module exports only the names listed by `export { ... }`. A relative import
 brings those names into the importing program:
@@ -278,7 +296,7 @@ the project root; browser callers pass an explicit virtual-file map. Remote
 URLs, root escapes, duplicate exports, missing exports, and cycles report
 diagnostics. Standalone HTML embeds the resolved dependency graph.
 
-### 10. Keep generative work reproducible
+### 11. Keep generative work reproducible
 
 Set a seed before using `random` or `noise`. The same seed and source produce
 the same values each run.

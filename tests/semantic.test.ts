@@ -39,11 +39,23 @@ describe("semantic checks", () => {
       line: 1,
       suggestion: expect.stringContaining("canvas"),
     });
+
     const issues = check(parse("circle dot at center size 20\ncanvas 100 100\ncircle dot at center size 30"));
     expect(issues.map((issue) => issue.message)).toEqual([
       'The shape "dot" is defined more than once.',
       "The canvas must be the first statement.",
     ]);
+  });
+
+  it("validates frame rate order, uniqueness, values, and read-only time/frame names", () => {
+    expect(check(parse("canvas 100 100\nframe rate 60\ncircle dot at center size 10"))).toEqual([]);
+    expect(check(parse("canvas 100 100\nlet x be 2s\nframe rate 60"))[0]?.code).toBe("MOTIF-S030");
+    expect(check(parse("canvas 100 100\nframe rate 60\nframe rate 24"))[0]?.code).toBe("MOTIF-S031");
+    expect(check(parse("canvas 100 100\nframe rate 0"))[0]?.code).toBe("MOTIF-S032");
+    expect(check(parse("canvas 100 100\nlet time be 2"))[0]?.code).toBe("MOTIF-S033");
+    expect(check(parse("canvas 100 100\nset frame to 2"))[0]?.code).toBe("MOTIF-S033");
+    expect(check(parse("canvas 100 100\nlet x be time + frame"))[0]?.code).toBe("MOTIF-S009");
+    expect(check(parse("canvas 100 100\ncircle moon at center size 10\nanimate moon x to time + frame over 24 frames"))).toEqual([]);
   });
 
   it("resolves variables, colors, functions, and shape targets", () => {

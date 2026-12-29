@@ -92,6 +92,26 @@ export function check(program: Program): Diagnostic[] {
   if (canvases.length > 0 && program.statements[0] !== canvases[0]) {
     report(canvases[0]!, "The canvas must be the first statement.", "Move the canvas statement to the top of the file.", diagnosticCodes.canvasOrder);
   }
+  const frameRates = program.statements.filter((statement) => statement.kind === "frameRate");
+  if (frameRates.length > 1) {
+    for (const extra of frameRates.slice(1)) {
+      report(extra, "A program can only have one frame rate.", "Remove this frame rate statement; the first one sets the rate.", diagnosticCodes.multipleFrameRates);
+    }
+  }
+  const firstFrameRate = frameRates[0];
+  if (firstFrameRate) {
+    const frameRateIndex = program.statements.indexOf(firstFrameRate);
+    const canvasFirst = program.statements[0]?.kind === "canvas";
+    const priorUsesTime = program.statements.slice(canvasFirst ? 1 : 0, frameRateIndex)
+      .some((statement) => usesTimeValue(statement));
+    if (!canvasFirst || frameRateIndex < 1 || priorUsesTime) {
+      report(firstFrameRate, "The frame rate must appear after canvas and before statements that use time values.", "Put frame rate immediately after canvas, before animations or time/frame expressions.", diagnosticCodes.frameRateOrder);
+    }
+    if (firstFrameRate.value.kind !== "literal" || typeof firstFrameRate.value.value !== "number" ||
+        !Number.isFinite(firstFrameRate.value.value) || firstFrameRate.value.value <= 0) {
+      report(firstFrameRate.value, "Frame rate must be a positive finite number.", "Use a positive numeric literal such as frame rate 60.", diagnosticCodes.invalidFrameRate);
+    }
+  }
   for (const statement of program.statements) {
     if (statement.kind === "canvas") {
       checkPositiveLiteral(statement.width, "Canvas width", report);
@@ -103,6 +123,7 @@ export function check(program: Program): Diagnostic[] {
     expression: Expression,
     scope: Set<string>,
     allowColor = false,
+    allowTimeFrame = false,
   ): void => {
     switch (expression.kind) {
       case "literal":
@@ -111,7 +132,12 @@ export function check(program: Program): Diagnostic[] {
           report(expression, "A quoted color must be a 3- or 6-digit hex value.", 'Use a value such as "#f08" or "#ff0088".', diagnosticCodes.invalidQuotedColor);
         }
         return;
+      case "time":
+      case "frame":
+        return;
       case "identifier":
+        if (allowTimeFrame && (expression.name.toLowerCase() === "time" ||
+            expression.name.toLowerCase() === "frame")) return;
         if (scope.has(expression.name)) return;
         if (allowColor && namedColors.has(expression.name.toLowerCase())) return;
         if (allowColor) {
@@ -121,11 +147,11 @@ export function check(program: Program): Diagnostic[] {
         report(expression, `I can't find a variable named "${expression.name}".`, `Declare it first with "let ${expression.name} be ...", or check the spelling.`, diagnosticCodes.unknownVariable);
         return;
       case "unary":
-        checkExpression(expression.operand, scope);
+        checkExpression(expression.operand, scope, allowColor, allowTimeFrame);
         return;
       case "binary":
-        checkExpression(expression.left, scope);
-        checkExpression(expression.right, scope);
+        checkExpression(expression.left, scope, allowColor, allowTimeFrame);
+        checkExpression(expression.right, scope, allowColor, allowTimeFrame);
         return;
       case "call": {
         const builtin = builtins.get(expression.name.toLowerCase());
@@ -137,27 +163,27 @@ export function check(program: Program): Diagnostic[] {
         } else if (fn && expression.arguments.length !== fn.parameters.length) {
           report(expression, `"${expression.name}" expects ${fn.parameters.length} argument${fn.parameters.length === 1 ? "" : "s"}, but got ${expression.arguments.length}.`, `Pass ${fn.parameters.length} value${fn.parameters.length === 1 ? "" : "s"} when calling "${expression.name}".`, diagnosticCodes.functionArity);
         }
-        for (const argument of expression.arguments) checkExpression(argument, scope);
+        for (const argument of expression.arguments) checkExpression(argument, scope, allowColor, allowTimeFrame);
         return;
       }
       case "list":
         for (const element of expression.elements) {
           if (element.kind === "identifier" && namedColors.has(element.name.toLowerCase())) continue;
-          checkExpression(element, scope);
+          checkExpression(element, scope, allowColor, allowTimeFrame);
         }
         return;
       case "index":
-        checkExpression(expression.target, scope);
-        checkExpression(expression.index, scope);
+        checkExpression(expression.target, scope, allowColor, allowTimeFrame);
+        checkExpression(expression.index, scope, allowColor, allowTimeFrame);
         return;
       case "record":
         for (const field of expression.fields) {
           if (field.value.kind === "identifier" && namedColors.has(field.value.name.toLowerCase())) continue;
-          checkExpression(field.value, scope);
+          checkExpression(field.value, scope, allowColor, allowTimeFrame);
         }
         return;
       case "field":
-        checkExpression(expression.target, scope);
+        checkExpression(expression.target, scope, allowColor, allowTimeFrame);
         return;
     }
   };
@@ -193,6 +219,11 @@ export function check(program: Program): Diagnostic[] {
           checkExpression(statement.width, scope);
           checkExpression(statement.height, scope);
           break;
+        case "frameRate":
+          if (statements !== program.statements) {
+            report(statement, "Frame rate can only be declared at the top level.", "Move frame rate after canvas and before statements that use time values.", diagnosticCodes.frameRateOrder);
+          }
+          break;
         case "background":
           checkExpression(statement.color, scope, true);
           break;
@@ -200,6 +231,9 @@ export function check(program: Program): Diagnostic[] {
           checkExpression(statement.value, scope);
           break;
         case "let":
+          if (statement.name.toLowerCase() === "time" || statement.name.toLowerCase() === "frame") {
+            report(statement, `The name "${statement.name}" is read-only.`, "Use a different variable name; time and frame are built-in read-only values.", diagnosticCodes.readOnlyTimeFrame);
+          }
           checkExpression(statement.value, scope);
           if (declaredHere.has(statement.name)) {
             report(statement, `The variable "${statement.name}" is already declared in this block.`, "Use a different name or update it with set.", diagnosticCodes.duplicateVariable);
@@ -208,13 +242,17 @@ export function check(program: Program): Diagnostic[] {
           declaredHere.add(statement.name);
           break;
         case "set":
-          if (!scope.has(statement.name)) {
+          if (statement.name.toLowerCase() === "time" || statement.name.toLowerCase() === "frame") {
+            report(statement, `The name "${statement.name}" is read-only.`, "Use a different variable name; time and frame cannot be assigned.", diagnosticCodes.readOnlyTimeFrame);
+          } else if (!scope.has(statement.name)) {
             report(statement, `I can't set "${statement.name}" because it hasn't been declared.`, `Declare it first with "let ${statement.name} be ...".`, diagnosticCodes.undeclaredAssignment);
           }
           checkExpression(statement.value, scope);
           break;
         case "setIndex":
-          if (!scope.has(statement.name)) {
+          if (statement.name.toLowerCase() === "time" || statement.name.toLowerCase() === "frame") {
+            report(statement, `The name "${statement.name}" is read-only.`, "Use a different variable name; time and frame cannot be assigned.", diagnosticCodes.readOnlyTimeFrame);
+          } else if (!scope.has(statement.name)) {
             report(statement, `I can't set "${statement.name}" because it hasn't been declared.`, `Declare it first with "let ${statement.name} be ...".`, diagnosticCodes.undeclaredAssignment);
           }
           checkExpression(statement.index, scope);
@@ -224,7 +262,9 @@ export function check(program: Program): Diagnostic[] {
           }
           break;
         case "setField":
-          if (!scope.has(statement.name)) {
+          if (statement.name.toLowerCase() === "time" || statement.name.toLowerCase() === "frame") {
+            report(statement, `The name "${statement.name}" is read-only.`, "Use a different variable name; time and frame cannot be assigned.", diagnosticCodes.readOnlyTimeFrame);
+          } else if (!scope.has(statement.name)) {
             report(statement, `I can't set "${statement.name}" because it hasn't been declared.`, `Declare it first with "let ${statement.name} be ...".`, diagnosticCodes.undeclaredAssignment);
           }
           if (!(statement.value.kind === "identifier" &&
@@ -233,11 +273,13 @@ export function check(program: Program): Diagnostic[] {
           }
           break;
         case "add":
+          if (statement.name.toLowerCase() === "time" || statement.name.toLowerCase() === "frame") {
+            report(statement, `The name "${statement.name}" is read-only.`, "Use a different variable name; time and frame cannot be assigned.", diagnosticCodes.readOnlyTimeFrame);
+          }
           if (!(statement.value.kind === "identifier" &&
               namedColors.has(statement.value.name.toLowerCase()))) {
             checkExpression(statement.value, scope);
-          }
-          if (!scope.has(statement.name)) {
+          } else if (!scope.has(statement.name)) {
             report(statement, `I can't add to "${statement.name}" because it hasn't been declared.`, `Declare it first with "let ${statement.name} be ...".`, diagnosticCodes.undeclaredAssignment);
           }
           break;
@@ -282,9 +324,9 @@ export function check(program: Program): Diagnostic[] {
           break;
         case "animate":
           if (statement.name) checkShape(statement, statement.name, shapeTargets, report);
-          checkExpression(statement.value, scope);
-          checkExpression(statement.duration, scope);
-          if (statement.delay) checkExpression(statement.delay, scope);
+          checkExpression(statement.value, scope, false, true);
+          checkExpression(statement.duration, scope, false, true);
+          if (statement.delay) checkExpression(statement.delay, scope, false, true);
           checkPositiveLiteral(statement.duration, "Animation duration", report, true);
           if (statement.delay) checkPositiveLiteral(statement.delay, "Animation delay", report, true);
           break;
@@ -317,6 +359,9 @@ export function check(program: Program): Diagnostic[] {
             report(statement.step, "A for-loop step can't be zero.", "Use a positive or negative step so the loop can advance.", diagnosticCodes.invalidValue);
           }
           const loopScope = new Set(scope);
+          if (statement.name.toLowerCase() === "time" || statement.name.toLowerCase() === "frame") {
+            report(statement, `The loop variable "${statement.name}" is read-only.`, "Use a different loop variable name; time and frame are built-in read-only values.", diagnosticCodes.readOnlyTimeFrame);
+          }
           loopScope.add(statement.name);
           checkStatements(statement.body, loopScope, inFunction, shapeTargets, inComponentBody);
           break;
@@ -324,6 +369,9 @@ export function check(program: Program): Diagnostic[] {
         case "function": {
           const parameterScope = new Set<string>();
           for (const parameter of statement.parameters) {
+            if (parameter.toLowerCase() === "time" || parameter.toLowerCase() === "frame") {
+              report(statement, `The parameter "${parameter}" is read-only.`, "Use a different parameter name; time and frame are built-in read-only values.", diagnosticCodes.readOnlyTimeFrame);
+            }
             if (parameterScope.has(parameter)) {
               report(statement, `The parameter "${parameter}" is listed more than once.`, "Give each parameter a unique name.", diagnosticCodes.duplicateParameter);
             }
@@ -383,6 +431,9 @@ export function check(program: Program): Diagnostic[] {
   for (const component of components.values()) {
     const parameterNames = new Set<string>();
     for (const parameter of component.parameters) {
+      if (parameter.toLowerCase() === "time" || parameter.toLowerCase() === "frame") {
+        report(component, `The parameter "${parameter}" is read-only.`, "Use a different parameter name; time and frame are built-in read-only values.", diagnosticCodes.readOnlyTimeFrame);
+      }
       if (parameterNames.has(parameter)) {
         report(component, `The parameter "${parameter}" is listed more than once.`, "Give each component parameter a unique name.", diagnosticCodes.duplicateParameter);
       }
@@ -464,8 +515,19 @@ function checkPositiveLiteral(
   report: (node: { line: number; column: number }, message: string, suggestion: string, code: DiagnosticCode) => void,
   allowZero = false,
 ): void {
-  if (expression.kind !== "literal" || typeof expression.value !== "number") return;
+  if ((expression.kind !== "literal" && expression.kind !== "time" && expression.kind !== "frame") ||
+      typeof expression.value !== "number") return;
   if (expression.value < 0 || (!allowZero && expression.value === 0)) {
     report(expression, `${label} must be ${allowZero ? "zero or greater" : "greater than zero"}.`, "Use a non-negative value.", diagnosticCodes.invalidValue);
   }
+}
+
+function usesTimeValue(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some((item) => usesTimeValue(item));
+  if (!value || typeof value !== "object") return false;
+  const record = value as Record<string, unknown>;
+  if ((record.kind === "time" || record.kind === "frame") ||
+      (record.kind === "identifier" && typeof record.name === "string" &&
+        ["time", "frame"].includes(record.name.toLowerCase()))) return true;
+  return Object.values(record).some((item) => usesTimeValue(item));
 }

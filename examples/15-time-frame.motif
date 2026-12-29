@@ -1,0 +1,5 @@
+canvas 640 640
+frame rate 60
+background midnightblue
+circle moon at 320 320 size 40 color ivory
+animate moon x to 200 + time / 100 + frame over 24 frames

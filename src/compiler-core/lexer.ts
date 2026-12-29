@@ -4,6 +4,7 @@ export type TokenKind =
   | "identifier"
   | "number"
   | "time"
+  | "frame"
   | "string"
   | "color"
   | "operator"
@@ -107,8 +108,14 @@ export function lex(source: string): Token[] {
       while (/[A-Za-z]/.test(current() ?? "")) unit += advance();
       if (unit === "s" || unit === "ms") {
         add("time", numericValue * (unit === "s" ? 1000 : 1), tokenLine, tokenColumn);
+      } else if (unit === "frames") {
+        add("frame", numericValue, tokenLine, tokenColumn);
       } else if (unit) {
-        throw new MotifError(`Unknown number suffix "${unit}".`, tokenLine, tokenColumn, 'Use "s" or "ms" for time, or remove the suffix.', diagnosticCodes.lexSuffix);
+        throw new MotifError(`Unknown number suffix "${unit}".`, tokenLine, tokenColumn, 'Use "s" or "ms" for time, "frames" for frame duration, or remove the suffix.', diagnosticCodes.lexSuffix);
+      } else if (/^[\t ]+frames\b/.test(source.slice(offset))) {
+        while (current() === " " || current() === "\t") advance();
+        while (/[A-Za-z]/.test(current() ?? "")) advance();
+        add("frame", numericValue, tokenLine, tokenColumn);
       } else {
         offset = unitStart;
         add("number", numericValue, tokenLine, tokenColumn);

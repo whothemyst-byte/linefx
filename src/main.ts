@@ -15,6 +15,7 @@ import listPalette from "../examples/11-palette-list.motif?raw";
 import cardRecord from "../examples/12-card-record.motif?raw";
 import componentExample from "../examples/13-components.motif?raw";
 import moduleExample from "../examples/14-modules.motif?raw";
+import timeFrameExample from "../examples/15-time-frame.motif?raw";
 import brandModule from "../examples/brand.motif?raw";
 
 const examples = [
@@ -32,6 +33,7 @@ const examples = [
   { title: "Card record", tag: "RECORDS", source: cardRecord },
   { title: "Reusable component", tag: "COMPONENTS", source: componentExample },
   { title: "Modules and imports", tag: "MODULES", source: moduleExample },
+  { title: "Time and frames", tag: "TIME", source: timeFrameExample },
 ];
 
 const app = document.querySelector<HTMLDivElement>("#app")!;
@@ -43,7 +45,7 @@ app.innerHTML = `
   </header>
   <main class="workbench">
     <aside class="library">
-      <div class="library-heading"><span class="eyebrow">YOUR MATERIALS</span><span class="library-count">14</span></div>
+      <div class="library-heading"><span class="eyebrow">YOUR MATERIALS</span><span class="library-count">15</span></div>
       <div class="library-title">Examples</div>
       <nav class="example-list" aria-label="Example programs"></nav>
       <div class="library-note"><span class="note-mark">↳</span><span>Every shape starts<br>as a few good lines.</span></div>
@@ -96,7 +98,7 @@ app.innerHTML = `
       <div id="toast" class="toast" role="status"></div>
     </section>
   </main>
-  <footer class="app-footer"><span>MADE OF SHAPES &amp; TIME</span><span><b>●</b> RUNNING ENTIRELY IN YOUR BROWSER</span><span>01 <i>/</i> 14</span></footer>
+  <footer class="app-footer"><span>MADE OF SHAPES &amp; TIME</span><span><b>●</b> RUNNING ENTIRELY IN YOUR BROWSER</span><span>01 <i>/</i> 15</span></footer>
 `;
 
 const textarea = document.querySelector<HTMLTextAreaElement>("#source")!;

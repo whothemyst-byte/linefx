@@ -14,10 +14,11 @@ The grammar below uses `newline` as a statement separator. Blocks end with
 program       = { statement, newline } ;
 block         = newline, { statement, newline } ;
 statement     = canvas | background | seed | let | set | add | shape | transform
-              | animate | sequence | parallel | loop | group | if
+              | frame-rate | animate | sequence | parallel | loop | group | if
               | repeat | for | function | call | return | component | place
               | import | export ;
 canvas        = "canvas", expression, expression ;
+frame-rate    = "frame", "rate", expression ;
 background    = "background", color ;
 seed          = "seed", expression ;
 let           = "let", name, "be", expression ;
@@ -83,7 +84,7 @@ term          = factor, {("+" | "-"), factor} ;
 factor        = unary, {("*" | "/" | "%"), unary} ;
 unary         = ("+" | "-" | "not"), unary | postfix ;
 postfix       = primary, {("at", expression) | (".", name)} ;
-primary       = number | time | string | name | call-expression
+primary       = number | time | frame-literal | string | name | call-expression
               | list-literal | record-literal | "true" | "false"
               | "(", expression, ")" ;
 list-literal  = "[", [expression, {",", expression}], "]" ;
@@ -94,6 +95,7 @@ number        = digits, ["." , digits], [exponent]
 digits        = digit, {digit} ;
 exponent      = ("e" | "E"), ["+" | "-"], digits ;
 time          = number, ("ms" | "s") ;
+frame-literal = number, "frames" ;
 string        = '"', {character | escape}, '"' ;
 escape        = "\\", ('"' | "\\" | "n" | "t") ;
 name          = letter, {letter | digit | "_"} ;
@@ -128,7 +130,11 @@ and `scale`. An animation without a name targets the most recently created
 shape. If a named shape declaration executes repeatedly in a loop or function,
 each execution creates another instance; transforms and named animations
 target every instance with that name. Animation duration/delay use milliseconds
-(or time literals).
+(or time literals). A frame-duration literal such as `24 frames` converts to
+`24 * 1000 / configured frame rate` milliseconds. The default frame rate is
+60 fps. `frame rate` is a top-level statement after `canvas` and before
+statements that use time values. Read-only `time` is elapsed milliseconds and
+read-only `frame` is the integer frame index at the requested render time.
 
 A component definition declares a reusable group with named parameters:
 `component badge(label, tint) ... end`. `place badge(120, coral) as hero at
@@ -324,3 +330,16 @@ place badge(80, gold) as second at 120 120
 move hero by 10 20
 rotate second by 15
 ```
+
+### 14. Time and frames
+
+```motif
+canvas 640 640
+frame rate 60
+circle moon at 320 320 size 40 color ivory
+animate moon x to 200 + time / 100 + frame over 24 frames
+```
+
+`time` is elapsed milliseconds and `frame` is the integer frame index at the
+requested render time. Both are read-only. `24 frames` uses the configured
+frame rate; omission defaults to 60 fps.
