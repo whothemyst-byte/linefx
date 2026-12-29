@@ -1,0 +1,9 @@
+canvas 640 640
+component badge(label, tint)
+  circle back at center size label color tint
+  animate back size to label over 1s
+end
+place badge(120, coral) as hero at 320 320
+place badge(80, gold) as second at 120 120
+move hero by 10 20
+rotate second by 15

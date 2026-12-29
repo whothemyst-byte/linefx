@@ -3,15 +3,22 @@ import { describe, expect, it } from "vitest";
 import { compile } from "../src/compiler-api.js";
 import { execute } from "../src/runtime/canvas.js";
 
-function createCanvas(): { canvas: HTMLCanvasElement; calls: string[]; translations: Array<[number, number]> } {
+function createCanvas(): { canvas: HTMLCanvasElement; calls: string[]; translations: Array<[number, number]>; arcRadii: number[] } {
   const calls: string[] = [];
   const translations: Array<[number, number]> = [];
+  const arcRadii: number[] = [];
   const context = new Proxy({} as CanvasRenderingContext2D, {
     get(_target, key) {
       if (key === "translate") {
         return (x: number, y: number) => {
           calls.push("translate");
           translations.push([x, y]);
+        };
+      }
+      if (key === "arc") {
+        return (_x: number, _y: number, radius: number) => {
+          calls.push("arc");
+          arcRadii.push(radius);
         };
       }
       if (typeof key === "string" && ["clearRect", "fillRect", "save", "restore", "rotate", "scale",
@@ -30,7 +37,7 @@ function createCanvas(): { canvas: HTMLCanvasElement; calls: string[]; translati
     height: 0,
     getContext: () => context,
   } as unknown as HTMLCanvasElement;
-  return { canvas, calls, translations };
+  return { canvas, calls, translations, arcRadii };
 }
 
 describe("canvas runtime and compiler", () => {
@@ -51,6 +58,26 @@ describe("canvas runtime and compiler", () => {
     expect(compiled.render(canvas, 0)).toBe(0);
     expect(calls).toContain("fillRect");
     expect(calls).toContain("arc");
+  });
+
+  it("places components at local origins, prefixes local shapes, and transforms placement identities", () => {
+    const source = [
+      "canvas 640 640",
+      "component badge(label, tint)",
+      "  circle back at center size label color tint",
+      "  animate back size to label over 1s",
+      "end",
+      "place badge(120, coral) as hero at 320 320",
+      "place badge(80, gold) as second at 100 100",
+      "move hero by 10 20",
+      "move second by 5 5",
+    ].join("\n");
+    const compiled = compile(source);
+    const { canvas, translations, calls, arcRadii } = createCanvas();
+    compiled.render(canvas, 1000);
+    expect(translations).toEqual([[330, 340], [105, 105]]);
+    expect(calls.filter((call) => call === "arc")).toHaveLength(2);
+    expect(arcRadii).toEqual([60, 40]);
   });
 
   it("reports invalid list indexes and the list data budget", () => {
@@ -279,7 +306,7 @@ describe("canvas runtime and compiler", () => {
 
   it("compiles and renders each documented example", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
-    expect(examples).toHaveLength(12);
+    expect(examples).toHaveLength(13);
     for (const example of examples) {
       const source = readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8");
       const { canvas } = createCanvas();
@@ -287,10 +314,10 @@ describe("canvas runtime and compiler", () => {
     }
   });
 
-  it("compiles and renders the twelve programs embedded in SPEC.md", () => {
+  it("compiles and renders the thirteen programs embedded in SPEC.md", () => {
     const spec = readFileSync(new URL("../SPEC.md", import.meta.url), "utf8");
     const programs = [...spec.matchAll(/```motif\r?\n([\s\S]*?)\r?\n```/g)].map((match) => match[1]!);
-    expect(programs).toHaveLength(12);
+    expect(programs).toHaveLength(13);
     programs.forEach((source, index) => {
       const { canvas } = createCanvas();
       expect(() => compile(source).render(canvas), `SPEC example ${index + 1}`).not.toThrow();

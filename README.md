@@ -201,7 +201,28 @@ circle button at center size diameter color coral
 
 Use `call functionName(arguments)` for a function whose result you don't need.
 
-### 7. Animate and transform
+### 7. Reuse a component
+
+Components declare reusable groups with named parameters. A placement creates
+an independently targetable identity:
+
+```motif
+canvas 640 640
+component badge(label, tint)
+  circle back at center size label color tint
+end
+place badge(120, coral) as hero at 320 320
+place badge(80, gold) as second at 120 120
+move hero by 10 20
+rotate second by 15
+```
+
+Component-local coordinates are relative to the placement origin, and `center`
+is the placement origin. Parameters are ordinary Motif values. Each placement
+gets a unique identity; `hero` and `second` can be transformed separately.
+Component body shape names are local and prefixed per placement.
+
+### 8. Animate and transform
 
 Animation targets a named shape and one numeric property: `x`, `y`, `size`,
 `width`, `height`, `opacity`, `rotation`, or `scale`. Easing options are
@@ -231,7 +252,7 @@ rotate mark by 20
 scale mark by 1.2
 ```
 
-### 8. Keep generative work reproducible
+### 9. Keep generative work reproducible
 
 Set a seed before using `random` or `noise`. The same seed and source produce
 the same values each run.
@@ -262,7 +283,7 @@ modulo by zero report runtime errors with a line, column, and suggested fix.
 Syntax and semantic errors show their line, column, plain-language explanation,
 and a suggested fix in the playground and CLI. One Motif statement goes on each
 line; blocks end with `end`. See [`SPEC.md`](SPEC.md) for the full grammar and
-the ten example programs in [`examples/`](examples/).
+the example programs in [`examples/`](examples/).
 
 Loop counts and recursive calls have safety limits. Canvas dimensions must be
 between 1 and 8192 pixels. WebM export uses the browser's `MediaRecorder` and

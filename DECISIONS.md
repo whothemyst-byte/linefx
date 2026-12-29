@@ -124,3 +124,15 @@
 - The 10,000-value data budget applies to each record and nested value,
   including nested lists and records. Replacing a field checks the resulting
   record budget before mutation.
+
+## Phase 3 components
+
+- `component name(parameters) ... end` declares a reusable group. Parameters
+  are ordinary Motif values and have no dynamic text interpolation behavior.
+- `place component(arguments) as identity at x y` creates a placement.
+  Placement identities are unique and targetable by transforms and animation.
+- Component body coordinates are relative to the placement origin; `center`
+  is the placement origin. Component body shape names are local and prefixed
+  per placement.
+- Component bodies are declarative groups, not dynamic UI widgets. Nested
+  component definitions and placements are excluded from this initial slice.

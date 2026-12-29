@@ -20,6 +20,8 @@ export function check(program: Program): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
   const functions = new Map<string, FunctionStatement>();
   const shapes = new Map<string, Statement>();
+  const components = new Map<string, Extract<Statement, { kind: "component" }>>();
+  const placements = new Set<string>();
 
   const report = (
     node: { line: number; column: number },
@@ -38,6 +40,13 @@ export function check(program: Program): Diagnostic[] {
           functions.set(statement.name, statement);
         }
       }
+      if (statement.kind === "component") {
+        if (components.has(statement.name)) {
+          report(statement, `The component "${statement.name}" is defined more than once.`, "Give each component a unique name.", diagnosticCodes.duplicateComponent);
+        } else {
+          components.set(statement.name, statement);
+        }
+      }
       if (isShape(statement)) {
         if (shapes.has(statement.name)) {
           report(statement, `The shape "${statement.name}" is defined more than once.`, "Rename one of the shapes.", diagnosticCodes.duplicateShape);
@@ -52,7 +61,22 @@ export function check(program: Program): Diagnostic[] {
           shapes.set(statement.name, statement);
         }
       }
-      for (const child of nestedStatements(statement)) walkDeclarations(child);
+      if (statement.kind === "place") {
+        const duplicate = placements.has(statement.name);
+        if (duplicate) {
+          report(statement, `The placement "${statement.name}" is declared more than once.`, "Give each placement a unique identity.", diagnosticCodes.duplicatePlacement);
+        } else {
+          placements.add(statement.name);
+        }
+        if (shapes.has(statement.name)) {
+          if (!duplicate) report(statement, `The name "${statement.name}" is already used by a shape or group.`, "Choose a unique placement identity.", diagnosticCodes.duplicateGroup);
+        } else {
+          shapes.set(statement.name, statement);
+        }
+      }
+      if (statement.kind !== "component") {
+        for (const child of nestedStatements(statement)) walkDeclarations(child);
+      }
     }
   };
   walkDeclarations(program.statements);
@@ -154,7 +178,13 @@ export function check(program: Program): Diagnostic[] {
     if (style.opacity) checkExpression(style.opacity, scope);
   };
 
-  const checkStatements = (statements: Statement[], parentScope: Set<string>, inFunction: boolean): void => {
+  const checkStatements = (
+    statements: Statement[],
+    parentScope: Set<string>,
+    inFunction: boolean,
+    shapeTargets = shapes,
+    inComponentBody = false,
+  ): void => {
     const scope = new Set(parentScope);
     const declaredHere = new Set<string>();
     for (const statement of statements) {
@@ -241,17 +271,17 @@ export function check(program: Program): Diagnostic[] {
           checkStyle(statement.style, scope);
           break;
         case "move":
-          checkShape(statement, statement.name, shapes, report);
+          checkShape(statement, statement.name, shapeTargets, report);
           checkExpression(statement.x!, scope);
           checkExpression(statement.y!, scope);
           break;
         case "rotate":
         case "scale":
-          checkShape(statement, statement.name, shapes, report);
+          checkShape(statement, statement.name, shapeTargets, report);
           checkExpression(statement.value!, scope);
           break;
         case "animate":
-          if (statement.name) checkShape(statement, statement.name, shapes, report);
+          if (statement.name) checkShape(statement, statement.name, shapeTargets, report);
           checkExpression(statement.value, scope);
           checkExpression(statement.duration, scope);
           if (statement.delay) checkExpression(statement.delay, scope);
@@ -261,7 +291,7 @@ export function check(program: Program): Diagnostic[] {
         case "sequence":
         case "parallel":
         case "group":
-          checkStatements(statement.body, scope, inFunction);
+          checkStatements(statement.body, scope, inFunction, shapeTargets, inComponentBody);
           break;
         case "loop":
         case "repeat":
@@ -272,12 +302,12 @@ export function check(program: Program): Diagnostic[] {
             checkExpression(statement.count, scope);
             checkPositiveLiteral(statement.count, "Repeat count", report, true);
           }
-          checkStatements(statement.body, scope, inFunction);
+          checkStatements(statement.body, scope, inFunction, shapeTargets, inComponentBody);
           break;
         case "if":
           checkExpression(statement.condition, scope);
-          checkStatements(statement.consequent, scope, inFunction);
-          checkStatements(statement.alternate, scope, inFunction);
+          checkStatements(statement.consequent, scope, inFunction, shapeTargets, inComponentBody);
+          checkStatements(statement.alternate, scope, inFunction, shapeTargets, inComponentBody);
           break;
         case "for": {
           checkExpression(statement.start, scope);
@@ -288,7 +318,7 @@ export function check(program: Program): Diagnostic[] {
           }
           const loopScope = new Set(scope);
           loopScope.add(statement.name);
-          checkStatements(statement.body, loopScope, inFunction);
+          checkStatements(statement.body, loopScope, inFunction, shapeTargets, inComponentBody);
           break;
         }
         case "function": {
@@ -299,7 +329,7 @@ export function check(program: Program): Diagnostic[] {
             }
             parameterScope.add(parameter);
           }
-          checkStatements(statement.body, parameterScope, true);
+          checkStatements(statement.body, parameterScope, true, shapeTargets, inComponentBody);
           break;
         }
         case "call": {
@@ -309,7 +339,10 @@ export function check(program: Program): Diagnostic[] {
           } else if (statement.arguments.length !== fn.parameters.length) {
             report(statement, `"${statement.name}" expects ${fn.parameters.length} argument${fn.parameters.length === 1 ? "" : "s"}, but got ${statement.arguments.length}.`, `Pass ${fn.parameters.length} value${fn.parameters.length === 1 ? "" : "s"} when calling "${statement.name}".`, diagnosticCodes.functionArity);
           }
-          for (const argument of statement.arguments) checkExpression(argument, scope);
+          for (const argument of statement.arguments) {
+            if (argument.kind === "identifier" && namedColors.has(argument.name.toLowerCase())) continue;
+            checkExpression(argument, scope);
+          }
           break;
         }
         case "return":
@@ -318,11 +351,70 @@ export function check(program: Program): Diagnostic[] {
           }
           if (statement.value) checkExpression(statement.value, scope);
           break;
+        case "component":
+          if (inComponentBody) {
+            report(statement, "A component definition can't be nested inside a component.", "Define components at the top level.", diagnosticCodes.invalidComponentBody);
+          }
+          break;
+        case "place": {
+          if (inComponentBody) {
+            report(statement, "A component body can't place another component.", "Use shapes, groups, transforms, animations, and ordinary statements in the component body.", diagnosticCodes.invalidComponentBody);
+            break;
+          }
+          const component = components.get(statement.component);
+          if (!component) {
+            report(statement, `I can't find a component named "${statement.component}".`, "Define the component first.", diagnosticCodes.unknownComponent);
+          } else if (statement.arguments.length !== component.parameters.length) {
+            report(statement, `"${statement.component}" expects ${component.parameters.length} argument${component.parameters.length === 1 ? "" : "s"}, but got ${statement.arguments.length}.`, `Pass ${component.parameters.length} value${component.parameters.length === 1 ? "" : "s"} when placing "${statement.component}".`, diagnosticCodes.componentArity);
+          }
+          for (const argument of statement.arguments) {
+            if (argument.kind === "identifier" && namedColors.has(argument.name.toLowerCase())) continue;
+            checkExpression(argument, scope);
+          }
+          checkExpression(statement.x, scope);
+          checkExpression(statement.y, scope);
+          break;
+        }
       }
     }
   };
 
   checkStatements(program.statements, new Set(), false);
+  for (const component of components.values()) {
+    const parameterNames = new Set<string>();
+    for (const parameter of component.parameters) {
+      if (parameterNames.has(parameter)) {
+        report(component, `The parameter "${parameter}" is listed more than once.`, "Give each component parameter a unique name.", diagnosticCodes.duplicateParameter);
+      }
+      parameterNames.add(parameter);
+    }
+    const localShapes = new Map<string, Statement>();
+    const walkComponentDeclarations = (statements: Statement[]): void => {
+      for (const statement of statements) {
+        if (isShape(statement)) {
+          if (localShapes.has(statement.name)) {
+            report(statement, `The shape "${statement.name}" is defined more than once.`, "Rename one of the local shapes.", diagnosticCodes.duplicateShape);
+          } else {
+            localShapes.set(statement.name, statement);
+          }
+        }
+        if (statement.kind === "group") {
+          if (localShapes.has(statement.name)) {
+            report(statement, `The name "${statement.name}" is already used by a shape.`, "Choose a unique local group name.", diagnosticCodes.duplicateGroup);
+          } else {
+            localShapes.set(statement.name, statement);
+          }
+        }
+        if (statement.kind === "component" || statement.kind === "place") {
+          report(statement, "A component body can't define or place another component.", "Use shapes, groups, transforms, animations, and ordinary statements in the component body.", diagnosticCodes.invalidComponentBody);
+        }
+        for (const child of nestedStatements(statement)) walkComponentDeclarations(child);
+      }
+    };
+    walkComponentDeclarations(component.body);
+    const parameterScope = new Set(component.parameters);
+    checkStatements(component.body, parameterScope, false, localShapes, true);
+  }
   return diagnostics;
 }
 
@@ -346,6 +438,7 @@ function nestedStatements(statement: Statement): Statement[][] {
     case "repeat":
     case "function":
     case "for":
+    case "component":
       return [statement.body];
     case "if":
       return [statement.consequent, statement.alternate];

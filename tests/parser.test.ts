@@ -4,9 +4,9 @@ import { parse } from "../src/compiler-core/parser.js";
 import { MotifError } from "../src/compiler-core/errors.js";
 
 describe("parse", () => {
-  it("parses all ten documented programs", () => {
+  it("parses all documented programs", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
-    expect(examples).toHaveLength(12);
+    expect(examples).toHaveLength(13);
     for (const example of examples) {
       expect(() => parse(readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8")), example).not.toThrow();
     }
@@ -55,6 +55,30 @@ describe("parse", () => {
 
     expect(program.statements[4]).toMatchObject({
       kind: "add", value: { name: "coral" }, name: "palette",
+    });
+  });
+
+  it("parses component definitions and independently named placements", () => {
+    const program = parse([
+      "canvas 100 100",
+      "component badge(label, tint)",
+      "  circle back at center size label color tint",
+      "end",
+      "place badge(120, coral) as hero at 320 320",
+    ].join("\n"));
+    expect(program.statements[1]).toMatchObject({
+      kind: "component",
+      name: "badge",
+      parameters: ["label", "tint"],
+      body: [{ kind: "circle", name: "back", position: { kind: "anchor", x: "center", y: "center" } }],
+    });
+    expect(program.statements[2]).toMatchObject({
+      kind: "place",
+      component: "badge",
+      arguments: [{ value: 120 }, { name: "coral" }],
+      name: "hero",
+      x: { value: 320 },
+      y: { value: 320 },
     });
   });
 

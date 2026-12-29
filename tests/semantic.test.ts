@@ -12,6 +12,26 @@ describe("semantic checks", () => {
     }
   });
 
+  it("checks component parameters, local shape targets, and placement identities", () => {
+    const source = [
+      "canvas 100 100",
+      "component badge(label, tint)",
+      "  circle back at center size label color tint",
+      "  rotate back by 10",
+      "end",
+      "place badge(120, coral) as hero at 320 320",
+      "place badge(80, gold) as second at 100 100",
+      "rotate hero by 20",
+    ].join("\n");
+    expect(check(parse(source))).toEqual([]);
+    expect(check(parse(source.replace("rotate hero by 20", "rotate missing by 20")))[0]?.message)
+      .toContain('shape or group named "missing"');
+    expect(check(parse(source.replace("place badge(120, coral)", "place badge(120)")))[0]?.message)
+      .toContain("expects 2 arguments");
+    expect(check(parse(source.replace("as second", "as hero")))[0]?.message)
+      .toContain('placement "hero"');
+  });
+
   it("reports missing canvas, out-of-order setup, and duplicate names", () => {
     expect(check(parse("background coral"))[0]).toMatchObject({
       message: expect.stringContaining("doesn't set up a canvas"),

@@ -15,7 +15,7 @@ program       = { statement, newline } ;
 block         = newline, { statement, newline } ;
 statement     = canvas | background | seed | let | set | add | shape | transform
               | animate | sequence | parallel | loop | group | if
-              | repeat | for | function | call | return ;
+              | repeat | for | function | call | return | component | place ;
 canvas        = "canvas", expression, expression ;
 background    = "background", color ;
 seed          = "seed", expression ;
@@ -62,6 +62,10 @@ function      = "function", name, "(", [name, {",", name}], ")",
                 block, "end" ;
 call          = "call", name, "(", [expression, {",", expression}], ")" ;
 return        = "return", [expression] ;
+component     = "component", name, "(", [name, {",", name}], ")",
+                block, "end" ;
+place         = "place", name, "(", [expression, {",", expression}], ")",
+                "as", name, "at", expression, expression ;
 color         = name | hex-color | quoted-hex-color ;
 hex-color     = "#", hex-digit, hex-digit, hex-digit,
                 [hex-digit, hex-digit, hex-digit] ;
@@ -122,6 +126,16 @@ shape. If a named shape declaration executes repeatedly in a loop or function,
 each execution creates another instance; transforms and named animations
 target every instance with that name. Animation duration/delay use milliseconds
 (or time literals).
+
+A component definition declares a reusable group with named parameters:
+`component badge(label, tint) ... end`. `place badge(120, coral) as hero at
+320 320` creates a placement. Component body coordinates are relative to the
+placement origin; `center` is the placement origin. Parameters are ordinary
+Motif values. Each placement has a unique identity, and a transform or
+animation can target that identity (`move hero by ...`, `rotate hero by ...`,
+`scale hero by ...`, or `animate hero ...`). Component body shape names are
+local and are prefixed per placement, so two placements can use the same local
+shape name without sharing target identity.
 
 `random()` returns a seeded number in [0, 1); `random(min, max)` returns a
 number in [min, max). `noise(x)` and `noise(x, y)` return stable values in
@@ -278,4 +292,17 @@ set card.tint to gold
 set card.sizes to [99, 120]
 circle badge at center size card.sizes at 0 color card.tint
 text label "MOTIF" at 320 430 size 28 color ivory
+```
+
+### 13. Reusable components
+
+```motif
+canvas 640 640
+component badge(label, tint)
+  circle back at center size label color tint
+end
+place badge(120, coral) as hero at 320 320
+place badge(80, gold) as second at 120 120
+move hero by 10 20
+rotate second by 15
 ```

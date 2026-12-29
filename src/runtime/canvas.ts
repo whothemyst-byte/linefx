@@ -49,6 +49,7 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
   type Value = number | string | boolean | Value[] | MotifRecord;
   let environments: Map<string, Value>[] = [new Map()];
   const functions = new Map<string, Extract<Statement, { kind: "function" }>>();
+  const components = new Map<string, Extract<Statement, { kind: "component" }>>();
   const shapes = new Map<string, DrawShape[]>();
   let mostRecentShape: DrawShape | undefined;
   const groups = new Map<string, DrawShape[]>();
@@ -56,6 +57,8 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
   const transforms: Array<{ kind: "move" | "rotate" | "scale"; name: string; x?: number; y?: number; value?: number }> = [];
   const tracks: AnimationTrack[] = [];
   const returnFrames: Array<{ returned: boolean; value?: Value }> = [];
+  let componentOrigin: { x: number; y: number } | undefined;
+  let placementCounter = 0;
 
   const fail = (
     node: { line: number; column: number },
@@ -288,14 +291,20 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
   };
   const position = (value: ShapePosition): [number, number] => {
     if (value.kind === "coordinates") {
-      return [number(expression(value.x), value.x, "X coordinate"), number(expression(value.y), value.y, "Y coordinate")];
+      const x = number(expression(value.x), value.x, "X coordinate");
+      const y = number(expression(value.y), value.y, "Y coordinate");
+      return componentOrigin ? [x + componentOrigin.x, y + componentOrigin.y] : [x, y];
     }
     const width = canvas.width;
     const height = canvas.height;
-    return [
+    const anchor: [number, number] = [
       value.x === "left" ? 0 : value.x === "right" ? width : width / 2,
       value.y === "top" ? 0 : value.y === "bottom" ? height : height / 2,
     ];
+    if (componentOrigin && value.x === "center" && value.y === "center") {
+      return [componentOrigin.x, componentOrigin.y];
+    }
+    return anchor;
   };
   const style = (value: ShapeStyle, kind: string): Pick<DrawShape, "color" | "strokeColor" | "strokeWidth" | "opacity"> => ({
     color: value.color ? String(expression(value.color)) : kind === "line" ? "coral" : "coral",
@@ -315,6 +324,39 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
     }
   };
   const valuesFor = (name: string): DrawShape[] => shapes.get(name) ?? groups.get(name) ?? [];
+
+  const prefixComponentStatement = (statement: Statement, prefix: string): Statement => {
+    const localName = (name: string): string => `${prefix}__${name}`;
+    const clone = (value: Statement): Statement => prefixComponentStatement(value, prefix);
+    const cloneBody = (body: Statement[]): Statement[] => body.map(clone);
+    switch (statement.kind) {
+      case "circle":
+      case "rect":
+      case "line":
+      case "polygon":
+      case "text":
+        return { ...statement, name: localName(statement.name) };
+      case "group":
+        return { ...statement, name: localName(statement.name), body: cloneBody(statement.body) };
+      case "move":
+      case "rotate":
+      case "scale":
+        return { ...statement, name: localName(statement.name) };
+      case "animate":
+        return { ...statement, ...(statement.name ? { name: localName(statement.name) } : {}) };
+      case "sequence":
+      case "parallel":
+      case "loop":
+      case "repeat":
+      case "function":
+      case "for":
+        return { ...statement, body: cloneBody(statement.body) };
+      case "if":
+        return { ...statement, consequent: cloneBody(statement.consequent), alternate: cloneBody(statement.alternate) };
+      default:
+        return statement;
+    }
+  };
 
   const runStatements = (
     statements: Statement[],
@@ -514,6 +556,31 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
       }
       case "function":
         return 0;
+      case "component":
+        return 0;
+      case "place": {
+        const component = components.get(statement.component);
+        if (!component) return 0;
+        const values = statement.arguments.map((argument) => expression(argument, depth));
+        const x = number(expression(statement.x, depth), statement.x, "Placement X");
+        const y = number(expression(statement.y, depth), statement.y, "Placement Y");
+        const previousEnvironments = environments;
+        const previousOrigin = componentOrigin;
+        environments = [new Map(component.parameters.map((parameter, index) => [parameter, values[index]!] as const))];
+        componentOrigin = { x, y };
+        groupStack.push(statement.name);
+        try {
+          placementCounter++;
+          const prefix = `${statement.name}__${placementCounter}`;
+          const body = component.body.map((item) => prefixComponentStatement(item, prefix));
+          runStatements(body, depth + 1, start, "parallel", repeating);
+        } finally {
+          groupStack.pop();
+          componentOrigin = previousOrigin;
+          environments = previousEnvironments;
+        }
+        return 0;
+      }
       case "call":
         call(statement.name, statement.arguments, statement, depth);
         return 0;
@@ -560,6 +627,12 @@ export function execute(canvas: CanvasSurface, source: Program | IRProgram, time
     }
   };
   hoistFunctions(program.statements);
+  const hoistComponents = (statements: Statement[]): void => {
+    for (const statement of statements) {
+      if (statement.kind === "component") components.set(statement.name, statement);
+    }
+  };
+  hoistComponents(program.statements);
   const runResult = runStatements(program.statements, 0, 0, "parallel");
   totalDuration = Math.max(totalDuration, runResult.duration);
 

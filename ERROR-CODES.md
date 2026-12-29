@@ -32,6 +32,11 @@ removed during the 1.x line; new codes may be added in compatible releases.
 | `MOTIF-S016` | Semantic | Value is outside its supported range. |
 | `MOTIF-S017` | Semantic | Function parameter is declared more than once. |
 | `MOTIF-S018` | Semantic | `return` is used outside a function. |
+| `MOTIF-S019` | Semantic | Component name is declared more than once. |
+| `MOTIF-S020` | Semantic | Placement identity is declared more than once. |
+| `MOTIF-S021` | Semantic | Component body defines or places another component. |
+| `MOTIF-S022` | Semantic | Component is not declared. |
+| `MOTIF-S023` | Semantic | Component placement has the wrong number of arguments. |
 | `MOTIF-R001` | Runtime | Program exceeded its per-frame instruction budget. |
 | `MOTIF-R002` | Runtime | Numeric operation received a non-number value. |
 | `MOTIF-R003` | Runtime | Numeric operation produced or received a non-finite value. |

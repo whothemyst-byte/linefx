@@ -32,7 +32,9 @@ export type Statement =
   | ForStatement
   | FunctionStatement
   | CallStatement
-  | ReturnStatement;
+  | ReturnStatement
+  | ComponentStatement
+  | PlaceStatement;
 
 interface BaseStatement extends Location {}
 
@@ -219,6 +221,22 @@ export interface CallStatement extends BaseStatement {
 export interface ReturnStatement extends BaseStatement {
   kind: "return";
   value?: Expression;
+}
+
+export interface ComponentStatement extends BaseStatement {
+  kind: "component";
+  name: string;
+  parameters: string[];
+  body: Statement[];
+}
+
+export interface PlaceStatement extends BaseStatement {
+  kind: "place";
+  component: string;
+  arguments: Expression[];
+  name: string;
+  x: Expression;
+  y: Expression;
 }
 
 export type Expression =

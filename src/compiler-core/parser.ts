@@ -1,7 +1,9 @@
 import type {
   AnimateStatement,
+  ComponentStatement,
   Expression,
   FunctionStatement,
+  PlaceStatement,
   Position,
   Program,
   ShapePosition,
@@ -140,6 +142,10 @@ export class Parser {
         this.advance();
         return { kind: "return", ...this.location(start),
           ...(!this.checkKind("newline") && !this.isAtEnd() ? { value: this.expression() } : {}) };
+      case "component":
+        return this.parseComponent(start);
+      case "place":
+        return this.parsePlace(start);
       default:
         this.fail(start, `I don't recognize "${String(start.value)}" as a statement.`, "Start with a Motif keyword such as circle, canvas, let, or animate.");
     }
@@ -343,6 +349,34 @@ export class Parser {
     const body = this.parseBlock(["end"]);
     this.requireWord("end");
     return { kind: "function", ...this.location(start), name, parameters, body };
+  }
+
+  private parseComponent(start: Token): ComponentStatement {
+    this.advance();
+    const name = this.identifier().value as string;
+    this.requireValue("(");
+    const parameters: string[] = [];
+    if (!this.checkValue(")")) {
+      do {
+        parameters.push(this.identifier().value as string);
+      } while (this.matchValue(","));
+    }
+    this.requireValue(")");
+    const body = this.parseBlock(["end"]);
+    this.requireWord("end");
+    return { kind: "component", ...this.location(start), name, parameters, body };
+  }
+
+  private parsePlace(start: Token): PlaceStatement {
+    this.advance();
+    const component = this.identifier().value as string;
+    const { arguments: args } = this.callArguments(component);
+    this.requireWord("as");
+    const name = this.identifier().value as string;
+    this.requireWord("at");
+    const x = this.expression(0, true);
+    const y = this.expression();
+    return { kind: "place", ...this.location(start), component, arguments: args, name, x, y };
   }
 
   private parseCallStatement(start: Token): Statement {
