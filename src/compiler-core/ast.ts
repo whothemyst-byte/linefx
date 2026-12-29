@@ -9,6 +9,7 @@ export interface Program {
 
 export type Statement =
   | CanvasStatement
+  | GradientStatement
   | FrameRateStatement
   | BackgroundStatement
   | SeedStatement
@@ -45,6 +46,22 @@ export interface CanvasStatement extends BaseStatement {
   kind: "canvas";
   width: Expression;
   height: Expression;
+}
+
+export interface GradientStop extends Location {
+  offset: Expression;
+  color: Expression;
+}
+
+export interface GradientStatement extends BaseStatement {
+  kind: "gradient";
+  name: string;
+  type: "linear" | "radial";
+  from?: { x: Expression; y: Expression };
+  to?: { x: Expression; y: Expression };
+  at?: { x: Expression; y: Expression };
+  radius?: Expression;
+  stops: GradientStop[];
 }
 
 export interface FrameRateStatement extends BaseStatement {

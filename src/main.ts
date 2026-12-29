@@ -18,6 +18,7 @@ import componentExample from "../examples/13-components.motif?raw";
 import moduleExample from "../examples/14-modules.motif?raw";
 import timeFrameExample from "../examples/15-time-frame.motif?raw";
 import inputExample from "../examples/16-input.motif?raw";
+import gradientExample from "../examples/17-gradients.motif?raw";
 import brandModule from "../examples/brand.motif?raw";
 
 const examples = [
@@ -37,6 +38,7 @@ const examples = [
   { title: "Modules and imports", tag: "MODULES", source: moduleExample },
   { title: "Time and frames", tag: "TIME", source: timeFrameExample },
   { title: "Mouse and keyboard", tag: "INPUT", source: inputExample },
+  { title: "Gradient sunset", tag: "COLOR", source: gradientExample },
 ];
 
 const app = document.querySelector<HTMLDivElement>("#app")!;
@@ -48,7 +50,7 @@ app.innerHTML = `
   </header>
   <main class="workbench">
     <aside class="library">
-      <div class="library-heading"><span class="eyebrow">YOUR MATERIALS</span><span class="library-count">16</span></div>
+      <div class="library-heading"><span class="eyebrow">YOUR MATERIALS</span><span class="library-count">17</span></div>
       <div class="library-title">Examples</div>
       <nav class="example-list" aria-label="Example programs"></nav>
       <div class="library-note"><span class="note-mark">↳</span><span>Every shape starts<br>as a few good lines.</span></div>

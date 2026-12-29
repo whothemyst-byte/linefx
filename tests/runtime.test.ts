@@ -3,10 +3,19 @@ import { describe, expect, it } from "vitest";
 import { compile } from "../src/compiler-api.js";
 import { execute } from "../src/runtime/canvas.js";
 
-function createCanvas(): { canvas: HTMLCanvasElement; calls: string[]; translations: Array<[number, number]>; arcRadii: number[] } {
+function createCanvas(): {
+  canvas: HTMLCanvasElement;
+  calls: string[];
+  translations: Array<[number, number]>;
+  arcRadii: number[];
+  gradients: Array<{ kind: "linear" | "radial"; values: number[] }>;
+  gradientStops: Array<[number, string]>;
+} {
   const calls: string[] = [];
   const translations: Array<[number, number]> = [];
   const arcRadii: number[] = [];
+  const gradients: Array<{ kind: "linear" | "radial"; values: number[] }> = [];
+  const gradientStops: Array<[number, string]> = [];
   const context = new Proxy({} as CanvasRenderingContext2D, {
     get(_target, key) {
       if (key === "translate") {
@@ -19,6 +28,28 @@ function createCanvas(): { canvas: HTMLCanvasElement; calls: string[]; translati
         return (_x: number, _y: number, radius: number) => {
           calls.push("arc");
           arcRadii.push(radius);
+        };
+      }
+      if (key === "createLinearGradient") {
+        return (x0: number, y0: number, x1: number, y1: number) => {
+          calls.push("createLinearGradient");
+          gradients.push({ kind: "linear", values: [x0, y0, x1, y1] });
+          return { addColorStop: (offset: number, color: string) => {
+            if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color) &&
+                !["coral", "gold", "ivory"].includes(color)) throw new Error("invalid color");
+            gradientStops.push([offset, color]);
+          } };
+        };
+      }
+      if (key === "createRadialGradient") {
+        return (x0: number, y0: number, r0: number, x1: number, y1: number, r1: number) => {
+          calls.push("createRadialGradient");
+          gradients.push({ kind: "radial", values: [x0, y0, r0, x1, y1, r1] });
+          return { addColorStop: (offset: number, color: string) => {
+            if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color) &&
+                !["coral", "gold", "ivory"].includes(color)) throw new Error("invalid color");
+            gradientStops.push([offset, color]);
+          } };
         };
       }
       if (typeof key === "string" && ["clearRect", "fillRect", "save", "restore", "rotate", "scale",
@@ -37,7 +68,7 @@ function createCanvas(): { canvas: HTMLCanvasElement; calls: string[]; translati
     height: 0,
     getContext: () => context,
   } as unknown as HTMLCanvasElement;
-  return { canvas, calls, translations, arcRadii };
+  return { canvas, calls, translations, arcRadii, gradients, gradientStops };
 }
 
 describe("canvas runtime and compiler", () => {
@@ -58,6 +89,38 @@ describe("canvas runtime and compiler", () => {
     expect(compiled.render(canvas, 0)).toBe(0);
     expect(calls).toContain("fillRect");
     expect(calls).toContain("arc");
+  });
+
+  it("creates named gradients, sorts stops, and maps normalized bounds to shapes", () => {
+    const source = [
+      "canvas 640 640",
+      "gradient sunset linear from 0 0 to 1 1 stop 1 gold stop 0 coral end",
+      "gradient glow radial at 0.5 0.5 radius 0.5 stop 0 ivory stop 1 coral end",
+      "circle sun at center size 240 fill sunset",
+      "rect glowBox at 100 100 width 100 height 50 stroke glow 2",
+    ].join("\n");
+    const { canvas, calls, gradients, gradientStops } = createCanvas();
+    compile(source).render(canvas);
+    expect(calls).toContain("createLinearGradient");
+    expect(calls).toContain("createRadialGradient");
+    expect(gradients[0]).toEqual({ kind: "linear", values: [-120, -120, 120, 120] });
+    expect(gradients[1]).toEqual({ kind: "radial", values: [0, 0, 0, 0, 0, 25] });
+    expect(gradientStops).toEqual([[0, "coral"], [1, "gold"], [0, "ivory"], [1, "coral"]]);
+  });
+
+  it("reports runtime gradient offset and color failures", () => {
+    const offset = compile([
+      "canvas 100 100", "let bad be -0.1",
+      "gradient badGradient linear from 0 0 to 1 1 stop bad coral stop 1 gold end",
+      "circle sun at center size 20 fill badGradient",
+    ].join("\n"));
+    expect(() => offset.render(createCanvas().canvas)).toThrow(/offset must be/);
+    const color = compile([
+      "canvas 100 100", 'let bad be "notAColor"',
+      "gradient badGradient linear from 0 0 to 1 1 stop 0 bad stop 1 gold end",
+      "circle sun at center size 20 fill badGradient",
+    ].join("\n"));
+    expect(() => color.render(createCanvas().canvas)).toThrow(/stop color/);
   });
 
   it("places components at local origins, prefixes local shapes, and transforms placement identities", () => {
@@ -353,7 +416,7 @@ describe("canvas runtime and compiler", () => {
 
   it("compiles and renders each documented example", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
-    expect(examples).toHaveLength(17);
+    expect(examples).toHaveLength(18);
     for (const example of examples) {
       if (example === "brand.motif" || example === "14-modules.motif") continue;
       const source = readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8");
@@ -365,7 +428,7 @@ describe("canvas runtime and compiler", () => {
   it("compiles and renders the thirteen programs embedded in SPEC.md", () => {
     const spec = readFileSync(new URL("../SPEC.md", import.meta.url), "utf8");
     const programs = [...spec.matchAll(/```motif\r?\n([\s\S]*?)\r?\n```/g)].map((match) => match[1]!);
-    expect(programs).toHaveLength(16);
+    expect(programs).toHaveLength(17);
     programs.forEach((source, index) => {
       if (source.trimStart().startsWith("export {")) return;
       const { canvas } = createCanvas();

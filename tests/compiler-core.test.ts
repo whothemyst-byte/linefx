@@ -71,6 +71,17 @@ describe("portable compiler core", () => {
     expect(compiled.javascript).toContain("function renderMotif");
   });
 
+  it("links exported gradient resources across modules", () => {
+    const entry = [
+      "canvas 100 100",
+      'import { sunset } from "./brand.motif"',
+      "circle sun at center size 20 fill sunset",
+    ].join("\n");
+    const brand = "gradient sunset linear from 0 0 to 1 1 stop 0 coral stop 1 gold end\nexport { sunset }";
+    const compiled = compileProject(entry, "entry.motif", { "brand.motif": brand });
+    expect(compiled.program.statements.some((statement) => statement.kind === "gradient")).toBe(true);
+  });
+
   it("rejects duplicate exports, missing exports, cycles, remote URLs, and root escapes", () => {
     const duplicate = 'let palette be coral\nexport { palette }\nexport { palette }';
     expect(() => compileProject(duplicate, "brand.motif", {})).toThrow(MotifError);

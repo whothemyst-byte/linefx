@@ -90,6 +90,24 @@ describe("semantic checks", () => {
     expect(check(parse('canvas 100 100\nbackground "#nothex"'))[0]?.message).toContain("3- or 6-digit hex");
   });
 
+  it("validates gradient resources, offsets, colors, and normalized coordinates", () => {
+    const source = [
+      "canvas 100 100",
+      "gradient sunset linear from 0 0 to 1 1 stop 1 gold stop 0 coral end",
+      "circle sun at center size 20 fill sunset",
+    ].join("\n");
+    expect(check(parse(source))).toEqual([]);
+    expect(check(parse(source.replace("stop 1 gold", "stop 2 gold")))[0]?.code).toBe("MOTIF-S036");
+    expect(check(parse(source.replace("stop 1 gold", 'stop 1 "nothex"')))[0]?.code).toBe("MOTIF-S037");
+    expect(check(parse(source.replace("to 1 1", "to 2 1")))[0]?.code).toBe("MOTIF-S038");
+    const duplicate = [
+      "canvas 100 100",
+      "gradient sunset linear from 0 0 to 1 1 stop 0 coral stop 1 gold end",
+      "gradient sunset radial at 0.5 0.5 radius 0.5 stop 0 ivory stop 1 coral end",
+    ].join("\n");
+    expect(check(parse(duplicate))[0]?.code).toBe("MOTIF-S034");
+  });
+
   it("keeps block variables local and does not capture globals in functions", () => {
     const blockLocal = check(parse([
       "canvas 100 100",

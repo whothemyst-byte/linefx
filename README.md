@@ -222,6 +222,23 @@ is the placement origin. Parameters are ordinary Motif values. Each placement
 gets a unique identity; `hero` and `second` can be transformed separately.
 Component body shape names are local and prefixed per placement.
 
+### Reuse gradients
+
+Named linear and radial gradients can be used by `fill` or `stroke`. The
+exact linear form is:
+
+```motif
+canvas 640 640
+gradient sunset linear from 0 0 to 1 1 stop 0 coral stop 1 gold end
+circle sun at center size 240 fill sunset
+```
+
+Radial gradients use `gradient name radial at cx cy radius r`. Coordinates
+and radius are normalized local values from 0 to 1. They map to the current
+shape bounds, so the same gradient can be reused on different-sized shapes.
+Stops are normalized into ascending offset order; offsets must be finite
+from 0 to 1, and invalid stop colors produce diagnostics.
+
 ### 8. Animate and transform
 
 Animation targets a named shape and one numeric property: `x`, `y`, `size`,

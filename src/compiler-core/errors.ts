@@ -40,6 +40,11 @@ export const diagnosticCodes = {
   multipleFrameRates: "MOTIF-S031",
   invalidFrameRate: "MOTIF-S032",
   readOnlyTimeFrame: "MOTIF-S033",
+  duplicateGradient: "MOTIF-S034",
+  unknownGradient: "MOTIF-S035",
+  invalidGradientOffset: "MOTIF-S036",
+  invalidGradientColor: "MOTIF-S037",
+  invalidGradientCoordinate: "MOTIF-S038",
   runtimeInstructionBudget: "MOTIF-R001",
   runtimeNumberType: "MOTIF-R002",
   runtimeNonFinite: "MOTIF-R003",
@@ -56,6 +61,9 @@ export const diagnosticCodes = {
   runtimeDataBudget: "MOTIF-R014",
   runtimeMissingField: "MOTIF-R015",
   runtimeRecordTarget: "MOTIF-R016",
+  runtimeInvalidGradientOffset: "MOTIF-R017",
+  runtimeInvalidGradientColor: "MOTIF-R018",
+  runtimeInvalidGradientCoordinate: "MOTIF-R019",
 } as const;
 
 export type DiagnosticCode = typeof diagnosticCodes[keyof typeof diagnosticCodes];

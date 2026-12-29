@@ -30,8 +30,8 @@ interface DrawShape {
   height?: number;
   points?: Array<[number, number]>;
   text?: string;
-  color: string;
-  strokeColor?: string;
+  color: string | object;
+  strokeColor?: string | object;
   strokeWidth: number;
   opacity: number;
   rotation: number;
@@ -60,6 +60,10 @@ export function execute(
 ): number {
   const inputSnapshot = input ?? NEUTRAL_INPUT_SNAPSHOT;
   const program = "format" in source ? source.ast : source;
+  const gradients = new Map<string, Extract<Statement, { kind: "gradient" }>>();
+  for (const statement of program.statements) {
+    if (statement.kind === "gradient") gradients.set(statement.name, statement);
+  }
   const frameRateSetup = program.statements.find(
     (statement): statement is Extract<Statement, { kind: "frameRate" }> => statement.kind === "frameRate",
   );
@@ -431,6 +435,8 @@ export function execute(
     switch (statement.kind) {
       case "canvas":
         return 0;
+      case "gradient":
+        return 0;
       case "frameRate":
         return 0;
       case "background":
@@ -763,8 +769,8 @@ export function execute(
     ctx.translate(shape.x, shape.y);
     ctx.rotate(shape.rotation * Math.PI / 180);
     ctx.scale(shape.scale, shape.scale);
-    ctx.fillStyle = shape.color;
-    ctx.strokeStyle = shape.strokeColor ?? shape.color;
+    ctx.fillStyle = resolvePaint(ctx, shape, shape.color);
+    ctx.strokeStyle = shape.strokeColor ? resolvePaint(ctx, shape, shape.strokeColor) : shape.color;
     ctx.lineWidth = shape.strokeWidth;
     ctx.beginPath();
     if (shape.kind === "circle") {
@@ -795,5 +801,73 @@ export function execute(
       if (shape.strokeColor) ctx.strokeText(shape.text!, 0, 0);
     }
     ctx.restore();
+  }
+
+  function bounds(ctx: Canvas2DContext, shape: DrawShape): { minX: number; minY: number; maxX: number; maxY: number } {
+    if (shape.kind === "circle") {
+      const radius = Math.max(0, shape.size! / 2);
+      return { minX: -radius, minY: -radius, maxX: radius, maxY: radius };
+    }
+    if (shape.kind === "rect") {
+      return { minX: -shape.width! / 2, minY: -shape.height! / 2,
+        maxX: shape.width! / 2, maxY: shape.height! / 2 };
+    }
+    if (shape.kind === "line") {
+      const x = shape.x2! - shape.x;
+      const y = shape.y2! - shape.y;
+      return { minX: Math.min(0, x), minY: Math.min(0, y), maxX: Math.max(0, x), maxY: Math.max(0, y) };
+    }
+    if (shape.kind === "polygon") {
+      const xs = shape.points!.map(([x]) => x);
+      const ys = shape.points!.map(([, y]) => y);
+      return { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) };
+    }
+    const width = ctx.measureText?.(shape.text!)?.width ?? shape.text!.length * shape.size! * 0.6;
+    return { minX: -width / 2, minY: -shape.size! / 2, maxX: width / 2, maxY: shape.size! / 2 };
+  }
+
+  function resolvePaint(ctx: Canvas2DContext, shape: DrawShape, paint: string | object): string | object {
+    if (typeof paint !== "string") return paint;
+    const definition = gradients.get(paint);
+    if (!definition) return paint;
+    const box = bounds(ctx, shape);
+    const width = box.maxX - box.minX;
+    const height = box.maxY - box.minY;
+    const mapX = (value: number): number => box.minX + value * width;
+    const mapY = (value: number): number => box.minY + value * height;
+    const normalized = (value: Value, node: { line: number; column: number }, label: string): number => {
+      const result = number(value, node, label);
+      if (!Number.isFinite(result) || result < 0 || result > 1) {
+        fail(node, `${label} must be a finite number from 0 to 1.`, "Use a normalized value from 0 to 1.", "MOTIF-R019");
+      }
+      return result;
+    };
+    const canvasGradient = definition.type === "linear"
+      ? ctx.createLinearGradient(
+          mapX(normalized(expression(definition.from!.x), definition.from!.x, "Gradient X")),
+          mapY(normalized(expression(definition.from!.y), definition.from!.y, "Gradient Y")),
+          mapX(normalized(expression(definition.to!.x), definition.to!.x, "Gradient X")),
+          mapY(normalized(expression(definition.to!.y), definition.to!.y, "Gradient Y")))
+      : (() => {
+          const cx = mapX(normalized(expression(definition.at!.x), definition.at!.x, "Gradient X"));
+          const cy = mapY(normalized(expression(definition.at!.y), definition.at!.y, "Gradient Y"));
+          const radius = normalized(expression(definition.radius!), definition.radius!, "Gradient radius");
+          return ctx.createRadialGradient(cx, cy, 0, cx, cy, radius * Math.min(width, height));
+        })();
+    const stops = definition.stops.map((stop) => {
+      const offset = number(expression(stop.offset), stop.offset, "Gradient stop offset");
+      if (!Number.isFinite(offset) || offset < 0 || offset > 1) {
+        fail(stop.offset, "A gradient stop offset must be a finite number from 0 to 1.", "Use an offset such as 0, 0.5, or 1.", "MOTIF-R017");
+      }
+      return { offset, color: String(expression(stop.color)) };
+    }).sort((a, b) => a.offset - b.offset);
+    for (const stop of stops) {
+      try {
+        canvasGradient.addColorStop(stop.offset, stop.color);
+      } catch {
+        fail(definition, `The gradient stop color "${stop.color}" isn't a valid canvas color.`, "Use a named color or a quoted 3- or 6-digit hex color.", "MOTIF-R018");
+      }
+    }
+    return canvasGradient;
   }
 }

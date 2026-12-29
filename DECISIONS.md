@@ -49,8 +49,8 @@
 
 - `PHASE-1-PROPOSALS.md` contains recommendations for the ten requested
   language additions. They remain proposals, not accepted grammar or runtime
-  behavior; no feature implementation should start until its proposal is
-  approved.
+  behavior, except the gradients proposal was approved and implemented as
+  named linear/radial resources with normalized local coordinates.
 - Recommended 1.x promise: patch releases fix defects, minor releases add
   compatible syntax/API, and breaking changes require 2.0. Existing valid
   post-Phase-0 programs remain compatible throughout 1.x, except for
@@ -180,3 +180,19 @@
   canvas pixels. Pause detaches listeners and resets the snapshot.
 - Input expressions expose only the documented mouse/key snapshot. Programs
   cannot register listeners or read arbitrary window/device state.
+
+## Phase 3 gradients
+
+- Named `gradient name linear from x y to x y ... end` and
+  `gradient name radial at cx cy radius r ... end` resources are accepted.
+- Linear/radial coordinates and radial radius are normalized local values from
+  0 to 1. Local coordinates map to the current shape bounds, and radial radius
+  is relative to the smaller shape dimension.
+- Stops are source-ordered in the AST but rendered in ascending offset order.
+  Duplicate offsets retain source order and the last Canvas `addColorStop`
+  value wins deterministically. Offsets must be finite 0..1.
+- Invalid offset literals, coordinates, and stop colors are semantic
+  diagnostics. Variable-derived invalid offsets/colors/coordinates report
+  runtime diagnostics.
+- Gradients resolve in fill/stroke paint, including line stroke and text
+  fill/stroke. Shape bounds are local to each shape instance.

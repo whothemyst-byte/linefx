@@ -6,7 +6,7 @@ import { MotifError } from "../src/compiler-core/errors.js";
 describe("parse", () => {
   it("parses all documented programs", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
-    expect(examples).toHaveLength(17);
+    expect(examples).toHaveLength(18);
     for (const example of examples) {
       expect(() => parse(readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8")), example).not.toThrow();
     }
@@ -25,6 +25,27 @@ describe("parse", () => {
 
     expect(program.statements[3]).toMatchObject({
       kind: "animate", duration: { kind: "frame", value: 24 },
+    });
+  });
+
+  it("parses named linear and radial gradients with ordered stops", () => {
+    const program = parse([
+      "canvas 100 100",
+      "gradient sunset linear from 0 0 to 1 1 stop 1 gold stop 0 coral end",
+      "gradient glow radial at 0.5 0.5 radius 0.5 stop 0 ivory stop 1 coral end",
+      "circle sun at center size 240 fill sunset",
+    ].join("\n"));
+    expect(program.statements[1]).toMatchObject({
+      kind: "gradient", name: "sunset", type: "linear",
+      from: { x: { value: 0 }, y: { value: 0 } },
+      to: { x: { value: 1 }, y: { value: 1 } },
+      stops: [{ offset: { value: 1 }, color: { name: "gold" } }, { offset: { value: 0 }, color: { name: "coral" } }],
+    });
+    expect(program.statements[2]).toMatchObject({
+      kind: "gradient", name: "glow", type: "radial",
+      at: { x: { value: 0.5 }, y: { value: 0.5 } },
+      radius: { value: 0.5 },
+      stops: [{ offset: { value: 0 } }, { offset: { value: 1 } }],
     });
   });
 

@@ -92,6 +92,8 @@ export class Parser {
         this.advance();
         return { kind: "canvas", ...this.location(start), width: this.expression(), height: this.expression() };
       }
+      case "gradient":
+        return this.parseGradient(start);
       case "frame":
         this.advance();
         this.requireWord("rate");
@@ -167,6 +169,49 @@ export class Parser {
     this.requireWord("size");
     const size = this.expression();
     return { kind: "circle", ...this.location(start), name, position, size, style: this.style() };
+  }
+
+  private parseGradient(start: Token): Statement {
+    this.advance();
+    const name = this.identifier().value as string;
+    if (this.checkKind("newline")) this.skipNewlines();
+    const type = this.matchWord("linear") ? "linear" : this.matchWord("radial") ? "radial" : undefined;
+    if (!type) this.fail(this.peek(), 'Expected "linear" or "radial" after the gradient name.', 'Use gradient name linear ... or gradient name radial ...');
+    let from: { x: Expression; y: Expression } | undefined;
+    let to: { x: Expression; y: Expression } | undefined;
+    let at: { x: Expression; y: Expression } | undefined;
+    let radius: Expression | undefined;
+    if (type === "linear") {
+      this.requireWord("from");
+      const x = this.expression(0, true);
+      const y = this.expression();
+      from = { x, y };
+      this.requireWord("to");
+      const x2 = this.expression(0, true);
+      const y2 = this.expression();
+      to = { x: x2, y: y2 };
+    } else {
+      this.requireWord("at");
+      const x = this.expression(0, true);
+      const y = this.expression();
+      at = { x, y };
+      this.requireWord("radius");
+      radius = this.expression();
+    }
+    const stops: Array<{ offset: Expression; color: Expression; line: number; column: number }> = [];
+    if (this.checkKind("newline")) this.skipNewlines();
+    while (!this.isAtEnd() && !this.isWord("end")) {
+      const stop = this.peek();
+      this.requireWord("stop");
+      const offset = this.expression();
+      const color = this.expression();
+      stops.push({ offset, color, ...this.location(stop) });
+      if (this.checkKind("newline")) this.skipNewlines();
+    }
+    this.requireWord("end");
+    return { kind: "gradient", ...this.location(start), name, type,
+      ...(from ? { from } : {}), ...(to ? { to } : {}),
+      ...(at ? { at } : {}), ...(radius ? { radius } : {}), stops };
   }
 
   private parseSet(start: Token): Statement {

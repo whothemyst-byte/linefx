@@ -19,6 +19,7 @@ const builtins = new Map([
 export function check(program: Program): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
   const functions = new Map<string, FunctionStatement>();
+  const gradients = new Map<string, Extract<Statement, { kind: "gradient" }>>();
   const shapes = new Map<string, Statement>();
   const components = new Map<string, Extract<Statement, { kind: "component" }>>();
   const placements = new Set<string>();
@@ -45,6 +46,13 @@ export function check(program: Program): Diagnostic[] {
           report(statement, `The component "${statement.name}" is defined more than once.`, "Give each component a unique name.", diagnosticCodes.duplicateComponent);
         } else {
           components.set(statement.name, statement);
+        }
+      }
+      if (statement.kind === "gradient") {
+        if (gradients.has(statement.name)) {
+          report(statement, `The gradient "${statement.name}" is defined more than once.`, "Give each gradient a unique name.", diagnosticCodes.duplicateGradient);
+        } else {
+          gradients.set(statement.name, statement);
         }
       }
       if (isShape(statement)) {
@@ -124,6 +132,7 @@ export function check(program: Program): Diagnostic[] {
     scope: Set<string>,
     allowColor = false,
     allowTimeFrame = false,
+    allowGradient = false,
   ): void => {
     switch (expression.kind) {
       case "literal":
@@ -141,6 +150,7 @@ export function check(program: Program): Diagnostic[] {
         if (allowTimeFrame && (expression.name.toLowerCase() === "time" ||
             expression.name.toLowerCase() === "frame")) return;
         if (scope.has(expression.name)) return;
+        if (allowGradient && gradients.has(expression.name)) return;
         if (allowColor && namedColors.has(expression.name.toLowerCase())) return;
         if (allowColor) {
           report(expression, `I don't recognize "${expression.name}" as a named color.`, "Use a standard CSS color name, a hex color, or a variable containing a color.", diagnosticCodes.unknownColor);
@@ -149,11 +159,11 @@ export function check(program: Program): Diagnostic[] {
         report(expression, `I can't find a variable named "${expression.name}".`, `Declare it first with "let ${expression.name} be ...", or check the spelling.`, diagnosticCodes.unknownVariable);
         return;
       case "unary":
-        checkExpression(expression.operand, scope, allowColor, allowTimeFrame);
+        checkExpression(expression.operand, scope, allowColor, allowTimeFrame, allowGradient);
         return;
       case "binary":
-        checkExpression(expression.left, scope, allowColor, allowTimeFrame);
-        checkExpression(expression.right, scope, allowColor, allowTimeFrame);
+        checkExpression(expression.left, scope, allowColor, allowTimeFrame, allowGradient);
+        checkExpression(expression.right, scope, allowColor, allowTimeFrame, allowGradient);
         return;
       case "call": {
         const builtin = builtins.get(expression.name.toLowerCase());
@@ -165,27 +175,27 @@ export function check(program: Program): Diagnostic[] {
         } else if (fn && expression.arguments.length !== fn.parameters.length) {
           report(expression, `"${expression.name}" expects ${fn.parameters.length} argument${fn.parameters.length === 1 ? "" : "s"}, but got ${expression.arguments.length}.`, `Pass ${fn.parameters.length} value${fn.parameters.length === 1 ? "" : "s"} when calling "${expression.name}".`, diagnosticCodes.functionArity);
         }
-        for (const argument of expression.arguments) checkExpression(argument, scope, allowColor, allowTimeFrame);
+        for (const argument of expression.arguments) checkExpression(argument, scope, allowColor, allowTimeFrame, allowGradient);
         return;
       }
       case "list":
         for (const element of expression.elements) {
           if (element.kind === "identifier" && namedColors.has(element.name.toLowerCase())) continue;
-          checkExpression(element, scope, allowColor, allowTimeFrame);
+          checkExpression(element, scope, allowColor, allowTimeFrame, allowGradient);
         }
         return;
       case "index":
-        checkExpression(expression.target, scope, allowColor, allowTimeFrame);
-        checkExpression(expression.index, scope, allowColor, allowTimeFrame);
+        checkExpression(expression.target, scope, allowColor, allowTimeFrame, allowGradient);
+        checkExpression(expression.index, scope, allowColor, allowTimeFrame, allowGradient);
         return;
       case "record":
         for (const field of expression.fields) {
           if (field.value.kind === "identifier" && namedColors.has(field.value.name.toLowerCase())) continue;
-          checkExpression(field.value, scope, allowColor, allowTimeFrame);
+          checkExpression(field.value, scope, allowColor, allowTimeFrame, allowGradient);
         }
         return;
       case "field":
-        checkExpression(expression.target, scope, allowColor, allowTimeFrame);
+        checkExpression(expression.target, scope, allowColor, allowTimeFrame, allowGradient);
         return;
     }
   };
@@ -200,8 +210,8 @@ export function check(program: Program): Diagnostic[] {
     style: { color?: Expression; strokeColor?: Expression; strokeWidth?: Expression; opacity?: Expression },
     scope: Set<string>,
   ): void => {
-    if (style.color) checkExpression(style.color, scope, true);
-    if (style.strokeColor) checkExpression(style.strokeColor, scope, true);
+    if (style.color) checkExpression(style.color, scope, true, false, true);
+    if (style.strokeColor) checkExpression(style.strokeColor, scope, true, false, true);
     if (style.strokeWidth) checkExpression(style.strokeWidth, scope);
     if (style.opacity) checkExpression(style.opacity, scope);
   };
@@ -220,6 +230,8 @@ export function check(program: Program): Diagnostic[] {
         case "canvas":
           checkExpression(statement.width, scope);
           checkExpression(statement.height, scope);
+          break;
+        case "gradient":
           break;
         case "frameRate":
           if (statements !== program.statements) {
@@ -429,7 +441,49 @@ export function check(program: Program): Diagnostic[] {
     }
   };
 
-  checkStatements(program.statements, new Set(), false);
+  const topScope = new Set<string>();
+  for (const statement of program.statements) {
+    if (statement.kind === "let") topScope.add(statement.name);
+  }
+  const checkNormalized = (expression: Expression, label: string): void => {
+    checkExpression(expression, topScope);
+    if (expression.kind === "literal" && (typeof expression.value !== "number" ||
+        !Number.isFinite(expression.value) || expression.value < 0 || expression.value > 1)) {
+      report(expression, `${label} must be a finite number from 0 to 1.`, "Use a normalized value from 0 to 1.", diagnosticCodes.invalidGradientCoordinate);
+    }
+  };
+  for (const statement of program.statements) {
+    if (statement.kind === "gradient") {
+      if (statement.type === "linear") {
+        checkNormalized(statement.from!.x, "Gradient X coordinate");
+        checkNormalized(statement.from!.y, "Gradient Y coordinate");
+        checkNormalized(statement.to!.x, "Gradient X coordinate");
+        checkNormalized(statement.to!.y, "Gradient Y coordinate");
+      } else {
+        checkNormalized(statement.at!.x, "Gradient X coordinate");
+        checkNormalized(statement.at!.y, "Gradient Y coordinate");
+        checkNormalized(statement.radius!, "Gradient radius");
+      }
+      const scope = new Set(topScope);
+      for (const stop of statement.stops) {
+        checkExpression(stop.offset, scope);
+        if (stop.offset.kind === "literal" && (typeof stop.offset.value !== "number" ||
+            !Number.isFinite(stop.offset.value) || stop.offset.value < 0 || stop.offset.value > 1)) {
+          report(stop.offset, "A gradient stop offset must be a finite number from 0 to 1.", "Use an offset such as 0, 0.5, or 1.", diagnosticCodes.invalidGradientOffset);
+        }
+        if (stop.color.kind === "literal" && (typeof stop.color.value !== "string" ||
+            !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(stop.color.value))) {
+          report(stop.color, "A gradient stop color must be a named color or a 3- or 6-digit hex value.", "Use a named color or a quoted hex value.", diagnosticCodes.invalidGradientColor);
+        } else if (stop.color.kind === "identifier" && !scope.has(stop.color.name) &&
+            !namedColors.has(stop.color.name.toLowerCase())) {
+          report(stop.color, `I don't recognize "${stop.color.name}" as a gradient stop color.`, "Use a standard CSS color name, a hex color, or a variable containing a color.", diagnosticCodes.invalidGradientColor);
+        } else {
+          checkExpression(stop.color, scope, true);
+        }
+      }
+    }
+  }
+  checkStatements(program.statements, topScope, false);
   for (const component of components.values()) {
     const parameterNames = new Set<string>();
     for (const parameter of component.parameters) {

@@ -13,11 +13,16 @@ The grammar below uses `newline` as a statement separator. Blocks end with
 ```ebnf
 program       = { statement, newline } ;
 block         = newline, { statement, newline } ;
-statement     = canvas | background | seed | let | set | add | shape | transform
+statement     = canvas | gradient | background | seed | let | set | add | shape | transform
               | frame-rate | animate | sequence | parallel | loop | group | if
               | repeat | for | function | call | return | component | place
               | import | export ;
 canvas        = "canvas", expression, expression ;
+gradient      = "gradient", name, ("linear", "from", expression, expression,
+                "to", expression, expression
+              | "radial", "at", expression, expression, "radius", expression),
+                stop, {stop}, "end" ;
+stop          = "stop", expression, color ;
 frame-rate    = "frame", "rate", expression ;
 background    = "background", color ;
 seed          = "seed", expression ;
@@ -363,3 +368,22 @@ adapter listens only while the preview is active. Core rendering accepts an
 explicit input snapshot; Node and standalone rendering use a neutral snapshot
 (mouse at 0/0, no keys down) unless a caller supplies one. A program cannot
 register listeners or read arbitrary window state.
+
+### 16. Named gradients
+
+```motif
+canvas 640 640
+gradient sunset linear from 0 0 to 1 1 stop 0 coral stop 1 gold end
+gradient glow radial at 0.5 0.5 radius 0.5 stop 0 ivory stop 1 coral end
+circle sun at center size 240 fill sunset
+rect glowBox at 100 100 width 100 height 50 stroke glow 2
+```
+
+Linear gradients use `from x y to x y`. Radial gradients use
+`radial at cx cy radius r`. Coordinates and radius are normalized local
+values from 0 to 1. A local coordinate 0 maps to the shape bounds' start,
+1 maps to its end, and a radial radius is relative to the smaller shape
+dimension. Coordinates are local to each shape, so a named gradient can be
+reused on different-sized shapes. Stops are added in ascending offset order;
+source stop order does not affect rendering. Offsets must be finite values
+from 0 to 1. Invalid offsets and stop colors produce diagnostics.
