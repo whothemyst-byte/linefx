@@ -35,6 +35,7 @@ Run the tests and make a production build:
 ```sh
 npm test
 npm run build
+npm run golden
 ```
 
 Start a new Motif program from the CLI:
@@ -51,6 +52,20 @@ CI also runs the compiler and mock-canvas frame budgets in [`BENCHMARKS.md`](BEN
 
 ```sh
 npm run benchmark
+```
+
+The Chromium golden-image suite renders two fixed 320×320 Motif programs at
+1250 ms and compares their actual canvas pixels with checked-in baselines:
+
+```sh
+npx playwright install chromium
+npm run golden
+```
+
+Update baselines only after reviewing an intentional visual change:
+
+```sh
+npx playwright test tests/golden.spec.ts --update-snapshots
 ```
 
 The playground is written to `dist/`. The compiled Node CLI is written to
@@ -512,6 +527,7 @@ Remote URLs, root escapes, SVG, and unsupported formats are rejected.
 | `npm run dev` | Start the local playground |
 | `npm test` | Run lexer, parser, semantic, runtime, example, and CLI helper tests |
 | `npm run build` | Type-check, compile the CLI, and build the playground |
+| `npm run golden` | Compare Chromium canvas pixels with checked-in baselines |
 | `npm run build:cli` | Compile only the CLI |
 | `npm run motif -- check file.motif` | Validate a program |
 | `npm run motif -- build file.motif` | Write a standalone HTML animation |

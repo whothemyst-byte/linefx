@@ -154,6 +154,11 @@
   only after the safety harness is stable.
 - Golden-image tests compare deterministic canvas output at fixed times and
   sizes; failures require an intentional visual baseline update.
+- Phase 5 uses Playwright Chromium to render generated Motif JavaScript into
+  a real 320×320 canvas at a fixed 1250 ms time and compare canvas screenshots
+  with checked-in baselines. The suite has two cases: shapes/gradients/
+  animation and paths/curves. Baseline updates require a reviewed intentional
+  visual change. CI installs Chromium and runs `npm run golden`.
 - Fuzz runs are bounded by input size, iterations, and execution time. A fuzz
   failure must reproduce with a minimal source sample and a regression test.
 - Cross-browser CI covers Chromium, Firefox, and WebKit where browser
