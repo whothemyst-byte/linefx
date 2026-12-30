@@ -7,7 +7,8 @@
     "motif": "dist-cli/tools/cli.js"
   },
   "scripts": {
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run --passWithNoTests --pool=forks --maxWorkers=1 --exclude tests/dev-preview.test.ts",
+    "test:dev-preview": "vitest run tests/dev-preview.test.ts",
     "fuzz": "vitest run tests/untrusted-fuzz.test.ts",
     "benchmark": "vitest run tests/benchmarks.test.ts",
     "golden": "playwright test tests/golden.spec.ts --project=Chromium",

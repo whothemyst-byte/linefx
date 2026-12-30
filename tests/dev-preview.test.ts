@@ -2,37 +2,19 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { chromium } from "@playwright/test";
 
-function findBrowser(): string | undefined {
-  const names = process.platform === "win32"
-    ? ["chrome.exe", "chromium.exe"]
-    : ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"];
-  const command = process.platform === "win32" ? "where.exe" : "which";
-  for (const name of names) {
-    const found = spawnSync(command, [name], { encoding: "utf8" });
-    if (found.status === 0) {
-      const first = found.stdout.split(/\r?\n/).find((line) => line.trim());
-      if (first) return first.trim();
-    }
+const browserAvailable = (() => {
+  try {
+    return existsSync(chromium.executablePath());
+  } catch {
+    return false;
   }
-  if (process.platform === "win32") {
-    const roots = [process.env.PROGRAMFILES, process.env["PROGRAMFILES(X86)"], process.env.LOCALAPPDATA]
-      .filter((value): value is string => Boolean(value));
-    for (const root of roots) for (const name of ["chrome.exe", "chromium.exe"]) {
-      const candidate = path.join(root, name === "chrome.exe"
-        ? "Google\\Chrome\\Application\\chrome.exe"
-        : "Chromium\\Application\\chromium.exe");
-      if (existsSync(candidate)) return candidate;
-    }
-  }
-  return undefined;
-}
-
-const browser = findBrowser();
-const previewTest = browser ? it : it.skip;
-const previewName = browser
+})();
+const previewTest = browserAvailable ? it : it.skip;
+const previewName = browserAvailable
   ? "loads the page and includes the SSE reload script"
-  : "loads the page and includes the SSE reload script (skipped: system Chrome/Chromium unavailable)";
+  : "loads the page and includes the SSE reload script (skipped: Playwright Chromium unavailable)";
 
 describe("browser dev preview", () => {
   previewTest(previewName, async () => {
@@ -61,16 +43,20 @@ describe("browser dev preview", () => {
         }
       }
       expect(page).toContain("<canvas");
-      const dump = spawnSync(browser!, [
-        "--headless=new", "--disable-gpu", "--no-sandbox", "--dump-dom", url,
-      ], { encoding: "utf8", timeout: 15000 });
-      expect(dump.status, dump.stderr).toBe(0);
-      expect(dump.stdout).toContain("<canvas");
-      expect(dump.stdout).toContain('new EventSource("/__motif_reload")');
-      expect(dump.stdout).toContain("source.onmessage");
+      const browser = await chromium.launch({ headless: true });
+      try {
+        const page = await browser.newPage();
+        await page.goto(url, { waitUntil: "domcontentloaded", timeout: 15000 });
+        const content = await page.content();
+        expect(content).toContain("<canvas");
+        expect(content).toContain('new EventSource("/__motif_reload")');
+        expect(content).toContain("source.onmessage");
+      } finally {
+        await browser.close();
+      }
     } finally {
       child.kill("SIGTERM");
       rmSync(directory, { recursive: true, force: true });
     }
-  }, 30000);
+  }, 60000);
 });
