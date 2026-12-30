@@ -110,7 +110,12 @@
   diagnostics, and provides hover, completion, document symbols, and
   formatting. It deliberately has no runtime dependency and no general
   workspace/project index; completion is keyword/built-in focused and
-  document symbols come from the compiler AST.
+  document symbols come from the compiler AST. Open-document declarations and
+  workspace symbols are added to completion; workspace folders supplied by
+  `initialize` are indexed for `.motif` files using Node filesystem APIs,
+  symlink traversal is skipped, and reads remain beneath each workspace root.
+  Semantic tokens use a static legend for keywords, built-ins, numbers,
+  colors, strings, and comments.
 - The VS Code extension uses the VS Code API directly rather than
   `vscode-languageclient`, keeping the extension dependency-free. It launches
   the workspace `dist-cli/tools/lsp.js` when present and otherwise uses a

@@ -97,9 +97,12 @@ The dev server listens on `127.0.0.1:3000` by default, rebuilds on `.motif`
 and supported raster asset changes, and reloads the browser through SSE.
 It serves a standalone HTML preview with no runtime dependencies.
 
-The Node LSP server provides diagnostics, hover, completion, document
-symbols, and formatting. It uses Node built-ins and the existing compiler
-core; no runtime package dependency is required:
+The Node LSP server provides diagnostics, hover, completion, workspace
+symbols, semantic tokens, document symbols, and formatting. Completion
+includes open-document declarations and workspace symbols. Workspace folders
+from `initialize` are indexed for `.motif` files with workspace-root safety.
+It uses Node built-ins and the existing compiler core; no runtime package
+dependency is required:
 
 ```sh
 npm run build:cli
@@ -109,7 +112,8 @@ node dist-cli/tools/lsp.js
 The VS Code extension under `extensions/vscode` launches the workspace
 `dist-cli/tools/lsp.js` when available, then falls back to its bundled
 `server/dist-cli` copy. It contributes Motif syntax highlighting, snippets,
-and LSP-backed editor features. Run `npm run build:server` inside the
+and LSP-backed editor features, including semantic highlighting and
+multi-workspace-folder initialization. Run `npm run build:server` inside the
 extension directory after building the repository to refresh the bundled
 server.
 

@@ -1,6 +1,9 @@
 import { compileSource } from "../compiler-core/index.js";
 import type { Program, Statement } from "../compiler-core/ast.js";
 import { formatMotif } from "../cli/formatter.js";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type Handler = (request: Record<string, Json>) => unknown | Promise<unknown>;
@@ -16,6 +19,13 @@ const builtins = [
   "sin", "cos", "tan", "sqrt", "abs", "floor", "ceil", "round", "min", "max",
   "random", "noise", "clamp", "lerp", "map", "length", "push", "pop",
 ];
+const semanticTokenTypes = ["keyword", "builtin", "number", "color", "string", "comment"];
+const semanticTokenLegend = { tokenTypes: semanticTokenTypes, tokenModifiers: [] };
+const keywordSet = new Set(keywords);
+const builtinSet = new Set(builtins);
+const namedColors = new Set(
+  "aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen transparent".split(" "),
+);
 const hoverDocs: Record<string, string> = {
   canvas: "Declare the canvas width and height.",
   background: "Set the canvas background color.",
@@ -44,6 +54,104 @@ const diagnostic = (code: string, line: number, column: number, message: string,
 const symbolKind = (kind: string): number =>
   kind === "function" ? 12 : kind === "component" ? 5 : kind === "group" ? 19 :
     kind === "let" ? 13 : kind === "gradient" ? 14 : 13;
+
+type LocalSymbol = { name: string; kind: string; line: number; start: number };
+
+const declarationKind = (kind: string): string =>
+  kind === "shape" ? "shape" : kind;
+
+const extractLocalSymbols = (source: string): LocalSymbol[] => {
+  const output: LocalSymbol[] = [];
+  const add = (name: string, kind: string, line: number, start: number): void => {
+    if (/^(?:canvas|background|seed|let|set|add|circle|rect|line|polygon|path|text|image|move|rotate|scale|animate|sequence|parallel|loop|group|if|else|repeat|for|function|call|return|component|place|import|export|gradient|frame|rate|end|forever|times|at|size|from|to|be|with|linear|radial)$/.test(name)) return;
+    output.push({ name, kind: declarationKind(kind), line, start });
+  };
+  const lines = source.split(/\r?\n/);
+  lines.forEach((text, line) => {
+    const shape = /^\s*(circle|rect|line|polygon|path|text|image)\s+([A-Za-z_][A-Za-z0-9_]*)\b/.exec(text);
+    if (shape && !/^\s*(circle|rect|line|polygon|path|text|image)\s+(?:at|size|from|to|fill|stroke|color)\b/.test(text))
+      add(shape[2], "shape", line, text.indexOf(shape[2], shape.index + shape[0].length - shape[2].length));
+    const letMatch = /^\s*let\s+([A-Za-z_][A-Za-z0-9_]*)\s+be\b/.exec(text);
+    if (letMatch) add(letMatch[1], "let", line, text.indexOf(letMatch[1]));
+    const functionMatch = /^\s*function\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(text);
+    if (functionMatch) add(functionMatch[1], "function", line, text.indexOf(functionMatch[1]));
+    const componentMatch = /^\s*component\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(text);
+    if (componentMatch) add(componentMatch[1], "component", line, text.indexOf(componentMatch[1]));
+    const groupMatch = /^\s*group\s+([A-Za-z_][A-Za-z0-9_]*)\b/.exec(text);
+    if (groupMatch) add(groupMatch[1], "group", line, text.indexOf(groupMatch[1]));
+    const gradientMatch = /^\s*gradient\s+([A-Za-z_][A-Za-z0-9_]*)\s+(?:linear|radial)\b/.exec(text);
+    if (gradientMatch) add(gradientMatch[1], "gradient", line, text.indexOf(gradientMatch[1]));
+    const forMatch = /^\s*for\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\b/.exec(text);
+    if (forMatch) add(forMatch[1], "local", line, text.indexOf(forMatch[1]));
+  });
+  return output;
+};
+
+const localSymbolRange = (item: LocalSymbol): Json =>
+  range(item.line, item.start, item.start + item.name.length);
+
+const localCompletionKind = (kind: string): number =>
+  kind === "function" ? 3 : kind === "component" ? 7 : kind === "group" ? 5 : 6;
+
+const semanticTokensFor = (source: string): number[] => {
+  const data: number[] = [];
+  let previousLine = 0;
+  let previousStart = 0;
+  const add = (line: number, start: number, length: number, type: number): void => {
+    data.push(line - previousLine, line === previousLine ? start - previousStart : start,
+      length, type, 0);
+    previousLine = line;
+    previousStart = start;
+  };
+  source.split(/\r?\n/).forEach((text, line) => {
+    let offset = 0;
+    while (offset < text.length) {
+      if (text.startsWith("//", offset)) {
+        add(line, offset, text.length - offset, 5);
+        break;
+      }
+      const quote = text[offset];
+      if (quote === "\"" || quote === "'") {
+        let end = offset + 1;
+        while (end < text.length && text[end] !== quote) {
+          if (text[end] === "\\" && end + 1 < text.length) end++;
+          end++;
+        }
+        if (end < text.length) end++;
+        const raw = text.slice(offset, end);
+        const quotedColor = quote === "\"" &&
+          /^#[0-9A-Fa-f]{3}(?:[0-9A-Fa-f]{3})?$/.test(raw.slice(1, -1));
+        add(line, offset, end - offset, quotedColor ? 3 : 4);
+        offset = end;
+        continue;
+      }
+      const rest = text.slice(offset);
+      const color = /^#[0-9A-Fa-f]{3}(?:[0-9A-Fa-f]{3})?\b/.exec(rest);
+      if (color) {
+        add(line, offset, color[0].length, 3);
+        offset += color[0].length;
+        continue;
+      }
+      const number = /^(?:\d+(?:\.\d*)?|\.\d+)(?:ms|s|f)?/.exec(rest);
+      if (number) {
+        add(line, offset, number[0].length, 2);
+        offset += number[0].length;
+        continue;
+      }
+      const identifier = /^[A-Za-z_][A-Za-z0-9_]*/.exec(rest);
+      if (identifier) {
+        const word = identifier[0];
+        const type = keywordSet.has(word.toLowerCase()) ? 0 : builtinSet.has(word) ? 1 :
+          namedColors.has(word.toLowerCase()) ? 3 : -1;
+        if (type >= 0) add(line, offset, word.length, type);
+        offset += word.length;
+        continue;
+      }
+      offset++;
+    }
+  });
+  return data;
+};
 
 const symbolsFrom = (statements: Statement[], source: string): Json[] => {
   const output: Json[] = [];
@@ -80,6 +188,73 @@ export function createLspServer(): {
   publishDiagnostics: (uri: string, source: string) => Json;
 } {
   const documents = new Map<string, string>();
+  const workspaceFiles = new Map<string, string>();
+  const workspaceRoots = new Map<string, string>();
+  const indexWorkspaceFolder = (folderUri: string): void => {
+    let root: string;
+    try {
+      if (!folderUri.startsWith("file:")) return;
+      root = fs.realpathSync(fileURLToPath(folderUri));
+    } catch {
+      return;
+    }
+    workspaceRoots.set(folderUri, root);
+    const visit = (dir: string): void => {
+      let entries: fs.Dirent[];
+      try {
+        entries = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      for (const entry of entries) {
+        const full = path.join(dir, entry.name);
+        if (entry.isSymbolicLink()) continue;
+        if (entry.isDirectory()) {
+          if (!["node_modules", ".git", "dist", "dist-cli"].includes(entry.name)) visit(full);
+        } else if (entry.isFile() && entry.name.endsWith(".motif")) {
+          try {
+            const real = fs.realpathSync(full);
+            if (real !== root && !real.startsWith(root + path.sep)) continue;
+            workspaceFiles.set(pathToFileURL(real).toString(), fs.readFileSync(real, "utf8"));
+          } catch {
+            // Unreadable workspace files are ignored.
+          }
+        }
+      }
+    };
+    visit(root);
+  };
+  const workspaceSymbolEntries = (): Json[] => {
+    const entries = new Map<string, Json>();
+    for (const [uri, source] of workspaceFiles) {
+      const result = compileSource(source, uri);
+      const symbols = result.ok ? symbolsFrom(result.program.statements, source) :
+        extractLocalSymbols(source).map((item) => ({
+          name: item.name, kind: symbolKind(item.kind), range: localSymbolRange(item),
+          selectionRange: localSymbolRange(item),
+        }));
+      for (const symbol of symbols) {
+        const item = symbol as Record<string, Json>;
+        const location = { uri, range: item.range };
+        entries.set(`${uri}:${String(item.name)}`, { name: item.name, kind: item.kind, location });
+      }
+    }
+    for (const [uri, source] of documents) {
+      const result = compileSource(source, uri);
+      const symbols = result.ok ? symbolsFrom(result.program.statements, source) :
+        extractLocalSymbols(source).map((item) => ({
+          name: item.name, kind: symbolKind(item.kind), range: localSymbolRange(item),
+          selectionRange: localSymbolRange(item),
+        }));
+      for (const symbol of symbols) {
+        const item = symbol as Record<string, Json>;
+        entries.set(`${uri}:${String(item.name)}`, {
+          name: item.name, kind: item.kind, location: { uri, range: item.range },
+        });
+      }
+    }
+    return [...entries.values()];
+  };
   const publishDiagnostics = (uri: string, source: string): Json => {
     const result = compileSource(source, uri);
     const items = result.ok ? [] : result.diagnostics.map((item) =>
@@ -89,15 +264,24 @@ export function createLspServer(): {
   const handle: Handler = async (request: Record<string, Json>) => {
     const method = String(request.method);
     const params = (request.params ?? {}) as Record<string, Json>;
-    if (method === "initialize") return {
+    if (method === "initialize") {
+      const folders = params.workspaceFolders as Json[] | undefined;
+      const fallback = params.rootUri as string | undefined;
+      const uris = folders?.map((folder) => String((folder as Record<string, Json>).uri)) ??
+        (fallback ? [fallback] : []);
+      for (const uri of uris) indexWorkspaceFolder(uri);
+      return {
       capabilities: {
         textDocumentSync: 1,
         hoverProvider: true,
         completionProvider: { triggerCharacters: [" "] },
         documentSymbolProvider: true,
         documentFormattingProvider: true,
+        workspaceSymbolProvider: true,
+        semanticTokensProvider: { legend: semanticTokenLegend, full: true },
       },
-    };
+      };
+    }
     if (method === "textDocument/didOpen") {
       const textDocument = params.textDocument as Record<string, Json>;
       documents.set(String(textDocument.uri), String(textDocument.text));
@@ -131,7 +315,27 @@ export function createLspServer(): {
         label, kind: keywords.includes(label) ? 14 : 3,
         detail: keywords.includes(label) ? "Motif keyword" : "Motif built-in",
       }));
+      const local = new Map<string, { kind: string }>();
+      for (const source of documents.values())
+        for (const symbol of extractLocalSymbols(source)) local.set(symbol.name, { kind: symbol.kind });
+      for (const symbol of workspaceSymbolEntries()) {
+        const item = symbol as Record<string, Json>;
+        local.set(String(item.name), { kind: "local" });
+      }
+      for (const [label, detail] of local)
+        items.push({ label, kind: localCompletionKind(detail.kind),
+          detail: detail.kind === "local" ? "Workspace symbol" : "Motif local symbol" });
       return { isIncomplete: false, items };
+    }
+    if (method === "workspace/symbol") {
+      const query = String((params.query ?? "")).toLowerCase();
+      return workspaceSymbolEntries().filter((symbol) =>
+        String((symbol as Record<string, Json>).name).toLowerCase().includes(query));
+    }
+    if (method === "textDocument/semanticTokens/full") {
+      const textDocument = params.textDocument as Record<string, Json>;
+      const source = documents.get(String(textDocument.uri)) ?? "";
+      return { data: semanticTokensFor(source) };
     }
     if (method === "textDocument/documentSymbol") {
       const textDocument = params.textDocument as Record<string, Json>;

@@ -6,10 +6,11 @@ const path = require("node:path");
 const fs = require("node:fs");
 
 function serverPath(context) {
-  const workspace = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-  const local = workspace ? path.join(workspace, "dist-cli", "tools", "lsp.js") : undefined;
+  const local = vscode.workspace.workspaceFolders?.map((folder) =>
+    path.join(folder.uri.fsPath, "dist-cli", "tools", "lsp.js"))
+    .find((candidate) => fs.existsSync(candidate));
   const bundled = path.join(context.extensionPath, "server", "dist-cli", "tools", "lsp.js");
-  if (local && fs.existsSync(local)) return local;
+  if (local) return local;
   if (fs.existsSync(bundled)) return bundled;
   throw new Error("Motif LSP server not found. Build the Motif project or reinstall the extension.");
 }
@@ -75,6 +76,10 @@ function activate(context) {
   const ready = request("initialize", {
     processId: process.pid,
     rootUri: vscode.workspace.workspaceFolders?.[0]?.uri.toString() ?? null,
+    workspaceFolders: (vscode.workspace.workspaceFolders ?? []).map((folder) => ({
+      uri: folder.uri.toString(),
+      name: folder.name,
+    })),
     capabilities: {},
   }).then(() => notify("initialized", {}));
 
@@ -124,9 +129,14 @@ function activate(context) {
           textDocument: { uri: document.uri.toString() },
           position: { line: position.line, character: position.character },
         });
-        return (result.items ?? []).map((item) =>
-          new vscode.CompletionItem(item.label, item.kind === 14
-            ? vscode.CompletionItemKind.Keyword : vscode.CompletionItemKind.Function));
+        return (result.items ?? []).map((item) => {
+          const kind = item.kind === 14 ? vscode.CompletionItemKind.Keyword :
+            item.kind === 6 ? vscode.CompletionItemKind.Variable :
+              item.kind === 7 ? vscode.CompletionItemKind.Class :
+                item.kind === 5 ? vscode.CompletionItemKind.Field :
+                  vscode.CompletionItemKind.Function;
+          return new vscode.CompletionItem(item.label, kind);
+        });
       },
     }, " "),
     vscode.languages.registerDocumentSymbolProvider("motif", {
@@ -145,6 +155,16 @@ function activate(context) {
         });
       },
     }),
+    vscode.languages.registerDocumentSemanticTokensProvider("motif", {
+      provideDocumentSemanticTokens: async (document) => {
+        await ready;
+        const result = await request("textDocument/semanticTokens/full", {
+          textDocument: { uri: document.uri.toString() },
+        });
+        return new vscode.SemanticTokens(new Uint32Array(result.data ?? []));
+      },
+    }, new vscode.SemanticTokensLegend(
+      ["keyword", "builtin", "number", "color", "string", "comment"], [])),
     vscode.languages.registerDocumentFormattingEditProvider("motif", {
       provideDocumentFormattingEdits: async (document) => {
         await ready;
