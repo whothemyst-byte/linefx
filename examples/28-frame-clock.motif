@@ -1,0 +1,4 @@
+canvas 640 640
+frame rate 60
+circle clock at center size 120 color coral
+animate clock rotation to frame * 6 over 24 frames

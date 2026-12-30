@@ -1,0 +1,7 @@
+canvas 640 640
+if key "Space" is down
+  background coral
+else
+  background midnightblue
+end
+circle mark at center size 120 color ivory

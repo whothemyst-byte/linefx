@@ -1,0 +1,5 @@
+canvas 640 640
+let shade be mix(coral, gold, 0.5)
+circle left at 220 320 size 180 fill coral
+circle middle at 320 320 size 180 fill shade
+circle right at 420 320 size 180 fill gold

@@ -147,6 +147,16 @@
   browser contexts. Save/load failures notify once and the playground continues
   usable in-memory; subsequent edits remain available in the current tab.
 
+## Phase 6 documentation
+
+- The documentation website is a static Vite SPA with hash routing. It uses
+  no backend or runtime dependency. Pages cover install, tutorial, language
+  reference, standard library, error codes, cookbook, and playground.
+- The playground is linked at `/playground/`; deployment should serve the
+  existing root playground build at that path.
+- The example gallery reaches 30 numbered standalone programs. The support
+  `brand.motif` module remains a support file, not a gallery item.
+
 ## Phase 5 quality and safety
 
 - Phase 5 begins with adversarial untrusted-file safety and bounded fuzz

@@ -12,11 +12,11 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
 
-test("playground loads editor, canvas, diagnostic, and 20 examples", async ({ page }) => {
+test("playground loads editor, canvas, diagnostic, and 30 examples", async ({ page }) => {
   await expect(page.locator("#source")).toBeVisible();
   await expect(page.locator("#preview")).toBeVisible();
   await expect(page.locator("#diagnostic-label")).toHaveText("ALL CLEAR");
-  await expect(page.locator(".example-item")).toHaveCount(20);
+  await expect(page.locator(".example-item")).toHaveCount(30);
 });
 
 test("pointer input compiles without diagnostic", async ({ page }) => {

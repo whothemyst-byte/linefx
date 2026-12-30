@@ -29,6 +29,16 @@ import gradientExample from "../examples/17-gradients.motif?raw";
 import imageExample from "../examples/18-images.motif?raw";
 import pathExample from "../examples/19-paths.motif?raw";
 import stdlibExample from "../examples/20-stdlib.motif?raw";
+import sunrise from "../examples/21-sunrise.motif?raw";
+import ripple from "../examples/22-ripple.motif?raw";
+import orbitMouse from "../examples/23-mouse-orbit.motif?raw";
+import keyboardColor from "../examples/24-keyboard-color.motif?raw";
+import recordPalette from "../examples/25-record-palette.motif?raw";
+import componentBadge from "../examples/26-component-badge.motif?raw";
+import listGrid from "../examples/27-list-grid.motif?raw";
+import frameClock from "../examples/28-frame-clock.motif?raw";
+import pathWave from "../examples/29-path-wave.motif?raw";
+import colorMix from "../examples/30-color-mix.motif?raw";
 import posterDataUrl from "../assets/poster.webp?inline";
 import brandModule from "../examples/brand.motif?raw";
 
@@ -53,6 +63,16 @@ const examples = [
   { title: "Local poster", tag: "IMAGES", source: imageExample },
   { title: "Curved ribbon", tag: "PATHS", source: pathExample },
   { title: "Math and color", tag: "STDLIB", source: stdlibExample },
+  { title: "Sunrise", tag: "GRADIENT", source: sunrise },
+  { title: "Ripple", tag: "ANIMATION", source: ripple },
+  { title: "Mouse orbit", tag: "INPUT", source: orbitMouse },
+  { title: "Keyboard color", tag: "INPUT", source: keyboardColor },
+  { title: "Record palette", tag: "RECORDS", source: recordPalette },
+  { title: "Component badge", tag: "COMPONENTS", source: componentBadge },
+  { title: "List grid", tag: "LISTS", source: listGrid },
+  { title: "Frame clock", tag: "TIME", source: frameClock },
+  { title: "Path wave", tag: "PATHS", source: pathWave },
+  { title: "Color mix", tag: "COLOR", source: colorMix },
 ];
 
 const app = document.querySelector<HTMLDivElement>("#app")!;
@@ -64,7 +84,7 @@ app.innerHTML = `
   </header>
   <main class="workbench">
     <aside class="library">
-      <div class="library-heading"><span class="eyebrow">YOUR MATERIALS</span><span class="library-count">20</span></div>
+      <div class="library-heading"><span class="eyebrow">YOUR MATERIALS</span><span class="library-count">30</span></div>
       <div class="library-title">Examples</div>
       <nav class="example-list" aria-label="Example programs"></nav>
       <div class="library-note"><span class="note-mark">↳</span><span>Every shape starts<br>as a few good lines.</span></div>
@@ -117,7 +137,7 @@ app.innerHTML = `
       <div id="toast" class="toast" role="status"></div>
     </section>
   </main>
-  <footer class="app-footer"><span>MADE OF SHAPES &amp; TIME</span><span><b>●</b> RUNNING ENTIRELY IN YOUR BROWSER</span><span id="footer-position">01 <i>/</i> 20</span></footer>
+  <footer class="app-footer"><span>MADE OF SHAPES &amp; TIME</span><span><b>●</b> RUNNING ENTIRELY IN YOUR BROWSER</span><span id="footer-position">01 <i>/</i> 30</span></footer>
 `;
 
 const textarea = document.querySelector<HTMLTextAreaElement>("#source")!;

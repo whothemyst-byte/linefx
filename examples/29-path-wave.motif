@@ -1,0 +1,7 @@
+canvas 640 640
+path wave at center fill coral stroke ivory 3
+  move -240 0
+  quadratic -120 -180 0 0
+  quadratic 120 180 240 0
+  close
+end

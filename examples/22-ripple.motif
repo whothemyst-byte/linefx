@@ -1,0 +1,6 @@
+canvas 640 640
+background "#101820"
+repeat 8 times
+  circle ring at center size 40 color coral opacity 0.7
+  animate ring size to 520 over 2s delay 200ms easing ease out
+end

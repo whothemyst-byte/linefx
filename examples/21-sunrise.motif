@@ -1,0 +1,5 @@
+canvas 640 640
+gradient sunrise linear from 0 0 to 1 1 stop 0 #191970 stop 0.55 coral stop 1 gold end
+rect sky at center width 640 height 640 fill sunrise
+circle sun at 320 400 size 140 fill gold
+animate sun y to 180 over 3s easing ease in out

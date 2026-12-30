@@ -1,5 +1,8 @@
 node_modules/
 dist/
 dist-cli/
+dist-website/
+test-results/
+playwright-report/
 coverage/
 graphify-out/

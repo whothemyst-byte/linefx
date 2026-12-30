@@ -7,7 +7,7 @@
     "motif": "dist-cli/tools/cli.js"
   },
   "scripts": {
-    "test": "vitest run --passWithNoTests --pool=forks --maxWorkers=1 --exclude tests/dev-preview.test.ts",
+    "test": "vitest run --passWithNoTests --pool=forks --maxWorkers=1 --exclude tests/dev-preview.test.ts --exclude tests/benchmarks.test.ts",
     "test:dev-preview": "vitest run tests/dev-preview.test.ts",
     "fuzz": "vitest run tests/untrusted-fuzz.test.ts",
     "benchmark": "vitest run tests/benchmarks.test.ts",
@@ -15,6 +15,7 @@
     "cross-browser": "playwright test tests/cross-browser.spec.ts",
     "accessibility": "playwright test tests/accessibility.spec.ts",
     "build": "tsc --noEmit && npm run build:core && npm run build:cli && vite build",
+    "build:website": "vite build --config website/vite.config.ts",
     "build:core": "tsc --noEmit -p tsconfig.core.json",
     "build:cli": "tsc -p tsconfig.cli.json",
     "motif": "node dist-cli/tools/cli.js",

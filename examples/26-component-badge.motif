@@ -1,0 +1,8 @@
+canvas 640 640
+component badge(label, tint)
+  circle back at center size label color tint
+  circle dot at center size label * 0.25 color ivory
+end
+place badge(180, coral) as hero at 320 320
+place badge(100, gold) as second at 120 120
+rotate hero by 20
