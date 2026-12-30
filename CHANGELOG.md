@@ -25,3 +25,11 @@
 - Initial open-source release readiness for Motif.
 - MIT license and contributor governance documents.
 - Cross-platform CI verification and artifact-only release workflow.
+
+## 1.0.1 - prepared 2026-12-30
+
+- Fixed npm bin symlink entry detection for the `motif` CLI and LSP server.
+- Added Linux, macOS, and Windows CI coverage that packs the package,
+  installs the tarball in an empty folder, and runs `motif --help`, `new`,
+  `check`, and `build` through `npx`.
+- Not published. Publication requires explicit approval.

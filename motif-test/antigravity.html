@@ -1,0 +1,2469 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>antigravity — Motif</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101820; color: #f3eee4; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 2rem; }
+    canvas { width: min(88vw, 760px); height: auto; background: #101820; box-shadow: 0 24px 80px #0008; }
+  </style>
+</head>
+<body>
+  <canvas aria-label="antigravity"></canvas>
+  <script>
+const __motifProgram = {
+  "statements": [
+    {
+      "kind": "canvas",
+      "line": 1,
+      "column": 1,
+      "width": {
+        "kind": "literal",
+        "value": 1080,
+        "line": 1,
+        "column": 8
+      },
+      "height": {
+        "kind": "literal",
+        "value": 1350,
+        "line": 1,
+        "column": 13
+      }
+    },
+    {
+      "kind": "gradient",
+      "line": 3,
+      "column": 1,
+      "name": "__motif_m0_space",
+      "type": "linear",
+      "from": {
+        "x": {
+          "kind": "literal",
+          "value": 0,
+          "line": 3,
+          "column": 28
+        },
+        "y": {
+          "kind": "literal",
+          "value": 0,
+          "line": 3,
+          "column": 30
+        }
+      },
+      "to": {
+        "x": {
+          "kind": "literal",
+          "value": 1,
+          "line": 3,
+          "column": 35
+        },
+        "y": {
+          "kind": "literal",
+          "value": 1,
+          "line": 3,
+          "column": 37
+        }
+      },
+      "stops": [
+        {
+          "offset": {
+            "kind": "literal",
+            "value": 0,
+            "line": 4,
+            "column": 8
+          },
+          "color": {
+            "kind": "literal",
+            "value": "#07080d",
+            "line": 4,
+            "column": 10
+          },
+          "line": 4,
+          "column": 3
+        },
+        {
+          "offset": {
+            "kind": "literal",
+            "value": 0.55,
+            "line": 5,
+            "column": 8
+          },
+          "color": {
+            "kind": "literal",
+            "value": "#151126",
+            "line": 5,
+            "column": 13
+          },
+          "line": 5,
+          "column": 3
+        },
+        {
+          "offset": {
+            "kind": "literal",
+            "value": 1,
+            "line": 6,
+            "column": 8
+          },
+          "color": {
+            "kind": "literal",
+            "value": "#2a1732",
+            "line": 6,
+            "column": 10
+          },
+          "line": 6,
+          "column": 3
+        }
+      ]
+    },
+    {
+      "kind": "rect",
+      "line": 9,
+      "column": 1,
+      "name": "__motif_m0_backdrop",
+      "position": {
+        "kind": "anchor",
+        "x": "center",
+        "y": "center"
+      },
+      "width": {
+        "kind": "literal",
+        "value": 1080,
+        "line": 9,
+        "column": 31
+      },
+      "height": {
+        "kind": "literal",
+        "value": 1350,
+        "line": 9,
+        "column": 43
+      },
+      "style": {
+        "color": {
+          "kind": "identifier",
+          "name": "__motif_m0_space",
+          "line": 9,
+          "column": 53
+        }
+      }
+    },
+    {
+      "kind": "circle",
+      "line": 11,
+      "column": 1,
+      "name": "__motif_m0_haloOuter",
+      "position": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 540,
+          "line": 11,
+          "column": 21
+        },
+        "y": {
+          "kind": "literal",
+          "value": 570,
+          "line": 11,
+          "column": 25
+        }
+      },
+      "size": {
+        "kind": "literal",
+        "value": 760,
+        "line": 11,
+        "column": 34
+      },
+      "style": {
+        "strokeColor": {
+          "kind": "literal",
+          "value": "#725cff",
+          "line": 11,
+          "column": 45
+        },
+        "strokeWidth": {
+          "kind": "literal",
+          "value": 2,
+          "line": 11,
+          "column": 55
+        },
+        "opacity": {
+          "kind": "literal",
+          "value": 0.38,
+          "line": 11,
+          "column": 65
+        }
+      }
+    },
+    {
+      "kind": "circle",
+      "line": 12,
+      "column": 1,
+      "name": "__motif_m0_haloMid",
+      "position": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 540,
+          "line": 12,
+          "column": 19
+        },
+        "y": {
+          "kind": "literal",
+          "value": 570,
+          "line": 12,
+          "column": 23
+        }
+      },
+      "size": {
+        "kind": "literal",
+        "value": 560,
+        "line": 12,
+        "column": 32
+      },
+      "style": {
+        "strokeColor": {
+          "kind": "literal",
+          "value": "#ff6b57",
+          "line": 12,
+          "column": 43
+        },
+        "strokeWidth": {
+          "kind": "literal",
+          "value": 2,
+          "line": 12,
+          "column": 53
+        },
+        "opacity": {
+          "kind": "literal",
+          "value": 0.55,
+          "line": 12,
+          "column": 63
+        }
+      }
+    },
+    {
+      "kind": "circle",
+      "line": 13,
+      "column": 1,
+      "name": "__motif_m0_haloInner",
+      "position": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 540,
+          "line": 13,
+          "column": 21
+        },
+        "y": {
+          "kind": "literal",
+          "value": 570,
+          "line": 13,
+          "column": 25
+        }
+      },
+      "size": {
+        "kind": "literal",
+        "value": 350,
+        "line": 13,
+        "column": 34
+      },
+      "style": {
+        "strokeColor": {
+          "kind": "literal",
+          "value": "#f3eee4",
+          "line": 13,
+          "column": 45
+        },
+        "strokeWidth": {
+          "kind": "literal",
+          "value": 2,
+          "line": 13,
+          "column": 55
+        },
+        "opacity": {
+          "kind": "literal",
+          "value": 0.72,
+          "line": 13,
+          "column": 65
+        }
+      }
+    },
+    {
+      "kind": "loop",
+      "line": 15,
+      "column": 1,
+      "body": [
+        {
+          "kind": "animate",
+          "line": 16,
+          "column": 3,
+          "name": "__motif_m0_haloOuter",
+          "property": "size",
+          "value": {
+            "kind": "literal",
+            "value": 820,
+            "line": 16,
+            "column": 29
+          },
+          "duration": {
+            "kind": "time",
+            "value": 8000,
+            "line": 16,
+            "column": 38
+          },
+          "easing": "ease in out"
+        }
+      ]
+    },
+    {
+      "kind": "loop",
+      "line": 18,
+      "column": 1,
+      "body": [
+        {
+          "kind": "animate",
+          "line": 19,
+          "column": 3,
+          "name": "__motif_m0_haloMid",
+          "property": "size",
+          "value": {
+            "kind": "literal",
+            "value": 620,
+            "line": 19,
+            "column": 27
+          },
+          "duration": {
+            "kind": "time",
+            "value": 10000,
+            "line": 19,
+            "column": 36
+          },
+          "easing": "ease in out"
+        }
+      ]
+    },
+    {
+      "kind": "loop",
+      "line": 21,
+      "column": 1,
+      "body": [
+        {
+          "kind": "animate",
+          "line": 22,
+          "column": 3,
+          "name": "__motif_m0_haloInner",
+          "property": "size",
+          "value": {
+            "kind": "literal",
+            "value": 390,
+            "line": 22,
+            "column": 29
+          },
+          "duration": {
+            "kind": "time",
+            "value": 6000,
+            "line": 22,
+            "column": 38
+          },
+          "easing": "ease in out"
+        }
+      ]
+    },
+    {
+      "kind": "line",
+      "line": 25,
+      "column": 1,
+      "name": "__motif_m0_orbitOne",
+      "from": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 92,
+          "line": 25,
+          "column": 20
+        },
+        "y": {
+          "kind": "literal",
+          "value": 710,
+          "line": 25,
+          "column": 23
+        }
+      },
+      "to": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 988,
+          "line": 25,
+          "column": 30
+        },
+        "y": {
+          "kind": "literal",
+          "value": 430,
+          "line": 25,
+          "column": 34
+        }
+      },
+      "style": {
+        "strokeColor": {
+          "kind": "literal",
+          "value": "#725cff",
+          "line": 25,
+          "column": 45
+        },
+        "strokeWidth": {
+          "kind": "literal",
+          "value": 2,
+          "line": 25,
+          "column": 55
+        },
+        "opacity": {
+          "kind": "literal",
+          "value": 0.48,
+          "line": 25,
+          "column": 65
+        }
+      }
+    },
+    {
+      "kind": "line",
+      "line": 26,
+      "column": 1,
+      "name": "__motif_m0_orbitTwo",
+      "from": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 110,
+          "line": 26,
+          "column": 20
+        },
+        "y": {
+          "kind": "literal",
+          "value": 430,
+          "line": 26,
+          "column": 24
+        }
+      },
+      "to": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 970,
+          "line": 26,
+          "column": 31
+        },
+        "y": {
+          "kind": "literal",
+          "value": 710,
+          "line": 26,
+          "column": 35
+        }
+      },
+      "style": {
+        "strokeColor": {
+          "kind": "literal",
+          "value": "#ff6b57",
+          "line": 26,
+          "column": 46
+        },
+        "strokeWidth": {
+          "kind": "literal",
+          "value": 2,
+          "line": 26,
+          "column": 56
+        },
+        "opacity": {
+          "kind": "literal",
+          "value": 0.38,
+          "line": 26,
+          "column": 66
+        }
+      }
+    },
+    {
+      "kind": "circle",
+      "line": 28,
+      "column": 1,
+      "name": "__motif_m0_planet",
+      "position": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 540,
+          "line": 28,
+          "column": 18
+        },
+        "y": {
+          "kind": "literal",
+          "value": 570,
+          "line": 28,
+          "column": 22
+        }
+      },
+      "size": {
+        "kind": "literal",
+        "value": 250,
+        "line": 28,
+        "column": 31
+      },
+      "style": {
+        "color": {
+          "kind": "literal",
+          "value": "#0b0a12",
+          "line": 28,
+          "column": 40
+        },
+        "strokeColor": {
+          "kind": "literal",
+          "value": "#f3eee4",
+          "line": 28,
+          "column": 57
+        },
+        "strokeWidth": {
+          "kind": "literal",
+          "value": 3,
+          "line": 28,
+          "column": 67
+        }
+      }
+    },
+    {
+      "kind": "circle",
+      "line": 29,
+      "column": 1,
+      "name": "__motif_m0_planetCore",
+      "position": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 540,
+          "line": 29,
+          "column": 22
+        },
+        "y": {
+          "kind": "literal",
+          "value": 570,
+          "line": 29,
+          "column": 26
+        }
+      },
+      "size": {
+        "kind": "literal",
+        "value": 118,
+        "line": 29,
+        "column": 35
+      },
+      "style": {
+        "color": {
+          "kind": "literal",
+          "value": "#ff6b57",
+          "line": 29,
+          "column": 44
+        }
+      }
+    },
+    {
+      "kind": "circle",
+      "line": 30,
+      "column": 1,
+      "name": "__motif_m0_planetGlow",
+      "position": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 540,
+          "line": 30,
+          "column": 22
+        },
+        "y": {
+          "kind": "literal",
+          "value": 570,
+          "line": 30,
+          "column": 26
+        }
+      },
+      "size": {
+        "kind": "literal",
+        "value": 72,
+        "line": 30,
+        "column": 35
+      },
+      "style": {
+        "color": {
+          "kind": "literal",
+          "value": "#f3eee4",
+          "line": 30,
+          "column": 43
+        }
+      }
+    },
+    {
+      "kind": "polygon",
+      "line": 32,
+      "column": 1,
+      "name": "__motif_m0_shardOne",
+      "position": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 150,
+          "line": 32,
+          "column": 21
+        },
+        "y": {
+          "kind": "literal",
+          "value": 180,
+          "line": 32,
+          "column": 25
+        }
+      },
+      "points": [
+        [
+          {
+            "kind": "literal",
+            "value": 0,
+            "line": 32,
+            "column": 36
+          },
+          {
+            "kind": "unary",
+            "operator": "-",
+            "operand": {
+              "kind": "literal",
+              "value": 54,
+              "line": 32,
+              "column": 39
+            },
+            "line": 32,
+            "column": 38
+          }
+        ],
+        [
+          {
+            "kind": "literal",
+            "value": 48,
+            "line": 32,
+            "column": 43
+          },
+          {
+            "kind": "literal",
+            "value": 0,
+            "line": 32,
+            "column": 46
+          }
+        ],
+        [
+          {
+            "kind": "literal",
+            "value": 0,
+            "line": 32,
+            "column": 49
+          },
+          {
+            "kind": "literal",
+            "value": 54,
+            "line": 32,
+            "column": 51
+          }
+        ],
+        [
+          {
+            "kind": "unary",
+            "operator": "-",
+            "operand": {
+              "kind": "literal",
+              "value": 48,
+              "line": 32,
+              "column": 56
+            },
+            "line": 32,
+            "column": 55
+          },
+          {
+            "kind": "literal",
+            "value": 0,
+            "line": 32,
+            "column": 59
+          }
+        ]
+      ],
+      "style": {
+        "color": {
+          "kind": "literal",
+          "value": "#725cff",
+          "line": 32,
+          "column": 66
+        },
+        "opacity": {
+          "kind": "literal",
+          "value": 0.8,
+          "line": 32,
+          "column": 84
+        }
+      }
+    },
+    {
+      "kind": "polygon",
+      "line": 33,
+      "column": 1,
+      "name": "__motif_m0_shardTwo",
+      "position": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 930,
+          "line": 33,
+          "column": 21
+        },
+        "y": {
+          "kind": "literal",
+          "value": 1040,
+          "line": 33,
+          "column": 25
+        }
+      },
+      "points": [
+        [
+          {
+            "kind": "literal",
+            "value": 0,
+            "line": 33,
+            "column": 37
+          },
+          {
+            "kind": "unary",
+            "operator": "-",
+            "operand": {
+              "kind": "literal",
+              "value": 38,
+              "line": 33,
+              "column": 40
+            },
+            "line": 33,
+            "column": 39
+          }
+        ],
+        [
+          {
+            "kind": "literal",
+            "value": 34,
+            "line": 33,
+            "column": 44
+          },
+          {
+            "kind": "literal",
+            "value": 0,
+            "line": 33,
+            "column": 47
+          }
+        ],
+        [
+          {
+            "kind": "literal",
+            "value": 0,
+            "line": 33,
+            "column": 50
+          },
+          {
+            "kind": "literal",
+            "value": 38,
+            "line": 33,
+            "column": 52
+          }
+        ],
+        [
+          {
+            "kind": "unary",
+            "operator": "-",
+            "operand": {
+              "kind": "literal",
+              "value": 34,
+              "line": 33,
+              "column": 57
+            },
+            "line": 33,
+            "column": 56
+          },
+          {
+            "kind": "literal",
+            "value": 0,
+            "line": 33,
+            "column": 60
+          }
+        ]
+      ],
+      "style": {
+        "color": {
+          "kind": "literal",
+          "value": "#ff6b57",
+          "line": 33,
+          "column": 67
+        },
+        "opacity": {
+          "kind": "literal",
+          "value": 0.72,
+          "line": 33,
+          "column": 85
+        }
+      }
+    },
+    {
+      "kind": "polygon",
+      "line": 34,
+      "column": 1,
+      "name": "__motif_m0_shardThree",
+      "position": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 930,
+          "line": 34,
+          "column": 23
+        },
+        "y": {
+          "kind": "literal",
+          "value": 210,
+          "line": 34,
+          "column": 27
+        }
+      },
+      "points": [
+        [
+          {
+            "kind": "literal",
+            "value": 0,
+            "line": 34,
+            "column": 38
+          },
+          {
+            "kind": "unary",
+            "operator": "-",
+            "operand": {
+              "kind": "literal",
+              "value": 24,
+              "line": 34,
+              "column": 41
+            },
+            "line": 34,
+            "column": 40
+          }
+        ],
+        [
+          {
+            "kind": "literal",
+            "value": 22,
+            "line": 34,
+            "column": 45
+          },
+          {
+            "kind": "literal",
+            "value": 0,
+            "line": 34,
+            "column": 48
+          }
+        ],
+        [
+          {
+            "kind": "literal",
+            "value": 0,
+            "line": 34,
+            "column": 51
+          },
+          {
+            "kind": "literal",
+            "value": 24,
+            "line": 34,
+            "column": 53
+          }
+        ],
+        [
+          {
+            "kind": "unary",
+            "operator": "-",
+            "operand": {
+              "kind": "literal",
+              "value": 22,
+              "line": 34,
+              "column": 58
+            },
+            "line": 34,
+            "column": 57
+          },
+          {
+            "kind": "literal",
+            "value": 0,
+            "line": 34,
+            "column": 61
+          }
+        ]
+      ],
+      "style": {
+        "color": {
+          "kind": "literal",
+          "value": "#f3eee4",
+          "line": 34,
+          "column": 68
+        },
+        "opacity": {
+          "kind": "literal",
+          "value": 0.56,
+          "line": 34,
+          "column": 86
+        }
+      }
+    },
+    {
+      "kind": "loop",
+      "line": 36,
+      "column": 1,
+      "body": [
+        {
+          "kind": "animate",
+          "line": 37,
+          "column": 3,
+          "name": "__motif_m0_shardOne",
+          "property": "rotation",
+          "value": {
+            "kind": "literal",
+            "value": 360,
+            "line": 37,
+            "column": 32
+          },
+          "duration": {
+            "kind": "time",
+            "value": 16000,
+            "line": 37,
+            "column": 41
+          },
+          "easing": "linear"
+        }
+      ]
+    },
+    {
+      "kind": "loop",
+      "line": 39,
+      "column": 1,
+      "body": [
+        {
+          "kind": "animate",
+          "line": 40,
+          "column": 3,
+          "name": "__motif_m0_shardTwo",
+          "property": "rotation",
+          "value": {
+            "kind": "unary",
+            "operator": "-",
+            "operand": {
+              "kind": "literal",
+              "value": 360,
+              "line": 40,
+              "column": 33
+            },
+            "line": 40,
+            "column": 32
+          },
+          "duration": {
+            "kind": "time",
+            "value": 20000,
+            "line": 40,
+            "column": 42
+          },
+          "easing": "linear"
+        }
+      ]
+    },
+    {
+      "kind": "loop",
+      "line": 42,
+      "column": 1,
+      "body": [
+        {
+          "kind": "animate",
+          "line": 43,
+          "column": 3,
+          "name": "__motif_m0_shardThree",
+          "property": "rotation",
+          "value": {
+            "kind": "literal",
+            "value": 360,
+            "line": 43,
+            "column": 34
+          },
+          "duration": {
+            "kind": "time",
+            "value": 12000,
+            "line": 43,
+            "column": 43
+          },
+          "easing": "linear"
+        }
+      ]
+    },
+    {
+      "kind": "text",
+      "line": 46,
+      "column": 1,
+      "name": "__motif_m0_eyebrow",
+      "text": "A STUDY IN WEIGHTLESS MOTION",
+      "position": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 540,
+          "line": 46,
+          "column": 48
+        },
+        "y": {
+          "kind": "literal",
+          "value": 110,
+          "line": 46,
+          "column": 52
+        }
+      },
+      "size": {
+        "kind": "literal",
+        "value": 22,
+        "line": 46,
+        "column": 61
+      },
+      "style": {
+        "color": {
+          "kind": "literal",
+          "value": "#bdb6cb",
+          "line": 46,
+          "column": 70
+        }
+      }
+    },
+    {
+      "kind": "text",
+      "line": 47,
+      "column": 1,
+      "name": "__motif_m0_title",
+      "text": "ANTIGRAVITY",
+      "position": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 540,
+          "line": 47,
+          "column": 29
+        },
+        "y": {
+          "kind": "literal",
+          "value": 245,
+          "line": 47,
+          "column": 33
+        }
+      },
+      "size": {
+        "kind": "literal",
+        "value": 108,
+        "line": 47,
+        "column": 42
+      },
+      "style": {
+        "color": {
+          "kind": "literal",
+          "value": "#f3eee4",
+          "line": 47,
+          "column": 52
+        }
+      }
+    },
+    {
+      "kind": "text",
+      "line": 48,
+      "column": 1,
+      "name": "__motif_m0_subtitle",
+      "text": "THE SPACE BETWEEN UP AND DOWN",
+      "position": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 540,
+          "line": 48,
+          "column": 50
+        },
+        "y": {
+          "kind": "literal",
+          "value": 314,
+          "line": 48,
+          "column": 54
+        }
+      },
+      "size": {
+        "kind": "literal",
+        "value": 24,
+        "line": 48,
+        "column": 63
+      },
+      "style": {
+        "color": {
+          "kind": "literal",
+          "value": "#ffb09e",
+          "line": 48,
+          "column": 72
+        }
+      }
+    },
+    {
+      "kind": "text",
+      "line": 50,
+      "column": 1,
+      "name": "__motif_m0_indexLeft",
+      "text": "01 / 01",
+      "position": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 95,
+          "line": 50,
+          "column": 29
+        },
+        "y": {
+          "kind": "literal",
+          "value": 1260,
+          "line": 50,
+          "column": 32
+        }
+      },
+      "size": {
+        "kind": "literal",
+        "value": 20,
+        "line": 50,
+        "column": 42
+      },
+      "style": {
+        "color": {
+          "kind": "literal",
+          "value": "#bdb6cb",
+          "line": 50,
+          "column": 51
+        }
+      }
+    },
+    {
+      "kind": "text",
+      "line": 51,
+      "column": 1,
+      "name": "__motif_m0_indexRight",
+      "text": "MOTION STUDY",
+      "position": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 985,
+          "line": 51,
+          "column": 35
+        },
+        "y": {
+          "kind": "literal",
+          "value": 1260,
+          "line": 51,
+          "column": 39
+        }
+      },
+      "size": {
+        "kind": "literal",
+        "value": 20,
+        "line": 51,
+        "column": 49
+      },
+      "style": {
+        "color": {
+          "kind": "literal",
+          "value": "#bdb6cb",
+          "line": 51,
+          "column": 58
+        }
+      }
+    },
+    {
+      "kind": "line",
+      "line": 53,
+      "column": 1,
+      "name": "__motif_m0_ruleLeft",
+      "from": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 95,
+          "line": 53,
+          "column": 20
+        },
+        "y": {
+          "kind": "literal",
+          "value": 1190,
+          "line": 53,
+          "column": 23
+        }
+      },
+      "to": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 390,
+          "line": 53,
+          "column": 31
+        },
+        "y": {
+          "kind": "literal",
+          "value": 1190,
+          "line": 53,
+          "column": 35
+        }
+      },
+      "style": {
+        "strokeColor": {
+          "kind": "literal",
+          "value": "#725cff",
+          "line": 53,
+          "column": 47
+        },
+        "strokeWidth": {
+          "kind": "literal",
+          "value": 2,
+          "line": 53,
+          "column": 57
+        },
+        "opacity": {
+          "kind": "literal",
+          "value": 0.72,
+          "line": 53,
+          "column": 67
+        }
+      }
+    },
+    {
+      "kind": "line",
+      "line": 54,
+      "column": 1,
+      "name": "__motif_m0_ruleRight",
+      "from": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 690,
+          "line": 54,
+          "column": 21
+        },
+        "y": {
+          "kind": "literal",
+          "value": 1190,
+          "line": 54,
+          "column": 25
+        }
+      },
+      "to": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 985,
+          "line": 54,
+          "column": 33
+        },
+        "y": {
+          "kind": "literal",
+          "value": 1190,
+          "line": 54,
+          "column": 37
+        }
+      },
+      "style": {
+        "strokeColor": {
+          "kind": "literal",
+          "value": "#ff6b57",
+          "line": 54,
+          "column": 49
+        },
+        "strokeWidth": {
+          "kind": "literal",
+          "value": 2,
+          "line": 54,
+          "column": 59
+        },
+        "opacity": {
+          "kind": "literal",
+          "value": 0.72,
+          "line": 54,
+          "column": 69
+        }
+      }
+    },
+    {
+      "kind": "text",
+      "line": 56,
+      "column": 1,
+      "name": "__motif_m0_footer",
+      "text": "NO FLOOR. NO CEILING. ONLY FORWARD.",
+      "position": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 540,
+          "line": 56,
+          "column": 54
+        },
+        "y": {
+          "kind": "literal",
+          "value": 1210,
+          "line": 56,
+          "column": 58
+        }
+      },
+      "size": {
+        "kind": "literal",
+        "value": 26,
+        "line": 56,
+        "column": 68
+      },
+      "style": {
+        "color": {
+          "kind": "literal",
+          "value": "#f3eee4",
+          "line": 56,
+          "column": 77
+        }
+      }
+    },
+    {
+      "kind": "text",
+      "line": 57,
+      "column": 1,
+      "name": "__motif_m0_coordinate",
+      "text": "X 540  /  Y 570  /  ZERO-G",
+      "position": {
+        "kind": "coordinates",
+        "x": {
+          "kind": "literal",
+          "value": 540,
+          "line": 57,
+          "column": 49
+        },
+        "y": {
+          "kind": "literal",
+          "value": 1280,
+          "line": 57,
+          "column": 53
+        }
+      },
+      "size": {
+        "kind": "literal",
+        "value": 18,
+        "line": 57,
+        "column": 63
+      },
+      "style": {
+        "color": {
+          "kind": "literal",
+          "value": "#8f879c",
+          "line": 57,
+          "column": 72
+        }
+      }
+    }
+  ]
+};
+
+const __motifExecute = (function execute(canvas, source, time = 0, input, assets) {
+    const inputSnapshot = input ?? NEUTRAL_INPUT_SNAPSHOT;
+    const program = "format" in source ? source.ast : source;
+    const gradients = new Map();
+    for (const statement of program.statements) {
+        if (statement.kind === "gradient")
+            gradients.set(statement.name, statement);
+    }
+    const frameRateSetup = program.statements.find((statement) => statement.kind === "frameRate");
+    let frameRate = 60;
+    let frameDuration = 1000 / frameRate;
+    let frameIndex = Math.floor(time / frameDuration);
+    let instructionBudget = 50000;
+    let seed = 1;
+    let randomState = 1;
+    let background = null;
+    let totalDuration = 0;
+    let environments = [new Map()];
+    const functions = new Map();
+    const components = new Map();
+    const shapes = new Map();
+    let mostRecentShape;
+    const groups = new Map();
+    const groupStack = [];
+    const transforms = [];
+    const tracks = [];
+    const returnFrames = [];
+    let componentOrigin;
+    let placementCounter = 0;
+    const fail = (node, message, suggestion, code = "MOTIF-R010") => {
+        const error = new Error(message);
+        error.name = "MotifError";
+        error.line = node.line;
+        error.column = node.column;
+        error.suggestion = suggestion;
+        error.code = code;
+        throw error;
+    };
+    const variable = (name) => {
+        for (let index = environments.length - 1; index >= 0; index--) {
+            const scope = environments[index];
+            if (scope.has(name))
+                return scope.get(name);
+        }
+        return undefined;
+    };
+    const declare = (name, value) => {
+        environments[environments.length - 1].set(name, value);
+    };
+    const assign = (name, value) => {
+        for (let index = environments.length - 1; index >= 0; index--) {
+            const scope = environments[index];
+            if (scope.has(name)) {
+                scope.set(name, value);
+                return;
+            }
+        }
+        environments[0].set(name, value);
+    };
+    const listTarget = (name, node) => {
+        const value = variable(name);
+        if (!Array.isArray(value)) {
+            return fail(node, `The variable "${name}" isn't a list.`, 'Use "let name be [...]" before reading or changing this list.', "MOTIF-R012");
+        }
+        return value;
+    };
+    const listIndex = (value, node, length) => {
+        const index = number(value, node, "List index");
+        if (!Number.isInteger(index) || index < 0 || index >= length) {
+            fail(node, `List index ${index} is outside the list.`, "Use a whole-number index from 0 up to the last element.", "MOTIF-R013");
+        }
+        return index;
+    };
+    const dataValueCount = (value) => {
+        if (Array.isArray(value)) {
+            return 1 + value.reduce((total, item) => total + dataValueCount(item), 0);
+        }
+        if (value !== null && typeof value === "object") {
+            return 1 + Object.values(value).reduce((total, item) => total + dataValueCount(item), 0);
+        }
+        return 1;
+    };
+    const createList = (elements, node) => {
+        if (elements.reduce((total, item) => total + dataValueCount(item), 0) > 10000) {
+            fail(node, "This list exceeds the safe data budget.", "Use fewer elements or smaller nested lists.", "MOTIF-R014");
+        }
+        return elements;
+    };
+    const createRecord = (fields, node) => {
+        const record = Object.create(null);
+        for (const [field, value] of fields)
+            record[field] = value;
+        if (dataValueCount(record) > 10000) {
+            fail(node, "This record exceeds the safe data budget.", "Use fewer fields or smaller nested values.", "MOTIF-R014");
+        }
+        return record;
+    };
+    const recordTarget = (name, node) => {
+        const value = variable(name);
+        if (!value || typeof value !== "object" || Array.isArray(value)) {
+            return fail(node, `The variable "${name}" isn't a record.`, 'Use "let name be {...}" before reading or changing this record.', "MOTIF-R016");
+        }
+        return value;
+    };
+    const recordField = (target, field, node) => {
+        if (!target || typeof target !== "object" || Array.isArray(target)) {
+            return fail(node, "This value isn't a record.", "Read a field from a record value.", "MOTIF-R016");
+        }
+        const record = target;
+        if (!Object.prototype.hasOwnProperty.call(record, field)) {
+            return fail(node, `The record has no field named "${field}".`, "Check the field name or add it to the record literal.", "MOTIF-R015");
+        }
+        return record[field];
+    };
+    const step = (node) => {
+        instructionBudget--;
+        if (instructionBudget < 0) {
+            fail(node, "This program used too many instructions in one frame.", "Reduce the number of loop iterations or recursive calls.", "MOTIF-R001");
+        }
+    };
+    const number = (value, node, label) => {
+        if (typeof value !== "number") {
+            return fail(node, `${label} must be a number, not a ${typeof value}.`, "Use a numeric expression here.", "MOTIF-R002");
+        }
+        if (!Number.isFinite(value))
+            fail(node, `${label} must be a finite number.`, "Use a finite numeric value.", "MOTIF-R003");
+        return value;
+    };
+    const rangeNumber = (value, node, label, min, max) => {
+        const result = number(value, node, label);
+        if (result < min || result > max) {
+            fail(node, `${label} must be from ${min} to ${max}.`, `Use a finite number from ${min} to ${max}.`, "MOTIF-R021");
+        }
+        return result;
+    };
+    const parseColor = (value, node) => {
+        if (typeof value !== "string")
+            return fail(node, "A color helper received a non-string color.", "Use a named CSS color, hex color, or color constructor result.", "MOTIF-R022");
+        const text = value;
+        const lower = text.toLowerCase();
+        if (lower === "transparent")
+            return { r: 0, g: 0, b: 0, a: 0 };
+        const named = cssNamedRgb[lower];
+        const hex = named ?? (text.startsWith("#") ? text.slice(1) : "");
+        if (/^(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(hex)) {
+            const expanded = hex.length <= 4 ? [...hex].map((digit) => digit + digit).join("") : hex;
+            return {
+                r: parseInt(expanded.slice(0, 2), 16),
+                g: parseInt(expanded.slice(2, 4), 16),
+                b: parseInt(expanded.slice(4, 6), 16),
+                a: expanded.length === 8 ? parseInt(expanded.slice(6, 8), 16) / 255 : 1,
+            };
+        }
+        return fail(node, `The color "${text}" isn't a supported color value.`, "Use a standard CSS name, a 3/4/6/8-digit hex color, or a color constructor result.", "MOTIF-R022");
+    };
+    const channelHex = (channel) => Math.round(channel).toString(16).padStart(2, "0");
+    const canonicalColor = (r, g, b, a = 1) => `#${channelHex(r)}${channelHex(g)}${channelHex(b)}${a === 1 ? "" : channelHex(a * 255)}`;
+    const rgbToHsl = (r, g, b) => {
+        const red = r / 255, green = g / 255, blue = b / 255;
+        const max = Math.max(red, green, blue), min = Math.min(red, green, blue);
+        let hue = 0, saturation = 0;
+        const lightness = (max + min) / 2;
+        if (max !== min) {
+            const delta = max - min;
+            saturation = lightness > 0.5 ? delta / (2 - max - min) : delta / (max + min);
+            if (max === red)
+                hue = ((green - blue) / delta + (green < blue ? 6 : 0)) * 60;
+            else if (max === green)
+                hue = ((blue - red) / delta + 2) * 60;
+            else
+                hue = ((red - green) / delta + 4) * 60;
+        }
+        return [hue, saturation * 100, lightness * 100];
+    };
+    const hslToRgb = (h, s, l) => {
+        const hue = ((h % 360) + 360) % 360 / 360;
+        const saturation = s / 100, lightness = l / 100;
+        if (saturation === 0) {
+            const channel = lightness * 255;
+            return [channel, channel, channel];
+        }
+        const q = lightness < 0.5 ? lightness * (1 + saturation) : lightness + saturation - lightness * saturation;
+        const p = 2 * lightness - q;
+        const hueChannel = (offset) => {
+            let t = hue + offset;
+            if (t < 0)
+                t += 1;
+            if (t > 1)
+                t -= 1;
+            if (t < 1 / 6)
+                return p + (q - p) * 6 * t;
+            if (t < 1 / 2)
+                return q;
+            if (t < 2 / 3)
+                return p + (q - p) * (2 / 3 - t) * 6;
+            return p;
+        };
+        return [hueChannel(1 / 3) * 255, hueChannel(0) * 255, hueChannel(-1 / 3) * 255];
+    };
+    const expression = (node, depth = 0) => {
+        switch (node.kind) {
+            case "literal":
+                return node.value;
+            case "time":
+                return node.value;
+            case "frame":
+                return node.value * frameDuration;
+            case "input":
+                if (node.source === "mouse")
+                    return node.axis === "x" ? inputSnapshot.mouse.x : inputSnapshot.mouse.y;
+                return inputSnapshot.keys.has(node.key);
+            case "identifier": {
+                if (node.name.toLowerCase() === "time")
+                    return time;
+                if (node.name.toLowerCase() === "frame")
+                    return frameIndex;
+                const value = variable(node.name);
+                if (value !== undefined)
+                    return value;
+                return node.name;
+            }
+            case "unary": {
+                const value = expression(node.operand, depth);
+                if (node.operator === "not")
+                    return !value;
+                return node.operator === "-" ? -number(value, node, "This expression") : number(value, node, "This expression");
+            }
+            case "binary": {
+                const left = expression(node.left, depth);
+                if (node.operator === "and")
+                    return Boolean(left) && Boolean(expression(node.right, depth));
+                if (node.operator === "or")
+                    return Boolean(left) || Boolean(expression(node.right, depth));
+                const right = expression(node.right, depth);
+                if (node.operator === "+" && (typeof left === "string" || typeof right === "string")) {
+                    return String(left) + String(right);
+                }
+                if (["==", "!="].includes(node.operator)) {
+                    const equal = left === right;
+                    return node.operator === "==" ? equal : !equal;
+                }
+                if (["<", "<=", ">", ">="].includes(node.operator)) {
+                    if (typeof left === "string" && typeof right === "string") {
+                        if (node.operator === "<")
+                            return left < right;
+                        if (node.operator === "<=")
+                            return left <= right;
+                        if (node.operator === ">")
+                            return left > right;
+                        return left >= right;
+                    }
+                    const a = number(left, node, "This comparison");
+                    const b = number(right, node, "This comparison");
+                    if (node.operator === "<")
+                        return a < b;
+                    if (node.operator === "<=")
+                        return a <= b;
+                    if (node.operator === ">")
+                        return a > b;
+                    return a >= b;
+                }
+                const a = number(left, node, "This expression");
+                const b = number(right, node, "This expression");
+                if (node.operator === "+")
+                    return a + b;
+                if (node.operator === "-")
+                    return a - b;
+                if (node.operator === "*")
+                    return a * b;
+                if (node.operator === "/") {
+                    if (b === 0)
+                        fail(node, "This expression divides by zero.", "Use a non-zero divisor.", "MOTIF-R004");
+                    return a / b;
+                }
+                if (node.operator === "%") {
+                    if (b === 0)
+                        fail(node, "This expression divides by zero.", "Use a non-zero divisor.", "MOTIF-R004");
+                    return a % b;
+                }
+                return 0;
+            }
+            case "call":
+                return call(node.name, node.arguments, node, depth);
+            case "list":
+                return createList(node.elements.map((element) => expression(element, depth)), node);
+            case "index": {
+                const target = expression(node.target, depth);
+                if (!Array.isArray(target)) {
+                    return fail(node, "This value isn't a list.", "Read an index from a list variable.", "MOTIF-R012");
+                }
+                const index = listIndex(expression(node.index, depth), node, target.length);
+                return target[index];
+            }
+            case "record":
+                return createRecord(node.fields.map((field) => [field.name, expression(field.value, depth)]), node);
+            case "field":
+                return recordField(expression(node.target, depth), node.field, node);
+        }
+    };
+    if (frameRateSetup) {
+        frameRate = number(expression(frameRateSetup.value), frameRateSetup, "Frame rate");
+        frameDuration = 1000 / frameRate;
+        frameIndex = Math.floor(time / frameDuration);
+    }
+    const call = (name, args, node, depth) => {
+        if (depth >= 128) {
+            fail(node, "This function call is too deeply nested.", "Reduce recursive calls or add a base case.", "MOTIF-R005");
+        }
+        const values = args.map((argument) => expression(argument, depth));
+        if (name.toLowerCase() === "random") {
+            const minimum = values.length === 2 ? number(values[0], node, "Random bounds") : 0;
+            const maximum = values.length === 0 ? 1 : number(values[values.length - 1], node, "Random bounds");
+            return minimum + nextRandom() * (maximum - minimum);
+        }
+        if (name.toLowerCase() === "noise") {
+            return noise(number(values[0], node, "Noise input"), values.length > 1 ? number(values[1], node, "Noise input") : 0);
+        }
+        const lower = name.toLowerCase();
+        const numeric = (index, label) => number(values[index], node, label);
+        if (lower === "abs")
+            return Math.abs(numeric(0, "Abs input"));
+        if (lower === "min")
+            return Math.min(numeric(0, "Min input"), numeric(1, "Min input"));
+        if (lower === "max")
+            return Math.max(numeric(0, "Max input"), numeric(1, "Max input"));
+        if (lower === "clamp") {
+            const value = numeric(0, "Clamp value"), minimum = numeric(1, "Clamp minimum"), maximum = numeric(2, "Clamp maximum");
+            if (minimum > maximum)
+                fail(node, "Clamp minimum is greater than its maximum.", "Use a minimum that is no greater than the maximum.", "MOTIF-R021");
+            return Math.min(Math.max(value, minimum), maximum);
+        }
+        if (lower === "floor")
+            return Math.floor(numeric(0, "Floor input"));
+        if (lower === "ceil")
+            return Math.ceil(numeric(0, "Ceil input"));
+        if (lower === "round")
+            return Math.round(numeric(0, "Round input"));
+        if (lower === "sqrt") {
+            const value = numeric(0, "Square root input");
+            if (value < 0)
+                fail(node, "Square root input must be non-negative.", "Use a finite number from 0 upward.", "MOTIF-R021");
+            return Math.sqrt(value);
+        }
+        if (lower === "sin")
+            return Math.sin(numeric(0, "Sine degrees") * Math.PI / 180);
+        if (lower === "cos")
+            return Math.cos(numeric(0, "Cosine degrees") * Math.PI / 180);
+        if (lower === "lerp") {
+            const t = rangeNumber(values[2], node, "Lerp t", 0, 1);
+            return numeric(0, "Lerp start") + (numeric(1, "Lerp end") - numeric(0, "Lerp start")) * t;
+        }
+        if (lower === "rgb") {
+            const r = rangeNumber(values[0], node, "RGB red", 0, 255), g = rangeNumber(values[1], node, "RGB green", 0, 255), b = rangeNumber(values[2], node, "RGB blue", 0, 255);
+            return canonicalColor(r, g, b);
+        }
+        if (lower === "hsl") {
+            const h = rangeNumber(values[0], node, "HSL hue", 0, 360), s = rangeNumber(values[1], node, "HSL saturation", 0, 100), l = rangeNumber(values[2], node, "HSL lightness", 0, 100);
+            const [r, g, b] = hslToRgb(h, s, l);
+            return canonicalColor(r, g, b);
+        }
+        if (lower === "mix" || lower === "lighten" || lower === "darken") {
+            const colorA = parseColor(values[0], node);
+            if (lower === "mix") {
+                const colorB = parseColor(values[1], node), t = rangeNumber(values[2], node, "Mix t", 0, 1);
+                return canonicalColor(colorA.r + (colorB.r - colorA.r) * t, colorA.g + (colorB.g - colorA.g) * t, colorA.b + (colorB.b - colorA.b) * t, colorA.a + (colorB.a - colorA.a) * t);
+            }
+            const amount = rangeNumber(values[1], node, `${lower === "lighten" ? "Lighten" : "Darken"} amount`, 0, 1);
+            const [h, s, l] = rgbToHsl(colorA.r, colorA.g, colorA.b);
+            const adjusted = lower === "lighten" ? Math.min(100, l + amount * 100) : Math.max(0, l - amount * 100);
+            const [r, g, b] = hslToRgb(h, s, adjusted);
+            return canonicalColor(r, g, b, colorA.a);
+        }
+        const fn = functions.get(name);
+        if (!fn)
+            return name;
+        const previous = environments;
+        environments = [new Map(fn.parameters.map((parameter, index) => [parameter, values[index]]))];
+        const frame = { returned: false, value: undefined };
+        returnFrames.push(frame);
+        try {
+            runStatements(fn.body, depth + 1, 0, "parallel");
+        }
+        finally {
+            returnFrames.pop();
+            environments = previous;
+        }
+        return frame.value ?? 0;
+    };
+    const nextRandom = () => {
+        randomState += 0x6d2b79f5;
+        let value = randomState;
+        value = Math.imul(value ^ (value >>> 15), value | 1);
+        value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+        return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+    };
+    const noise = (x, y) => {
+        const lattice = (ix, iy) => {
+            let value = Math.imul(ix | 0, 0x1f123bb5) ^ Math.imul(iy | 0, 0x5f356495) ^ (seed | 0);
+            value = Math.imul(value ^ (value >>> 16), 0x45d9f3b);
+            value = Math.imul(value ^ (value >>> 16), 0x45d9f3b);
+            return ((value ^ (value >>> 16)) >>> 0) / 4294967295;
+        };
+        const smooth = (value) => value * value * (3 - 2 * value);
+        const x0 = Math.floor(x);
+        const y0 = Math.floor(y);
+        const fx = smooth(x - x0);
+        const fy = smooth(y - y0);
+        const top = lattice(x0, y0) * (1 - fx) + lattice(x0 + 1, y0) * fx;
+        const bottom = lattice(x0, y0 + 1) * (1 - fx) + lattice(x0 + 1, y0 + 1) * fx;
+        return top * (1 - fy) + bottom * fy;
+    };
+    const position = (value) => {
+        if (value.kind === "coordinates") {
+            const x = number(expression(value.x), value.x, "X coordinate");
+            const y = number(expression(value.y), value.y, "Y coordinate");
+            return componentOrigin ? [x + componentOrigin.x, y + componentOrigin.y] : [x, y];
+        }
+        const width = canvas.width;
+        const height = canvas.height;
+        const anchor = [
+            value.x === "left" ? 0 : value.x === "right" ? width : width / 2,
+            value.y === "top" ? 0 : value.y === "bottom" ? height : height / 2,
+        ];
+        if (componentOrigin && value.x === "center" && value.y === "center") {
+            return [componentOrigin.x, componentOrigin.y];
+        }
+        return anchor;
+    };
+    const style = (value, kind) => ({
+        color: value.color ? String(expression(value.color)) : kind === "line" ? "coral" : "coral",
+        strokeColor: value.strokeColor ? String(expression(value.strokeColor)) : kind === "line" ? "coral" : undefined,
+        strokeWidth: value.strokeWidth ? number(expression(value.strokeWidth), value.strokeWidth, "Stroke width") : 1,
+        opacity: value.opacity ? number(expression(value.opacity), value.opacity, "Opacity") : 1,
+    });
+    const addShape = (shape) => {
+        const named = shapes.get(shape.name) ?? [];
+        named.push(shape);
+        shapes.set(shape.name, named);
+        mostRecentShape = shape;
+        for (const group of groupStack) {
+            const members = groups.get(group) ?? [];
+            members.push(shape);
+            groups.set(group, members);
+        }
+    };
+    const valuesFor = (name) => shapes.get(name) ?? groups.get(name) ?? [];
+    const prefixComponentStatement = (statement, prefix) => {
+        const localName = (name) => `${prefix}__${name}`;
+        const clone = (value) => prefixComponentStatement(value, prefix);
+        const cloneBody = (body) => body.map(clone);
+        switch (statement.kind) {
+            case "circle":
+            case "rect":
+            case "line":
+            case "polygon":
+            case "path":
+            case "text":
+                return { ...statement, name: localName(statement.name) };
+            case "group":
+                return { ...statement, name: localName(statement.name), body: cloneBody(statement.body) };
+            case "move":
+            case "rotate":
+            case "scale":
+                return { ...statement, name: localName(statement.name) };
+            case "animate":
+                return { ...statement, ...(statement.name ? { name: localName(statement.name) } : {}) };
+            case "sequence":
+            case "parallel":
+            case "loop":
+            case "repeat":
+            case "function":
+            case "for":
+                return { ...statement, body: cloneBody(statement.body) };
+            case "if":
+                return { ...statement, consequent: cloneBody(statement.consequent), alternate: cloneBody(statement.alternate) };
+            default:
+                return statement;
+        }
+    };
+    const runStatements = (statements, depth, start, mode, repeating = false) => {
+        environments.push(new Map());
+        try {
+            let cursor = start;
+            let longest = 0;
+            for (const statement of statements) {
+                step(statement);
+                const statementStart = mode === "sequence" ? cursor : start;
+                const duration = runStatement(statement, depth, statementStart, repeating);
+                longest = Math.max(longest, statementStart - start + duration);
+                if (mode === "sequence")
+                    cursor += duration;
+                const returnFrame = returnFrames[returnFrames.length - 1];
+                if (returnFrame?.returned) {
+                    return { duration: mode === "sequence" ? cursor - start : longest, returned: true, value: returnFrame.value };
+                }
+            }
+            return { duration: mode === "sequence" ? cursor - start : longest, returned: false };
+        }
+        finally {
+            environments.pop();
+        }
+    };
+    const runStatement = (statement, depth, start, repeating) => {
+        switch (statement.kind) {
+            case "canvas":
+                return 0;
+            case "gradient":
+                return 0;
+            case "frameRate":
+                return 0;
+            case "background":
+                background = String(expression(statement.color, depth));
+                return 0;
+            case "seed":
+                seed = number(expression(statement.value, depth), statement, "Seed");
+                randomState = seed | 0;
+                return 0;
+            case "let":
+                declare(statement.name, expression(statement.value, depth));
+                return 0;
+            case "set":
+                assign(statement.name, expression(statement.value, depth));
+                return 0;
+            case "setIndex": {
+                const target = listTarget(statement.name, statement);
+                const index = listIndex(expression(statement.index, depth), statement.index, target.length);
+                target[index] = expression(statement.value, depth);
+                return 0;
+            }
+            case "setField": {
+                const target = recordTarget(statement.name, statement);
+                if (!Object.prototype.hasOwnProperty.call(target, statement.field)) {
+                    fail(statement, `The record has no field named "${statement.field}".`, "Check the field name or add it to the record literal.", "MOTIF-R015");
+                }
+                const added = expression(statement.value, depth);
+                const oldCount = dataValueCount(target[statement.field]);
+                const nextCount = dataValueCount(target) - oldCount + dataValueCount(added);
+                if (nextCount > 10000) {
+                    fail(statement, "This record exceeds the safe data budget.", "Use a smaller nested value.", "MOTIF-R014");
+                }
+                target[statement.field] = added;
+                return 0;
+            }
+            case "add": {
+                const target = listTarget(statement.name, statement);
+                const added = expression(statement.value, depth);
+                if (target.length >= 10000 || dataValueCount(added) + dataValueCount(target) > 10000) {
+                    fail(statement, "This list exceeds the safe data budget.", "Use a smaller list or remove elements before adding more.", "MOTIF-R014");
+                }
+                target.push(added);
+                return 0;
+            }
+            case "circle": {
+                const [x, y] = position(statement.position);
+                addShape({ kind: "circle", name: statement.name, x, y,
+                    size: number(expression(statement.size, depth), statement.size, "Circle size"),
+                    ...style(statement.style, "circle"), rotation: 0, scale: 1 });
+                return 0;
+            }
+            case "rect": {
+                const [x, y] = position(statement.position);
+                addShape({ kind: "rect", name: statement.name, x, y,
+                    width: number(expression(statement.width, depth), statement.width, "Rectangle width"),
+                    height: number(expression(statement.height, depth), statement.height, "Rectangle height"),
+                    ...style(statement.style, "rect"), rotation: 0, scale: 1 });
+                return 0;
+            }
+            case "line": {
+                const [x, y] = position(statement.from);
+                const [x2, y2] = position(statement.to);
+                addShape({ kind: "line", name: statement.name, x, y, x2, y2,
+                    ...style(statement.style, "line"), rotation: 0, scale: 1 });
+                return 0;
+            }
+            case "polygon": {
+                const [x, y] = position(statement.position);
+                addShape({ kind: "polygon", name: statement.name, x, y,
+                    points: statement.points.map(([px, py]) => [
+                        number(expression(px, depth), px, "Polygon point"),
+                        number(expression(py, depth), py, "Polygon point"),
+                    ]),
+                    ...style(statement.style, "polygon"), rotation: 0, scale: 1 });
+                return 0;
+            }
+            case "path": {
+                const [x, y] = position(statement.position);
+                const commands = statement.commands.map((command) => {
+                    if (command.kind === "close")
+                        return { kind: "close" };
+                    if (command.kind === "move" || command.kind === "line") {
+                        return { kind: command.kind,
+                            x: number(expression(command.x, depth), command.x, "Path X"),
+                            y: number(expression(command.y, depth), command.y, "Path Y") };
+                    }
+                    if (command.kind === "quadratic") {
+                        return { kind: "quadratic",
+                            cx: number(expression(command.cx, depth), command.cx, "Quadratic control X"),
+                            cy: number(expression(command.cy, depth), command.cy, "Quadratic control Y"),
+                            x: number(expression(command.x, depth), command.x, "Path X"),
+                            y: number(expression(command.y, depth), command.y, "Path Y") };
+                    }
+                    if (command.kind !== "cubic")
+                        throw new Error("Invalid path command");
+                    return { kind: "cubic",
+                        c1x: number(expression(command.c1x, depth), command.c1x, "Cubic control X"),
+                        c1y: number(expression(command.c1y, depth), command.c1y, "Cubic control Y"),
+                        c2x: number(expression(command.c2x, depth), command.c2x, "Cubic control X"),
+                        c2y: number(expression(command.c2y, depth), command.c2y, "Cubic control Y"),
+                        x: number(expression(command.x, depth), command.x, "Path X"),
+                        y: number(expression(command.y, depth), command.y, "Path Y") };
+                });
+                addShape({ kind: "path", name: statement.name, x, y, commands,
+                    ...style(statement.style, "path"), rotation: 0, scale: 1 });
+                return 0;
+            }
+            case "text": {
+                const [x, y] = position(statement.position);
+                addShape({ kind: "text", name: statement.name, x, y, text: statement.text,
+                    size: number(expression(statement.size, depth), statement.size, "Text size"),
+                    ...style(statement.style, "text"), rotation: 0, scale: 1 });
+                return 0;
+            }
+            case "image": {
+                const [x, y] = position(statement.position);
+                const source = statement.source.replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+/g, "/");
+                const dataUrl = assets?.[source];
+                if (!dataUrl) {
+                    fail(statement, `The image asset "${source}" isn't available.`, "Add the local raster file to the project asset map.", "MOTIF-R020");
+                }
+                addShape({ kind: "image", name: statement.name, x, y, source: dataUrl,
+                    width: number(expression(statement.width, depth), statement.width, "Image width"),
+                    height: number(expression(statement.height, depth), statement.height, "Image height"),
+                    aspect: 1, color: "", strokeWidth: 1, opacity: 1, rotation: 0, scale: 1 });
+                return 0;
+            }
+            case "move":
+                transforms.push({ kind: "move", name: statement.name,
+                    x: number(expression(statement.x), statement, "X movement"),
+                    y: number(expression(statement.y), statement, "Y movement") });
+                return 0;
+            case "rotate":
+            case "scale":
+                transforms.push({ kind: statement.kind, name: statement.name,
+                    value: number(expression(statement.value), statement, statement.kind === "rotate" ? "Rotation" : "Scale") });
+                return 0;
+            case "animate": {
+                const duration = Math.max(0, number(expression(statement.duration, depth), statement.duration, "Animation duration"));
+                const delay = statement.delay ? Math.max(0, number(expression(statement.delay, depth), statement.delay, "Animation delay")) : 0;
+                const target = number(expression(statement.value, depth), statement.value, "Animation target");
+                if (!statement.name && !mostRecentShape) {
+                    fail(statement, "There's no earlier shape for this animation to target.", "Draw a shape first, or name the shape after animate.", "MOTIF-R009");
+                }
+                tracks.push({ ...(statement.name ? { name: statement.name } : { target: mostRecentShape }), property: statement.property,
+                    value: target, line: statement.line, column: statement.column,
+                    start, duration, delay, easing: statement.easing, ...(repeating ? { repeatPeriod: 1000 } : {}) });
+                totalDuration = Math.max(totalDuration, start + delay + duration);
+                return delay + duration;
+            }
+            case "sequence":
+                return runStatements(statement.body, depth, start, "sequence", repeating).duration;
+            case "parallel":
+                return runStatements(statement.body, depth, start, "parallel", repeating).duration;
+            case "group":
+                groupStack.push(statement.name);
+                {
+                    const duration = runStatements(statement.body, depth, start, "parallel", repeating).duration;
+                    groupStack.pop();
+                    return duration;
+                }
+            case "loop": {
+                const firstTrack = tracks.length;
+                if (!statement.count) {
+                    const duration = runStatements(statement.body, depth, start, "sequence", true).duration || 1000;
+                    for (const track of tracks.slice(firstTrack))
+                        track.repeatPeriod = duration;
+                    totalDuration = Infinity;
+                    return Infinity;
+                }
+                const count = Math.floor(number(expression(statement.count, depth), statement.count, "Loop count"));
+                if (count < 0 || count > 10000)
+                    fail(statement, "This loop count is outside the safe range.", "Use a count from 0 to 10,000.", "MOTIF-R011");
+                let duration = 0;
+                for (let index = 0; index < count; index++) {
+                    step(statement);
+                    const result = runStatements(statement.body, depth, start + duration, "parallel", repeating);
+                    duration += result.duration;
+                }
+                return duration;
+            }
+            case "if":
+                return runStatements(expression(statement.condition, depth) ? statement.consequent : statement.alternate, depth, start, "parallel", repeating).duration;
+            case "repeat": {
+                const count = Math.floor(number(expression(statement.count, depth), statement.count, "Repeat count"));
+                if (count < 0 || count > 10000)
+                    fail(statement, "This repeat count is outside the safe range.", "Use a count from 0 to 10,000.", "MOTIF-R011");
+                for (let index = 0; index < count; index++) {
+                    step(statement);
+                    runStatements(statement.body, depth, start, "parallel", repeating);
+                }
+                return 0;
+            }
+            case "for": {
+                const first = number(expression(statement.start, depth), statement.start, "For-loop start");
+                const last = number(expression(statement.end, depth), statement.end, "For-loop end");
+                const increment = number(expression(statement.step, depth), statement.step, "For-loop step");
+                if (increment === 0)
+                    fail(statement, "A for-loop step can't be zero.", "Use a positive or negative step so the loop can advance.", "MOTIF-R011");
+                environments.push(new Map());
+                try {
+                    for (let value = first, iterations = 0; increment > 0 ? value <= last : value >= last; value += increment, iterations++) {
+                        if (iterations >= 10000)
+                            fail(statement, "This for-loop exceeded its safe iteration limit.", "Use a smaller range or a larger step.", "MOTIF-R011");
+                        step(statement);
+                        declare(statement.name, value);
+                        runStatements(statement.body, depth, start, "parallel", repeating);
+                    }
+                }
+                finally {
+                    environments.pop();
+                }
+                return 0;
+            }
+            case "function":
+                return 0;
+            case "component":
+                return 0;
+            case "import":
+            case "export":
+                return 0;
+            case "place": {
+                const component = components.get(statement.component);
+                if (!component)
+                    return 0;
+                const values = statement.arguments.map((argument) => expression(argument, depth));
+                const x = number(expression(statement.x, depth), statement.x, "Placement X");
+                const y = number(expression(statement.y, depth), statement.y, "Placement Y");
+                const previousEnvironments = environments;
+                const previousOrigin = componentOrigin;
+                environments = [new Map(component.parameters.map((parameter, index) => [parameter, values[index]]))];
+                componentOrigin = { x, y };
+                groupStack.push(statement.name);
+                try {
+                    placementCounter++;
+                    const prefix = `${statement.name}__${placementCounter}`;
+                    const body = component.body.map((item) => prefixComponentStatement(item, prefix));
+                    runStatements(body, depth + 1, start, "parallel", repeating);
+                }
+                finally {
+                    groupStack.pop();
+                    componentOrigin = previousOrigin;
+                    environments = previousEnvironments;
+                }
+                return 0;
+            }
+            case "call":
+                call(statement.name, statement.arguments, statement, depth);
+                return 0;
+            case "return":
+                if (returnFrames.length > 0) {
+                    const frame = returnFrames[returnFrames.length - 1];
+                    frame.returned = true;
+                    frame.value = statement.value ? expression(statement.value, depth) : undefined;
+                }
+                return 0;
+        }
+    };
+    const canvasSetup = program.statements.find((statement) => statement.kind === "canvas");
+    if (!canvasSetup) {
+        return fail({ line: 1, column: 1 }, "This program doesn't set up a canvas.", "Add a line such as: canvas 640 640", "MOTIF-R006");
+    }
+    const width = number(expression(canvasSetup.width), canvasSetup, "Canvas width");
+    const height = number(expression(canvasSetup.height), canvasSetup, "Canvas height");
+    if (width < 1 || height < 1 || width > 8192 || height > 8192) {
+        fail(canvasSetup, "Canvas dimensions must be between 1 and 8192 pixels.", "Use a positive width and height no larger than 8192.", "MOTIF-R007");
+    }
+    const actualWidth = Math.round(width);
+    const actualHeight = Math.round(height);
+    if (canvas.width !== actualWidth)
+        canvas.width = actualWidth;
+    if (canvas.height !== actualHeight)
+        canvas.height = actualHeight;
+    const context = canvas.getContext("2d") ??
+        fail(canvasSetup, "This browser couldn't create a 2D canvas.", "Try another browser or refresh the playground.", "MOTIF-R008");
+    const hoistFunctions = (statements) => {
+        for (const statement of statements) {
+            if (statement.kind === "function")
+                functions.set(statement.name, statement);
+            if (statement.kind === "sequence" || statement.kind === "parallel" ||
+                statement.kind === "group" || statement.kind === "loop" ||
+                statement.kind === "repeat" || statement.kind === "for" ||
+                statement.kind === "function") {
+                hoistFunctions(statement.body);
+            }
+            else if (statement.kind === "if") {
+                hoistFunctions(statement.consequent);
+                hoistFunctions(statement.alternate);
+            }
+        }
+    };
+    hoistFunctions(program.statements);
+    const hoistComponents = (statements) => {
+        for (const statement of statements) {
+            if (statement.kind === "component")
+                components.set(statement.name, statement);
+        }
+    };
+    hoistComponents(program.statements);
+    const runResult = runStatements(program.statements, 0, 0, "parallel");
+    totalDuration = Math.max(totalDuration, runResult.duration);
+    for (const transform of transforms) {
+        for (const shape of valuesFor(transform.name)) {
+            if (transform.kind === "move") {
+                shape.x += transform.x;
+                shape.y += transform.y;
+                if (shape.x2 !== undefined)
+                    shape.x2 += transform.x;
+                if (shape.y2 !== undefined)
+                    shape.y2 += transform.y;
+            }
+            else if (transform.kind === "rotate") {
+                shape.rotation += transform.value;
+            }
+            else {
+                shape.scale *= transform.value;
+            }
+        }
+    }
+    for (const track of tracks) {
+        const targets = track.target ? [track.target] : track.name ? valuesFor(track.name) : [];
+        for (const shape of targets) {
+            const initial = getAnimatedValue(shape, track.property);
+            if (initial === undefined) {
+                return fail(track, `The "${track.property}" property isn't numeric on "${track.name ?? shape.name}".`, "Animate a numeric property such as x, y, size, opacity, or scale.", "MOTIF-R010");
+            }
+            const relativeTime = time - track.start;
+            if (relativeTime < 0)
+                continue;
+            const elapsed = track.repeatPeriod
+                ? (relativeTime % track.repeatPeriod) - track.delay
+                : relativeTime - track.delay;
+            if (elapsed < 0)
+                continue;
+            const progress = track.duration === 0 ? 1 : Math.min(1, elapsed / track.duration);
+            setAnimatedValue(shape, track.property, initial + (track.value - initial) * ease(track.easing, progress));
+        }
+    }
+    context.clearRect(0, 0, actualWidth, actualHeight);
+    if (background !== null) {
+        context.fillStyle = background;
+        context.fillRect(0, 0, actualWidth, actualHeight);
+    }
+    for (const shapeList of shapes.values()) {
+        for (const shape of shapeList)
+            draw(context, shape);
+    }
+    return totalDuration;
+    function ease(kind, value) {
+        if (kind === "ease in")
+            return value * value;
+        if (kind === "ease out")
+            return 1 - (1 - value) * (1 - value);
+        if (kind === "ease in out")
+            return value < 0.5 ? 2 * value * value : 1 - Math.pow(-2 * value + 2, 2) / 2;
+        if (kind === "back")
+            return 1 + 2.70158 * Math.pow(value - 1, 3) + 1.70158 * Math.pow(value - 1, 2);
+        if (kind === "bounce") {
+            const n = 7.5625;
+            const d = 2.75;
+            if (value < 1 / d)
+                return n * value * value;
+            if (value < 2 / d)
+                return n * (value -= 1.5 / d) * value + 0.75;
+            if (value < 2.5 / d)
+                return n * (value -= 2.25 / d) * value + 0.9375;
+            return n * (value -= 2.625 / d) * value + 0.984375;
+        }
+        return value;
+    }
+    function getAnimatedValue(shape, property) {
+        if (property === "x" || property === "y" || property === "size" || property === "width" ||
+            property === "height" || property === "opacity" || property === "rotation" || property === "scale") {
+            const value = shape[property];
+            return typeof value === "number" ? value : undefined;
+        }
+        return undefined;
+    }
+    function setAnimatedValue(shape, property, value) {
+        if (property === "x" || property === "y" || property === "size" || property === "width" ||
+            property === "height" || property === "opacity" || property === "rotation" || property === "scale") {
+            shape[property] = value;
+        }
+    }
+    function draw(ctx, shape) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, shape.opacity));
+        ctx.translate(shape.x, shape.y);
+        ctx.rotate(shape.rotation * Math.PI / 180);
+        ctx.scale(shape.scale, shape.scale);
+        ctx.fillStyle = resolvePaint(ctx, shape, shape.color);
+        ctx.strokeStyle = shape.strokeColor ? resolvePaint(ctx, shape, shape.strokeColor) : shape.color;
+        ctx.lineWidth = shape.strokeWidth;
+        ctx.beginPath();
+        if (shape.kind === "circle") {
+            ctx.arc(0, 0, Math.max(0, shape.size / 2), 0, Math.PI * 2);
+            if (shape.color)
+                ctx.fill();
+            if (shape.strokeColor)
+                ctx.stroke();
+        }
+        else if (shape.kind === "rect") {
+            ctx.rect(-shape.width / 2, -shape.height / 2, shape.width, shape.height);
+            ctx.fill();
+            if (shape.strokeColor)
+                ctx.stroke();
+        }
+        else if (shape.kind === "line") {
+            ctx.moveTo(0, 0);
+            ctx.lineTo(shape.x2 - shape.x, shape.y2 - shape.y);
+            ctx.stroke();
+        }
+        else if (shape.kind === "polygon") {
+            shape.points.forEach(([x, y], index) => {
+                if (index === 0)
+                    ctx.moveTo(x, y);
+                else
+                    ctx.lineTo(x, y);
+            });
+            ctx.closePath();
+            ctx.fill();
+            if (shape.strokeColor)
+                ctx.stroke();
+        }
+        else if (shape.kind === "path") {
+            for (const command of shape.commands) {
+                if (command.kind === "move")
+                    ctx.moveTo(command.x, command.y);
+                else if (command.kind === "line")
+                    ctx.lineTo(command.x, command.y);
+                else if (command.kind === "quadratic")
+                    ctx.quadraticCurveTo(command.cx, command.cy, command.x, command.y);
+                else if (command.kind === "cubic")
+                    ctx.bezierCurveTo(command.c1x, command.c1y, command.c2x, command.c2y, command.x, command.y);
+                else
+                    ctx.closePath();
+            }
+            ctx.fill("nonzero");
+            if (shape.strokeColor)
+                ctx.stroke();
+        }
+        else if (shape.kind === "image") {
+            const cache = canvas.__motifImageCache ??= new Map();
+            let entry = cache.get(shape.source);
+            if (!entry) {
+                const ImageConstructor = globalThis.Image;
+                if (!ImageConstructor)
+                    return;
+                const image = new ImageConstructor();
+                entry = { image, loaded: false, aspect: 1 };
+                cache.set(shape.source, entry);
+                image.onload = () => {
+                    entry.loaded = true;
+                    entry.aspect = image.naturalWidth > 0 && image.naturalHeight > 0
+                        ? image.naturalWidth / image.naturalHeight : 1;
+                    draw(ctx, shape);
+                };
+                image.src = shape.source;
+            }
+            if (!entry.loaded)
+                return;
+            shape.aspect = entry.aspect;
+            const width = Math.max(0, shape.width);
+            const height = Math.max(0, shape.height);
+            const drawWidth = entry.aspect >= width / height ? width : height * entry.aspect;
+            const drawHeight = entry.aspect >= width / height ? width / entry.aspect : height;
+            ctx.drawImage(entry.image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+        }
+        else {
+            ctx.font = `${shape.size}px sans-serif`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(shape.text, 0, 0);
+            if (shape.strokeColor)
+                ctx.strokeText(shape.text, 0, 0);
+        }
+        ctx.restore();
+    }
+    function bounds(ctx, shape) {
+        if (shape.kind === "circle") {
+            const radius = Math.max(0, shape.size / 2);
+            return { minX: -radius, minY: -radius, maxX: radius, maxY: radius };
+        }
+        if (shape.kind === "rect") {
+            return { minX: -shape.width / 2, minY: -shape.height / 2,
+                maxX: shape.width / 2, maxY: shape.height / 2 };
+        }
+        if (shape.kind === "line") {
+            const x = shape.x2 - shape.x;
+            const y = shape.y2 - shape.y;
+            return { minX: Math.min(0, x), minY: Math.min(0, y), maxX: Math.max(0, x), maxY: Math.max(0, y) };
+        }
+        if (shape.kind === "polygon") {
+            const xs = shape.points.map(([x]) => x);
+            const ys = shape.points.map(([, y]) => y);
+            return { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) };
+        }
+        if (shape.kind === "path") {
+            const xs = [];
+            const ys = [];
+            for (const command of shape.commands) {
+                if (command.kind === "close")
+                    continue;
+                if (command.kind === "move" || command.kind === "line") {
+                    xs.push(command.x);
+                    ys.push(command.y);
+                }
+                else if (command.kind === "quadratic") {
+                    xs.push(command.cx, command.x);
+                    ys.push(command.cy, command.y);
+                }
+                else if (command.kind === "cubic") {
+                    xs.push(command.c1x, command.c2x, command.x);
+                    ys.push(command.c1y, command.c2y, command.y);
+                }
+                else {
+                    xs.push(command.x);
+                    ys.push(command.y);
+                }
+            }
+            return { minX: Math.min(...xs, 0), minY: Math.min(...ys, 0),
+                maxX: Math.max(...xs, 0), maxY: Math.max(...ys, 0) };
+        }
+        const width = ctx.measureText?.(shape.text)?.width ?? shape.text.length * shape.size * 0.6;
+        return { minX: -width / 2, minY: -shape.size / 2, maxX: width / 2, maxY: shape.size / 2 };
+    }
+    function resolvePaint(ctx, shape, paint) {
+        if (typeof paint !== "string")
+            return paint;
+        const definition = gradients.get(paint);
+        if (!definition)
+            return paint;
+        const box = bounds(ctx, shape);
+        const width = box.maxX - box.minX;
+        const height = box.maxY - box.minY;
+        const mapX = (value) => box.minX + value * width;
+        const mapY = (value) => box.minY + value * height;
+        const normalized = (value, node, label) => {
+            const result = number(value, node, label);
+            if (!Number.isFinite(result) || result < 0 || result > 1) {
+                fail(node, `${label} must be a finite number from 0 to 1.`, "Use a normalized value from 0 to 1.", "MOTIF-R019");
+            }
+            return result;
+        };
+        const canvasGradient = definition.type === "linear"
+            ? ctx.createLinearGradient(mapX(normalized(expression(definition.from.x), definition.from.x, "Gradient X")), mapY(normalized(expression(definition.from.y), definition.from.y, "Gradient Y")), mapX(normalized(expression(definition.to.x), definition.to.x, "Gradient X")), mapY(normalized(expression(definition.to.y), definition.to.y, "Gradient Y")))
+            : (() => {
+                const cx = mapX(normalized(expression(definition.at.x), definition.at.x, "Gradient X"));
+                const cy = mapY(normalized(expression(definition.at.y), definition.at.y, "Gradient Y"));
+                const radius = normalized(expression(definition.radius), definition.radius, "Gradient radius");
+                return ctx.createRadialGradient(cx, cy, 0, cx, cy, radius * Math.min(width, height));
+            })();
+        const stops = definition.stops.map((stop) => {
+            const offset = number(expression(stop.offset), stop.offset, "Gradient stop offset");
+            if (!Number.isFinite(offset) || offset < 0 || offset > 1) {
+                fail(stop.offset, "A gradient stop offset must be a finite number from 0 to 1.", "Use an offset such as 0, 0.5, or 1.", "MOTIF-R017");
+            }
+            return { offset, color: String(expression(stop.color)) };
+        }).sort((a, b) => a.offset - b.offset);
+        for (const stop of stops) {
+            try {
+                canvasGradient.addColorStop(stop.offset, stop.color);
+            }
+            catch {
+                fail(definition, `The gradient stop color "${stop.color}" isn't a valid canvas color.`, "Use a named color or a quoted 3- or 6-digit hex color.", "MOTIF-R018");
+            }
+        }
+        return canvasGradient;
+    }
+});
+const NEUTRAL_INPUT_SNAPSHOT = { mouse: { x: 0, y: 0 }, keys: new Set() };
+const __motifAssets = {};
+function renderMotif(canvas, time = 0, input = NEUTRAL_INPUT_SNAPSHOT) {
+  return __motifExecute(canvas, __motifProgram, time, input, __motifAssets);
+}
+
+    const canvas = document.querySelector("canvas");
+    const duration = renderMotif(canvas, 0);
+    if (duration > 0) {
+      const started = performance.now();
+      const frame = (now) => {
+        const elapsed = now - started;
+        renderMotif(canvas, Number.isFinite(duration) ? Math.min(elapsed, duration) : elapsed);
+        if (!Number.isFinite(duration) || elapsed < duration) requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    }
+  </script>
+</body>
+</html>

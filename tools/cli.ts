@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { realpathSync } from "node:fs";
 import { compileWithLoader } from "../src/compiler-api.js";
 import { MotifError } from "../src/compiler-core/errors.js";
 import { standaloneHtml } from "../src/cli/standalone.js";
@@ -328,6 +329,6 @@ animate mark x to 500 over 2s easing ease in out
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
   process.exitCode = await runCli(process.argv.slice(2));
 }

@@ -1,0 +1,57 @@
+canvas 1080 1350
+
+gradient space linear from 0 0 to 1 1
+  stop 0 #07080d
+  stop 0.55 #151126
+  stop 1 #2a1732
+end
+
+rect backdrop at center width 1080 height 1350 fill space
+
+circle haloOuter at 540 570 size 760 stroke "#725cff" 2 opacity 0.38
+circle haloMid at 540 570 size 560 stroke "#ff6b57" 2 opacity 0.55
+circle haloInner at 540 570 size 350 stroke "#f3eee4" 2 opacity 0.72
+
+loop forever
+  animate haloOuter size to 820 over 8s easing ease in out
+end
+loop forever
+  animate haloMid size to 620 over 10s easing ease in out
+end
+loop forever
+  animate haloInner size to 390 over 6s easing ease in out
+end
+
+line orbitOne from 92 710 to 988 430 stroke "#725cff" 2 opacity 0.48
+line orbitTwo from 110 430 to 970 710 stroke "#ff6b57" 2 opacity 0.38
+
+circle planet at 540 570 size 250 fill "#0b0a12" stroke "#f3eee4" 3
+circle planetCore at 540 570 size 118 fill "#ff6b57"
+circle planetGlow at 540 570 size 72 fill "#f3eee4"
+
+polygon shardOne at 150 180 points 0 -54, 48 0, 0 54, -48 0 fill "#725cff" opacity 0.8
+polygon shardTwo at 930 1040 points 0 -38, 34 0, 0 38, -34 0 fill "#ff6b57" opacity 0.72
+polygon shardThree at 930 210 points 0 -24, 22 0, 0 24, -22 0 fill "#f3eee4" opacity 0.56
+
+loop forever
+  animate shardOne rotation to 360 over 16s easing linear
+end
+loop forever
+  animate shardTwo rotation to -360 over 20s easing linear
+end
+loop forever
+  animate shardThree rotation to 360 over 12s easing linear
+end
+
+text eyebrow "A STUDY IN WEIGHTLESS MOTION" at 540 110 size 22 color "#bdb6cb"
+text title "ANTIGRAVITY" at 540 245 size 108 color "#f3eee4"
+text subtitle "THE SPACE BETWEEN UP AND DOWN" at 540 314 size 24 color "#ffb09e"
+
+text indexLeft "01 / 01" at 95 1260 size 20 color "#bdb6cb"
+text indexRight "MOTION STUDY" at 985 1260 size 20 color "#bdb6cb"
+
+line ruleLeft from 95 1190 to 390 1190 stroke "#725cff" 2 opacity 0.72
+line ruleRight from 690 1190 to 985 1190 stroke "#ff6b57" 2 opacity 0.72
+
+text footer "NO FLOOR. NO CEILING. ONLY FORWARD." at 540 1210 size 26 color "#f3eee4"
+text coordinate "X 540  /  Y 570  /  ZERO-G" at 540 1280 size 18 color "#8f879c"
