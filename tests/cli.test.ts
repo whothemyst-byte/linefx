@@ -6,6 +6,7 @@ import { standaloneHtml } from "../src/cli/standalone.js";
 import { runCli } from "../tools/cli.js";
 import { formatMotif } from "../src/cli/formatter.js";
 import { renderSvg } from "../src/cli/svg.js";
+import { captureFramesParallel, probeFfmpegEncoders } from "../src/cli/export.js";
 
 describe("standalone HTML output", () => {
   it("embeds the generated renderer without external assets", () => {
@@ -53,6 +54,53 @@ describe("standalone HTML output", () => {
       expect(readFileSync(output, "utf8")).toContain("function renderMotif");
     } finally {
       rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("parses --time milliseconds and rejects invalid values", async () => {
+    const directory = mkdtempSync(path.join(process.cwd(), ".tmp-motif-"));
+    const source = path.join(directory, "study.motif");
+    writeFileSync(source, "canvas 200 200\ncircle mark at center size 40");
+    try {
+      const output = path.join(directory, "study.svg");
+      expect(await runCli(["export", source, "--format", "svg", "--time", "1250", "--output", output])).toBe(0);
+      const { javascript } = compile("canvas 200 200\ncircle mark at center size 40");
+      expect(readFileSync(output, "utf8")).toBe(renderSvg(javascript, 1250));
+      expect(await runCli(["export", source, "--format", "svg", "--time=-1", "--output", path.join(directory, "bad.svg")])).toBe(1);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("captures frames with bounded concurrency and deterministic completion order", async () => {
+    const completed: number[] = [];
+    let active = 0;
+    let peak = 0;
+    const results = await captureFramesParallel(9, async (index) => {
+      active += 1;
+      peak = Math.max(peak, active);
+      await new Promise((resolve) => setTimeout(resolve, (9 - index) % 3));
+      completed.push(index);
+      active -= 1;
+      return index;
+    });
+    expect(peak).toBe(4);
+    expect(completed).toHaveLength(9);
+    expect(completed).toEqual(expect.arrayContaining([0, 1, 2, 3, 4, 5, 6, 7, 8]));
+    expect(results).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+
+  it("checks tool availability without an input file", async () => {
+    expect(await runCli(["export", "--check-tools", "--format", "html"])).toBe(0);
+    expect(await runCli(["export", "--check-tools", "--format", "png"])).toBeTypeOf("number");
+  }, 15000);
+
+  it("detects ffmpeg encoder availability", async () => {
+    const ffmpeg = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
+    const encoders = await probeFfmpegEncoders(ffmpeg).catch(() => undefined);
+    if (encoders) {
+      expect(encoders).toHaveProperty("vp9");
+      expect(encoders).toHaveProperty("x264");
     }
   });
 

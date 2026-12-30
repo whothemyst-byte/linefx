@@ -8,7 +8,7 @@ import { compileWithLoader } from "../src/compiler-api.js";
 import { MotifError } from "../src/compiler-core/errors.js";
 import { standaloneHtml } from "../src/cli/standalone.js";
 import { formatMotif } from "../src/cli/formatter.js";
-import { exportMotif, type ExportFormat } from "../src/cli/export.js";
+import { checkExportTools, exportMotif, type ExportFormat } from "../src/cli/export.js";
 
 const usage = `Motif v1
 
@@ -16,7 +16,8 @@ Usage:
   motif new <name.motif>
   motif check <file.motif>
   motif build <file.motif> [output.html]
-  motif export <file.motif> --format <png|svg|gif|webm|mp4|html> [--output <path>]
+  motif export <file.motif> --format <png|svg|gif|webm|mp4|html> [--output <path>] [--time <milliseconds>]
+  motif export --check-tools --format <png|svg|gif|webm|mp4|html>
   motif fmt <file.motif> [--check]
   motif dev <file.motif> [--port <number>]
 
@@ -42,24 +43,38 @@ export async function runCli(args: string[]): Promise<number> {
   let inputPath: string | undefined;
   let outputPath: string | undefined;
   let exportFormat: ExportFormat | undefined;
+  let exportTime = 0;
+  let checkTools = false;
   if (command === "export") {
-    inputPath = commandArgs[0];
     const positional: string[] = [];
-    for (let index = 1; index < commandArgs.length; index += 1) {
+    for (let index = 0; index < commandArgs.length; index += 1) {
       const argument = commandArgs[index];
-      if (argument === "--format" || argument === "--output") {
+      if (argument === "--format" || argument === "--output" || argument === "--time") {
         const value = commandArgs[index + 1];
         if (!value) {
-          console.error(`Usage: motif export <file.motif> --format <png|svg|gif|webm|mp4|html> [--output <path>]`);
+          console.error(`Usage: motif export <file.motif> --format <png|svg|gif|webm|mp4|html> [--output <path>] [--time <milliseconds>]`);
           return 1;
         }
         if (argument === "--format") exportFormat = value as ExportFormat;
-        else outputPath = value;
+        else if (argument === "--output") outputPath = value;
+        else if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) {
+          console.error("--time must be a non-negative integer number of milliseconds.");
+          return 1;
+        } else exportTime = Number(value);
         index += 1;
       } else if (argument.startsWith("--format=")) {
         exportFormat = argument.slice(9) as ExportFormat;
       } else if (argument.startsWith("--output=")) {
         outputPath = argument.slice(9);
+      } else if (argument.startsWith("--time=")) {
+        const value = argument.slice(7);
+        if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) {
+          console.error("--time must be a non-negative integer number of milliseconds.");
+          return 1;
+        }
+        exportTime = Number(value);
+      } else if (argument === "--check-tools") {
+        checkTools = true;
       } else if (argument.startsWith("--")) {
         console.error(`Unknown export option "${argument}".`);
         return 1;
@@ -67,11 +82,16 @@ export async function runCli(args: string[]): Promise<number> {
         positional.push(argument);
       }
     }
-    if (positional.length > 1 || (positional.length && outputPath)) {
-      console.error(`Usage: motif export <file.motif> --format <png|svg|gif|webm|mp4|html> [--output <path>]`);
+    if (positional.length > 2 || (positional.length > 1 && outputPath)) {
+      console.error(`Usage: motif export <file.motif> --format <png|svg|gif|webm|mp4|html> [--output <path>] [--time <milliseconds>]`);
       return 1;
     }
-    if (positional.length) outputPath = positional[0];
+    inputPath = positional[0];
+    if (positional.length > 1) outputPath = positional[1];
+    if (checkTools && inputPath && outputPath) {
+      console.error("--check-tools with input does not accept an output path.");
+      return 1;
+    }
   } else {
     inputPath = commandArgs.find((argument, index) =>
       !argument.startsWith("--") && commandArgs[index - 1] !== "--port");
@@ -79,6 +99,15 @@ export async function runCli(args: string[]): Promise<number> {
       argument !== inputPath && index > 0 && !argument.startsWith("--")) : undefined;
   }
   const check = command === "fmt" && commandArgs.includes("--check");
+  if (command === "export" && checkTools) {
+    if (!exportFormat || !["png", "svg", "gif", "webm", "mp4", "html"].includes(exportFormat)) {
+      console.error("Usage: motif export --check-tools --format <png|svg|gif|webm|mp4|html>");
+      return 1;
+    }
+    const result = await checkExportTools(exportFormat);
+    for (const line of result.lines) console.log(line);
+    return result.ok ? 0 : 1;
+  }
   if (!inputPath || (command === "export" && (!exportFormat || !["png", "svg", "gif", "webm", "mp4", "html"].includes(exportFormat))) ||
       (command === "check" && commandArgs.length > 1) ||
       (command === "fmt" && commandArgs.some((argument) =>
@@ -87,7 +116,7 @@ export async function runCli(args: string[]): Promise<number> {
         argument !== inputPath && argument !== "--port" && commandArgs[index - 1] !== "--port" &&
         !/^--port=\d+$/.test(argument)))) {
     console.error(command === "export"
-      ? `Usage: motif export <file.motif> --format <png|svg|gif|webm|mp4|html> [--output <path>]`
+      ? `Usage: motif export <file.motif> --format <png|svg|gif|webm|mp4|html> [--output <path>] [--time <milliseconds>]`
       : `Usage: motif ${command} <file.motif>${command === "build" ? " [output.html]" : command === "fmt" ? " [--check]" : command === "dev" ? " [--port <number>]" : ""}`);
     return 1;
   }
@@ -278,7 +307,7 @@ animate mark x to 500 over 2s easing ease in out
       return 1;
     }
     if (command === "export") {
-      await exportMotif(compiled.javascript, exportFormat!, output, path.basename(output, path.extname(output)));
+      await exportMotif(compiled.javascript, exportFormat!, output, path.basename(output, path.extname(output)), exportTime);
       console.log(`Exported ${output}`);
       return 0;
     }

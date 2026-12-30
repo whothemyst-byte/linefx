@@ -90,6 +90,17 @@
   the animation timeline. No remote services, analytics, or remotely loaded
   fonts are used.
 
+- CLI PNG/GIF/WebM/MP4 export keeps Chrome/Chromium/Edge and ffmpeg as system
+  dependencies. Browser rendering is required for accurate canvas snapshots,
+  while ffmpeg provides deterministic image-sequence encoding; bundling either
+  runtime would substantially enlarge the package and create platform-specific
+  native/binary maintenance. Mitigation: `motif export --check-tools --format
+  <format>` reports discovery and encoder availability, and export errors name
+  the missing executable or encoder. Install Chrome/Chromium/Edge and a full
+  ffmpeg build, or set those executables on PATH. Exit when the CLI can use
+  platform-neutral embedded browser/encoder runtimes without unacceptable
+  package-size or maintenance cost.
+
 ## Phase 4 tooling start
 
 - `motif new <name.motif>` creates a starter program beneath the current

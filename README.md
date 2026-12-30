@@ -516,3 +516,20 @@ Remote URLs, root escapes, SVG, and unsupported formats are rejected.
 | `npm run motif -- fmt --check file.motif` | Check formatting without writing |
 | `npm run motif -- dev file.motif` | Start a live-reloading local preview |
 
+CLI export supports static snapshots and animated files:
+
+```sh
+motif export study.motif --format svg --time 1250
+motif export study.motif --format png --time 1250
+motif export study.motif --format gif
+motif export --check-tools --format webm
+```
+
+`--time <milliseconds>` sets the animation time for PNG/SVG snapshots and
+defaults to `0`. `--check-tools` reports detected Chrome/Chromium/Edge,
+ffmpeg, and ffmpeg encoder availability without requiring an input file.
+`--check-tools` can also be used with input to check that format's tools.
+PNG/GIF/WebM/MP4 export requires a system Chrome/Chromium/Edge executable;
+GIF/WebM/MP4 also requires system ffmpeg. WebM requires ffmpeg's
+`libvpx-vp9` encoder and MP4 requires `libx264`.
+
