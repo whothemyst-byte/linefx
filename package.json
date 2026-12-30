@@ -2,6 +2,7 @@
   "name": "motif-language",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "bin": {
     "motif": "dist-cli/tools/cli.js"
@@ -19,7 +20,8 @@
     "build:core": "tsc --noEmit -p tsconfig.core.json",
     "build:cli": "tsc -p tsconfig.cli.json",
     "motif": "node dist-cli/tools/cli.js",
-    "dev": "vite"
+    "dev": "vite",
+    "licenses": "node tools/license-check.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

@@ -1,0 +1,32 @@
+name: Release artifacts
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  artifacts:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run build:website
+      - uses: actions/upload-artifact@v4
+        with:
+          name: motif-${{ matrix.os }}
+          path: |
+            dist/
+            dist-cli/
+            dist-website/
+          if-no-files-found: error
