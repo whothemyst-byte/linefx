@@ -22,10 +22,13 @@ still, or **Record WebM** to save a five-second looping clip.
 The example gallery contains all 20 numbered example programs. The playground
 automatically saves the current source to browser localStorage and restores it
 on the next visit. **Share** copies a URL whose hash contains the complete
-UTF-8 source encoded as URL-safe base64; opening that URL loads the shared
-source without a backend. Hash links take priority over autosave. Very large
-programs can exceed browser URL-length limits, so a share link is best for
-normal-sized playground programs.
+UTF-8 source gzip-compressed and encoded as URL-safe base64 with a version
+prefix; opening that URL loads the shared source without a backend. Older
+uncompressed share payloads remain readable. Hash links take priority over
+autosave. External browser URL limits remain a platform constraint, so the
+playground rejects links over 8,000 characters and asks for a shorter program.
+localStorage can be unavailable or full in private/restricted contexts; save
+and restore failures notify once and the playground continues in-memory.
 
 Run the tests and make a production build:
 

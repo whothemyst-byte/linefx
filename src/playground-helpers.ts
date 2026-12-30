@@ -1,4 +1,6 @@
 export const AUTOSAVE_KEY = "motif.playground.autosave.v1";
+export const MAX_SHARE_URL_LENGTH = 8000;
+const GZIP_VERSION_PREFIX = "gz1.";
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -25,24 +27,55 @@ function fromBase64Url(value: string): string {
   return base64 + "=".repeat((4 - base64.length % 4) % 4);
 }
 
-export function encodeShare(source: string): string {
-  return toBase64Url(bytesToBase64(new TextEncoder().encode(source)));
+async function gzip(bytes: Uint8Array): Promise<Uint8Array> {
+  const stream = new Blob([bytes.slice().buffer])
+    .stream()
+    .pipeThrough(new CompressionStream("gzip"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-export function decodeShare(payload: string): string {
+async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
+  const stream = new Blob([bytes.slice().buffer])
+    .stream()
+    .pipeThrough(new DecompressionStream("gzip"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+function validatePayload(payload: string): void {
   if (!payload || !/^[A-Za-z0-9_-]+$/.test(payload)) throw new Error("Invalid share payload.");
-  return new TextDecoder("utf-8", { fatal: true }).decode(base64ToBytes(fromBase64Url(payload)));
 }
 
-export function readHashSource(hash: string): string | undefined {
+export async function encodeShare(source: string): Promise<string> {
+  const compressed = await gzip(new TextEncoder().encode(source));
+  return `${GZIP_VERSION_PREFIX}${toBase64Url(bytesToBase64(compressed))}`;
+}
+
+export async function decodeShare(payload: string): Promise<string> {
+  const isGzip = payload.startsWith(GZIP_VERSION_PREFIX);
+  const encoded = isGzip ? payload.slice(GZIP_VERSION_PREFIX.length) : payload;
+  validatePayload(encoded);
+  try {
+    const bytes = base64ToBytes(fromBase64Url(encoded));
+    const decoded = isGzip ? await gunzip(bytes) : bytes;
+    return new TextDecoder("utf-8", { fatal: true }).decode(decoded);
+  } catch {
+    throw new Error("Invalid share payload.");
+  }
+}
+
+export async function readHashSource(hash: string): Promise<string | undefined> {
   if (!hash.startsWith("#p=")) return undefined;
-  return decodeShare(hash.slice(3));
+  return await decodeShare(hash.slice(3));
 }
 
-export function shareUrl(baseUrl: string, source: string): string {
+export async function shareUrl(baseUrl: string, source: string): Promise<string> {
   const url = new URL(baseUrl);
-  url.hash = `p=${encodeShare(source)}`;
-  return url.toString();
+  url.hash = `p=${await encodeShare(source)}`;
+  const link = url.toString();
+  if (link.length > MAX_SHARE_URL_LENGTH) {
+    throw new Error(`Share URL exceeds ${MAX_SHARE_URL_LENGTH} characters. Use a shorter program.`);
+  }
+  return link;
 }
 
 export function saveAutosave(storage: StorageLike, source: string): void {
@@ -62,4 +95,13 @@ export function loadAutosave(storage: StorageLike): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+export function createStorageFailureNotifier(onNotify: () => void): () => void {
+  let notified = false;
+  return () => {
+    if (notified) return;
+    notified = true;
+    onNotify();
+  };
 }

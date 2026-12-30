@@ -135,14 +135,17 @@
 - The playground gallery lists every numbered `.motif` example. The support
   `brand.motif` module is not a standalone gallery item because it is imported
   by the modules example.
-- Playground sharing uses a URL hash payload (`#p=<url-safe-base64>`). The
-  payload is UTF-8 source, decoded locally in the browser, and requires no
-  backend or runtime dependency. URL length limits remain a browser/platform
-  constraint for unusually large programs.
+- Playground sharing uses a URL hash payload (`#p=<version-prefix><url-safe-base64>`).
+  New payloads gzip-compress UTF-8 source in the browser, then URL-safe base64
+  encode it; older uncompressed payloads remain readable for compatibility.
+  Decoding is local and requires no backend or runtime dependency. External
+  browser/platform URL length limits remain a constraint, so links over 8,000
+  characters are rejected with a clear shorter-program prompt.
 - The current playground source is autosaved to localStorage and restored
   automatically on a later visit. A valid hash share has priority over
-  autosave. Storage errors are ignored so restricted/private browser contexts
-  can still use the playground.
+  autosave. Storage can be unavailable or quota-limited in private/restricted
+  browser contexts. Save/load failures notify once and the playground continues
+  usable in-memory; subsequent edits remain available in the current tab.
 
 - Phase completion reports may list risks only when a risk is genuinely
   unavoidable/external or an intentional design tradeoff. Each listed risk

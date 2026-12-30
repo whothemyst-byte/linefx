@@ -3,6 +3,7 @@ import { compile, compileProject, type CompiledMotif } from "./compiler-api.js";
 import type { InputSnapshot } from "./runtime/canvas-types.js";
 import { isDiagnosticCode, MotifError, type Diagnostic } from "./compiler-core/errors.js";
 import {
+  createStorageFailureNotifier,
   loadAutosave,
   readHashSource,
   saveAutosave,
@@ -399,11 +400,15 @@ function loadExample(index: number): void {
   saveCurrentAutosave();
 }
 
+const notifyStorageUnavailable = createStorageFailureNotifier(() => {
+  notify("Autosave unavailable. Changes remain usable in this tab.", true);
+});
+
 function saveCurrentAutosave(): void {
   try {
     saveAutosave(localStorage, textarea.value);
   } catch {
-    // Storage can be unavailable in private or restricted browser contexts.
+    notifyStorageUnavailable();
   }
 }
 
@@ -559,7 +564,13 @@ document.addEventListener("keydown", (event) => {
 });
 
 shareButton.addEventListener("click", async () => {
-  const link = shareUrl(location.href, textarea.value);
+  let link: string;
+  try {
+    link = await shareUrl(location.href, textarea.value);
+  } catch (error) {
+    notify(error instanceof Error ? error.message : "Could not create share link.", true);
+    return;
+  }
   try {
     await navigator.clipboard.writeText(link);
   } catch {
@@ -577,7 +588,7 @@ shareButton.addEventListener("click", async () => {
 
 let initialSource: string | undefined;
 try {
-  initialSource = readHashSource(location.hash);
+  initialSource = await readHashSource(location.hash);
 } catch {
   notify("This share link is invalid.", true);
 }
@@ -589,6 +600,7 @@ if (initialSource !== undefined) {
     restored = loadAutosave(localStorage);
   } catch {
     restored = undefined;
+    notifyStorageUnavailable();
   }
   if (restored !== undefined) {
     loadCustomSource(restored);
