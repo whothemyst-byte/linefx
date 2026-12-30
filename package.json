@@ -1,7 +1,32 @@
 {
   "name": "motif-language",
   "version": "1.0.0",
-  "private": true,
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist-cli",
+    "src",
+    "tools",
+    "examples",
+    "README.md",
+    "LICENSE",
+    "SPEC.md",
+    "ERROR-CODES.md",
+    "CHANGELOG.md",
+    "DECISIONS.md",
+    "NAME-CHECK.md",
+    "DEPENDENCY-LICENSES.md",
+    "SECRET-SCAN.md",
+    "PHASE-1-PROPOSALS.md",
+    "PHASE-5-AUDIT.md",
+    "RELEASE-PLAN.md",
+    "RELEASE-NOTES",
+    "DEMO-VIDEO-SCRIPT.md",
+    "LAUNCH-POSTS.md",
+    "RELEASE-CHECKLIST.md",
+    "website"
+  ],
   "license": "MIT",
   "type": "module",
   "bin": {
