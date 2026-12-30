@@ -37,6 +37,7 @@ npm test
 npm run build
 npm run golden
 npm run cross-browser
+npm run accessibility
 ```
 
 Start a new Motif program from the CLI:
@@ -78,6 +79,15 @@ npm run cross-browser
 
 It checks the 20-example gallery, editor/canvas/diagnostic UI, pointer input,
 localStorage autosave restore, and hash-share loading.
+
+The Chromium accessibility suite checks the initial playground against WCAG
+2A/2AA, keyboard tab order and focus visibility, example button names/current
+state, live diagnostic announcements, and the canvas label:
+
+```sh
+npx playwright install chromium
+npm run accessibility
+```
 
 The playground is written to `dist/`. The compiled Node CLI is written to
 `dist-cli/`. To check a program or create a standalone HTML file:
@@ -539,6 +549,7 @@ Remote URLs, root escapes, SVG, and unsupported formats are rejected.
 | `npm test` | Run lexer, parser, semantic, runtime, example, and CLI helper tests |
 | `npm run build` | Type-check, compile the CLI, and build the playground |
 | `npm run golden` | Compare Chromium canvas pixels with checked-in baselines |
+| `npm run accessibility` | Run the Chromium WCAG A/AA and keyboard accessibility suite |
 | `npm run build:cli` | Compile only the CLI |
 | `npm run motif -- check file.motif` | Validate a program |
 | `npm run motif -- build file.motif` | Write a standalone HTML animation |

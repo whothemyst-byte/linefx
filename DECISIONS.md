@@ -168,8 +168,13 @@
   20-example gallery, editor/canvas/diagnostic UI, pointer input, localStorage
   autosave restore, and hash-share loading. CI installs Chromium, Firefox,
   and WebKit binaries with system dependencies before running the suite.
-- Accessibility checks target keyboard operation, labels, landmarks, focus,
-  contrast, and live diagnostic announcements.
+- The Phase 5 accessibility suite runs Playwright Chromium through the local
+  Vite server and uses AxeBuilder for WCAG 2A/2AA checks. Serious and critical
+  violations fail the suite; actual violations are fixed rather than waived.
+  It also checks keyboard tab order, visible focus, example button names/current
+  state, polite live diagnostic announcements, and the canvas label. CI installs
+  Playwright Chromium and runs `npm run accessibility`; external Chromium
+  remains a documented browser dependency.
 
 - Phase completion reports may list risks only when a risk is genuinely
   unavoidable/external or an intentional design tradeoff. Each listed risk

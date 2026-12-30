@@ -12,6 +12,7 @@
     "benchmark": "vitest run tests/benchmarks.test.ts",
     "golden": "playwright test tests/golden.spec.ts --project=Chromium",
     "cross-browser": "playwright test tests/cross-browser.spec.ts",
+    "accessibility": "playwright test tests/accessibility.spec.ts",
     "build": "tsc --noEmit && npm run build:core && npm run build:cli && vite build",
     "build:core": "tsc --noEmit -p tsconfig.core.json",
     "build:cli": "tsc -p tsconfig.cli.json",
@@ -19,6 +20,7 @@
     "dev": "vite"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^24.0.0",
     "typescript": "^5.9.0",
