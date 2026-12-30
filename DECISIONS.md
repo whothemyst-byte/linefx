@@ -147,6 +147,20 @@
   browser contexts. Save/load failures notify once and the playground continues
   usable in-memory; subsequent edits remain available in the current tab.
 
+## Phase 5 quality and safety
+
+- Phase 5 begins with adversarial untrusted-file safety and bounded fuzz
+  coverage. Golden-image, cross-browser, and accessibility suites follow
+  only after the safety harness is stable.
+- Golden-image tests compare deterministic canvas output at fixed times and
+  sizes; failures require an intentional visual baseline update.
+- Fuzz runs are bounded by input size, iterations, and execution time. A fuzz
+  failure must reproduce with a minimal source sample and a regression test.
+- Cross-browser CI covers Chromium, Firefox, and WebKit where browser
+  binaries are available; external browser dependencies are documented.
+- Accessibility checks target keyboard operation, labels, landmarks, focus,
+  contrast, and live diagnostic announcements.
+
 - Phase completion reports may list risks only when a risk is genuinely
   unavoidable/external or an intentional design tradeoff. Each listed risk
   must explain why it remains and include a mitigation and an exit criterion.

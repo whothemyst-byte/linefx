@@ -8,6 +8,7 @@
   },
   "scripts": {
     "test": "vitest run --passWithNoTests",
+    "fuzz": "vitest run tests/untrusted-fuzz.test.ts",
     "benchmark": "vitest run tests/benchmarks.test.ts",
     "build": "tsc --noEmit && npm run build:core && npm run build:cli && vite build",
     "build:core": "tsc --noEmit -p tsconfig.core.json",
