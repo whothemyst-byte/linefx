@@ -17,8 +17,9 @@ jobs:
       - run: npm test
       - run: npm run benchmark
       - run: npm run build
-      - run: npx playwright install chromium
+      - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run golden
+      - run: npm run cross-browser
 
   fuzz:
     runs-on: ubuntu-latest

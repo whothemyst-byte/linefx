@@ -36,6 +36,7 @@ Run the tests and make a production build:
 npm test
 npm run build
 npm run golden
+npm run cross-browser
 ```
 
 Start a new Motif program from the CLI:
@@ -67,6 +68,16 @@ Update baselines only after reviewing an intentional visual change:
 ```sh
 npx playwright test tests/golden.spec.ts --update-snapshots
 ```
+
+The cross-browser suite runs the playground in Chromium, Firefox, and WebKit:
+
+```sh
+npx playwright install --with-deps chromium firefox webkit
+npm run cross-browser
+```
+
+It checks the 20-example gallery, editor/canvas/diagnostic UI, pointer input,
+localStorage autosave restore, and hash-share loading.
 
 The playground is written to `dist/`. The compiled Node CLI is written to
 `dist-cli/`. To check a program or create a standalone HTML file:

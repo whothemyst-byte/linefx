@@ -163,6 +163,11 @@
   failure must reproduce with a minimal source sample and a regression test.
 - Cross-browser CI covers Chromium, Firefox, and WebKit where browser
   binaries are available; external browser dependencies are documented.
+- The Phase 5 cross-browser Playwright suite runs the playground in
+  Chromium, Firefox, and WebKit through a local Vite server. It checks the
+  20-example gallery, editor/canvas/diagnostic UI, pointer input, localStorage
+  autosave restore, and hash-share loading. CI installs Chromium, Firefox,
+  and WebKit binaries with system dependencies before running the suite.
 - Accessibility checks target keyboard operation, labels, landmarks, focus,
   contrast, and live diagnostic announcements.
 
