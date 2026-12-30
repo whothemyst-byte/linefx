@@ -157,6 +157,25 @@
 - The example gallery reaches 30 numbered standalone programs. The support
   `brand.motif` module remains a support file, not a gallery item.
 
+## Phase 8 release preparation
+
+- Alpha, beta, and 1.0 are release gates, not publication approvals. Alpha
+  0.x proves the core language, CLI check/build, playground, 30 examples,
+  tests, and production build. Beta 0.x proves Phase 4 tooling, Phase 5
+  quality/safety, the documentation website, cross-platform CI, and
+  open-source files. 1.0 requires public package installation, a tutorial,
+  export, bug reporting, trademark clearance, MIT licensing, and security.
+- Release preparation may create plans, notes, checklists, demo/launch
+  text, and local commits. It does not authorize npm publishing, pushing,
+  deployment, GitHub release creation, or any public repository change.
+- The release plan records objective evidence and named owners for every
+  exit criterion. A criterion is complete only when its evidence is
+  reproducible from a clean checkout; an external dependency or unresolved
+  legal/name decision is a documented risk, not a silent pass.
+- The current package remains private and the current repository remains
+  unchanged publicly. Public package install and trademark clearance are
+  explicit 1.0 gates, not assumptions made during Phase 8 preparation.
+
 ## Phase 5 quality and safety
 
 - Phase 5 begins with adversarial untrusted-file safety and bounded fuzz

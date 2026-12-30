@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1-alpha release preparation - 2026-12-30
+
+- Defined alpha exit criteria for the core language, CLI check/build,
+  playground, 30 examples, tests, and production build.
+- Added alpha release notes and a release checklist for artifact-only
+  preparation.
+
+## 0.9-beta release preparation - 2026-12-30
+
+- Defined beta exit criteria for Phase 4 tooling, Phase 5 quality/safety,
+  documentation website, cross-platform CI, and open-source files.
+- Added beta release notes and launch/demo preparation documents.
+
+## 1.0 release preparation - 2026-12-30
+
+- Defined 1.0 exit criteria for public package installation, tutorial,
+  export, bug reporting, trademark clearance, MIT licensing, and security.
+- Added 1.0 release notes and a written release plan for alpha, beta, and
+  1.0 gates. No package publication or public repository change was made.
+
 ## 1.0.0 - 2026-12-30
 
 - Initial open-source release readiness for Motif.

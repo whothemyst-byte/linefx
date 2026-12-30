@@ -9,8 +9,6 @@ browser; it has no backend, account, or remote runtime dependencies.
 
 You need Node.js 20.19+ (or 22.12+) and npm.
 
-```sh
-
 Build the documentation website:
 
 ```sh
@@ -20,7 +18,11 @@ npm run build:website
 The website is written to `dist-website/`. It contains install, tutorial,
 language reference, standard library, error code, cookbook, and playground
 navigation. The playground link targets `/playground/`; deploy the existing
-root playground build at that path.sh
+root playground build at that path.
+
+From a fresh clone, install dependencies and start the playground:
+
+```sh
 npm install
 npm run dev
 ```
