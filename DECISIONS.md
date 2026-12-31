@@ -380,27 +380,34 @@
   reports `MOTIF-R020`. Image loading is asynchronous in browsers; loaded
   rasters are cached per canvas and redraw on load.
 
-## LineFX roadmap Stage 2: unified creative document
+## Phase 4 posters, layouts, fonts, and overlays
 
-- **Proposal for review:** use one `.lfx` composition model for still graphics,
-  animated posters, transparent elements, and full edits. Canvas layers and
-  time remain shared; the exporter, not a language mode, selects PNG/SVG/HTML/
-  GIF/WebM/MP4 output.
-- Keep `canvas width height` and add fixed `square`, `portrait`, `story`, and
-  `landscape` presets. Presets are pixel-size aliases; exports never silently
-  crop or alter aspect ratio.
-- Add named rectangular layout regions as local coordinate frames, not a
-  responsive CSS/constraint system. Elements opt in with `in region` and keep
-  the existing `at` position model.
-- Add numeric text `weight` (default 400; proposed 100–900 by hundreds) and
-  local font-face declarations keyed by family and weight. Proposed local
-  formats are WOFF2, TTF, and OTF; remote font loading is excluded.
-- Treat clips, scenes, audio, transitions, and timed captions as layers/tracks
-  in the same timeline; require deterministic seeking and frame/audio-sync
-  tests before video-editing implementation.
-- These are design proposals, not current LineFX grammar. Existing v1
-  behavior stays normative in `SPEC.md`; no feature is implemented in this
-  stage. Full examples and explicit exclusions are in `VISION.md`.
+- Keep one `.lfx` composition model for still graphics, animated posters,
+  transparent elements, and future video edits. Output format stays an
+  exporter choice; this phase does not add video editing.
+- Canvas presets are fixed pixel aliases: square 1080×1080, portrait
+  1080×1350, story 1080×1920, and landscape 1920×1080. Existing explicit
+  dimensions remain unchanged, and exports never crop implicitly.
+- Layout regions are top-level, named, non-rendering coordinate frames.
+  Shapes opt in with `in name`; positions and anchors are relative to the
+  region, but shape dimensions remain pixels. No clipping, flow, or responsive
+  constraint behavior is implied.
+- Text weight is a static numeric CSS weight, 100–900 by hundreds, defaulting
+  to 400. Built-in `sans`, `serif`, and `mono` families need no declaration.
+  Custom local WOFF2, TTF, and OTF font assets are registered by family and
+  weight. Duplicate registrations, missing files, bad signatures, and
+  unsupported extensions are errors; remote fonts are excluded.
+- The browser waits for custom font loading before rendering; standalone HTML
+  embeds fonts, and SVG snapshots embed font-face data. The CLI's PNG and WebM
+  exports accept `--transparent`; only those formats are allowed by this
+  option. A source `background` remains opaque. Transparent WebM uses VP9
+  alpha (`yuva420p`, `alpha_mode=1`, and alt-ref disabled); MP4 is rejected
+  because it cannot preserve alpha.
+- Tests and gallery examples cover poster layout, animated poster, font
+  declaration/rendering, and transparent lower-third output.
+
+- Video clips, scenes, audio, transitions, and timed captions remain future
+  work; require deterministic frame seeking and audio-sync tests when designed.
 
 ## Phase 3 AI tooling decisions
 

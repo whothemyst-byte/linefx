@@ -19,6 +19,15 @@ interface SvgState {
   textBaseline: string;
 }
 
+type LineFXRenderer = ((canvas: {
+  width: number;
+  height: number;
+  getContext(type: "2d"): unknown;
+}, time?: number) => number) & {
+  fontAssets?: Record<string, string>;
+  fontDefinitions?: Array<{ family: string; weight: number; source: string }>;
+};
+
 function multiply(a: number[], b: number[]): number[] {
   return [
     a[0] * b[0] + a[2] * b[1],
@@ -40,11 +49,7 @@ function escapeXml(value: string): string {
   })[character]!);
 }
 
-function evaluateLineFX(javascript: string): (canvas: {
-  width: number;
-  height: number;
-  getContext(type: "2d"): unknown;
-}, time?: number) => number {
+function evaluateLineFX(javascript: string): LineFXRenderer {
   const context: Record<string, unknown> = {};
   class Image {
     complete = false;
@@ -60,8 +65,7 @@ function evaluateLineFX(javascript: string): (canvas: {
     }
   }
   context.Image = Image;
-  const render = vm.runInNewContext(`${javascript}\n;renderLineFX`, context) as
-    (canvas: { width: number; height: number; getContext(type: "2d"): unknown }, time?: number) => number;
+  const render = vm.runInNewContext(`${javascript}\n;renderLineFX`, context) as LineFXRenderer;
   return render;
 }
 
@@ -100,6 +104,13 @@ function createSvgContext(): {
   const gradientStyle = (value: string | Gradient): string => {
     if (typeof value === "string") return value;
     return `url(#${value.id})`;
+  };
+  const textFontAttributes = (): string => {
+    const match = /^(?:(\d{1,3})\s+)?([\d.]+)px\s+(.+)$/.exec(state.font);
+    const weight = match?.[1] ?? "400";
+    const family = match?.[3]?.trim() ?? "sans-serif";
+    const baseline = state.textBaseline === "middle" ? "central" : state.textBaseline;
+    return `font-family="${escapeXml(family)}" font-weight="${weight}" dominant-baseline="${escapeXml(baseline)}"`;
   };
   const emitPath = (operation: "fill" | "stroke"): void => {
     if (!path) return;
@@ -173,11 +184,11 @@ function createSvgContext(): {
     closePath: () => { path += " Z"; },
     fillText: (text: string, x: number, y: number) => {
       const size = Number(state.font.match(/([\d.]+)px/)?.[1] ?? 10);
-      body.push(`<text x="${x}" y="${y}" font-size="${size}" font-family="sans-serif" text-anchor="${state.textAlign === "center" ? "middle" : state.textAlign === "right" ? "end" : "start"}" fill="${gradientStyle(state.fill)}" opacity="${state.alpha}" transform="${matrixText(state.matrix)}">${escapeXml(text)}</text>`);
+      body.push(`<text x="${x}" y="${y}" font-size="${size}" ${textFontAttributes()} text-anchor="${state.textAlign === "center" ? "middle" : state.textAlign === "right" ? "end" : "start"}" fill="${gradientStyle(state.fill)}" opacity="${state.alpha}" transform="${matrixText(state.matrix)}">${escapeXml(text)}</text>`);
     },
     strokeText: (text: string, x: number, y: number) => {
       const size = Number(state.font.match(/([\d.]+)px/)?.[1] ?? 10);
-      body.push(`<text x="${x}" y="${y}" font-size="${size}" font-family="sans-serif" text-anchor="${state.textAlign === "center" ? "middle" : state.textAlign === "right" ? "end" : "start"}" fill="none" stroke="${gradientStyle(state.stroke)}" stroke-width="${state.lineWidth}" opacity="${state.alpha}" transform="${matrixText(state.matrix)}">${escapeXml(text)}</text>`);
+      body.push(`<text x="${x}" y="${y}" font-size="${size}" ${textFontAttributes()} text-anchor="${state.textAlign === "center" ? "middle" : state.textAlign === "right" ? "end" : "start"}" fill="none" stroke="${gradientStyle(state.stroke)}" stroke-width="${state.lineWidth}" opacity="${state.alpha}" transform="${matrixText(state.matrix)}">${escapeXml(text)}</text>`);
     },
     drawImage: (image: { src?: string }, x: number, y: number, width: number, height: number) => {
       if (image.src) body.push(`<image href="${escapeXml(image.src)}" x="${x}" y="${y}" width="${width}" height="${height}" opacity="${state.alpha}" transform="${matrixText(state.matrix)}"/>`);
@@ -228,5 +239,12 @@ export function renderSvg(javascript: string, time = 0): string {
   const canvas = { width: 0, height: 0, getContext: () => recorder.context };
   render(canvas, time);
   const output = recorder.output();
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}" viewBox="0 0 ${canvas.width} ${canvas.height}"><defs>${output.defs}</defs>${output.body}</svg>`;
+  const fontFaces = (render.fontDefinitions ?? []).map((font) => {
+    const source = render.fontAssets?.[font.source];
+    if (!source) return "";
+    const format = font.source.toLowerCase().endsWith(".woff2") ? "woff2"
+      : font.source.toLowerCase().endsWith(".otf") ? "opentype" : "truetype";
+    return `<style>@font-face{font-family:${escapeXml(JSON.stringify(font.family))};font-weight:${font.weight};src:url("${source}") format("${format}")}</style>`;
+  }).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}" viewBox="0 0 ${canvas.width} ${canvas.height}"><defs>${fontFaces}${output.defs}</defs>${output.body}</svg>`;
 }

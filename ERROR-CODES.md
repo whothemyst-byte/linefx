@@ -55,12 +55,21 @@ by the compatibility helper.
 | `LINEFX-S036` | Semantic | Gradient stop offset is invalid. |
 | `LINEFX-S037` | Semantic | Gradient stop color is invalid. |
 | `LINEFX-S038` | Semantic | Gradient coordinate is invalid. |
-| `LINEFX-S039` | Semantic | Remote image URL is not supported. |
-| `LINEFX-S040` | Semantic | Image path escapes the project root. |
+| `LINEFX-S039` | Semantic | Remote image or font URL is not supported. |
+| `LINEFX-S040` | Semantic | Image or font path escapes the project root. |
 | `LINEFX-S041` | Semantic | Image asset is SVG or unsupported. |
-| `LINEFX-S042` | Semantic | A single image asset exceeds 10 MiB. |
-| `LINEFX-S043` | Semantic | Project image assets exceed 25 MiB. |
+| `LINEFX-S042` | Semantic | A single image or font asset exceeds 10 MiB. |
+| `LINEFX-S043` | Semantic | Project image and font assets exceed 25 MiB. |
 | `LINEFX-S044` | Semantic | Referenced image asset is missing. |
+| `LINEFX-S045` | Semantic | Layout name is declared more than once. |
+| `LINEFX-S046` | Semantic | Referenced layout is not declared. |
+| `LINEFX-S047` | Semantic | Layout is declared after shapes or outside the top level. |
+| `LINEFX-S048` | Semantic | Font weight is not a static 100–900 multiple of 100. |
+| `LINEFX-S049` | Semantic | Font family and weight are registered more than once. |
+| `LINEFX-S050` | Semantic | Text references an unregistered family and weight. |
+| `LINEFX-S051` | Semantic | Font extension or validated file signature is unsupported. |
+| `LINEFX-S052` | Semantic | Referenced local font asset is missing. |
+| `LINEFX-S053` | Semantic | Font declaration is invalid, outside the top level, or after artwork. |
 | `LINEFX-R001` | Runtime | Program exceeded its per-frame instruction budget. |
 | `LINEFX-R002` | Runtime | Numeric operation received a non-number value. |
 | `LINEFX-R003` | Runtime | Numeric operation produced or received a non-finite value. |
@@ -83,6 +92,7 @@ by the compatibility helper.
 | `LINEFX-R020` | Runtime | Referenced image asset is missing from the runtime asset map. |
 | `LINEFX-R021` | Runtime | Standard-library numeric value is outside its documented range. |
 | `LINEFX-R022` | Runtime | Standard-library color value is invalid. |
+| `LINEFX-R023` | Runtime | Evaluated layout width or height is not positive. |
 | `LINEFX-W001` | Warning | A `.motif` source file or import uses the deprecated extension; rename it to `.lfx`. |
 | `LINEFX-W002` | Lint warning | Text contrast against a solid canvas background is below the WCAG text threshold. |
 | `LINEFX-W003` | Lint warning | Estimated text bounds overlap another text block. |

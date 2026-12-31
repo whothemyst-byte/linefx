@@ -85,6 +85,51 @@ function createCanvas(): {
 }
 
 describe("canvas runtime and compiler", () => {
+  it("resolves preset canvas sizes and positions relative to named layouts", () => {
+    const { canvas, translations } = createCanvas();
+    compile([
+      "canvas preset story",
+      "layout safe at 10 20 width 80 height 60",
+      "circle mark in safe at top left size 20",
+      "circle centerMark at center size 20",
+    ].join("\n")).render(canvas);
+
+    expect(canvas.width).toBe(1080);
+    expect(canvas.height).toBe(1920);
+    expect(translations).toContainEqual([10, 20]);
+    expect(translations).toContainEqual([540, 960]);
+  });
+
+  it("loads local font faces before rendering and reuses the loaded face", async () => {
+    const added: unknown[] = [];
+    let loadCount = 0;
+    class MockFontFace {
+      constructor(_family: string, _source: string, _descriptors: { weight: string }) {}
+      load(): Promise<MockFontFace> {
+        loadCount += 1;
+        return Promise.resolve(this);
+      }
+    }
+    vi.stubGlobal("FontFace", MockFontFace);
+    vi.stubGlobal("document", { fonts: { add: (font: unknown) => added.push(font) } });
+    try {
+      const source = [
+        "canvas 100 100",
+        'font "Display" weight 700 from "fonts/display.woff2"',
+        'text title "Hello" at center size 24 font "Display" weight 700',
+      ].join("\n");
+      const compiled = compile(source, "poster.lfx", {}, {
+        "fonts/display.woff2": "data:font/woff2;base64,d09GMg==",
+      });
+      await compiled.loadFonts();
+      await compiled.loadFonts();
+      expect(loadCount).toBe(1);
+      expect(added).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("draws validated local raster assets with aspect-preserving bounds", async () => {
     class MockImage {
       complete = false;
@@ -520,7 +565,7 @@ describe("canvas runtime and compiler", () => {
 
   it("compiles and renders each documented example", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".lfx"));
-    expect(examples).toHaveLength(31);
+    expect(examples).toHaveLength(34);
     for (const example of examples) {
       if (example === "brand.lfx" || example === "14-modules.lfx") continue;
       const source = readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8");
@@ -537,12 +582,16 @@ describe("canvas runtime and compiler", () => {
   it("compiles and renders the documented programs embedded in SPEC.md", () => {
     const spec = readFileSync(new URL("../SPEC.md", import.meta.url), "utf8");
     const programs = [...spec.matchAll(/```linefx\r?\n([\s\S]*?)\r?\n```/g)].map((match) => match[1]!);
-    expect(programs).toHaveLength(19);
+    expect(programs).toHaveLength(23);
     const posterDataUrl = `data:image/webp;base64,${readFileSync(new URL("../assets/poster.webp", import.meta.url)).toString("base64")}`;
+    const fontAssets = {
+      "fonts/brand-regular.woff2": "data:font/woff2;base64,d09GMg==",
+      "fonts/brand-bold.woff2": "data:font/woff2;base64,d09GMg==",
+    };
     programs.forEach((source, index) => {
       if (source.trimStart().startsWith("export {")) return;
       const { canvas } = createCanvas();
-      const compiled = compile(source, "<input>", { "assets/poster.webp": posterDataUrl });
+      const compiled = compile(source, "<input>", { "assets/poster.webp": posterDataUrl }, fontAssets);
       expect(() => compiled.render(canvas), `SPEC example ${index + 1}`).not.toThrow();
     });
   });

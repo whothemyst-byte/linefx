@@ -21,9 +21,18 @@ export function standaloneHtml(title: string, javascript: string): string {
 </head>
 <body>
   <canvas aria-label="${safeTitle}"></canvas>
-  <script>
+  <script type="module">
 ${javascript}
     const canvas = document.querySelector("canvas");
+    const showError = (error) => {
+      const panel = document.createElement("pre");
+      panel.textContent = error instanceof Error ? error.message : String(error);
+      panel.style.cssText = "position:fixed;inset:auto 1rem 1rem;margin:0;padding:1rem;background:#3b1717;color:#fff;white-space:pre-wrap";
+      document.body.append(panel);
+      console.error(error);
+    };
+    try {
+    await renderLineFX.loadFonts();
     const duration = renderLineFX(canvas, 0);
     if (duration > 0) {
       const started = performance.now();
@@ -33,6 +42,9 @@ ${javascript}
         if (!Number.isFinite(duration) || elapsed < duration) requestAnimationFrame(frame);
       };
       requestAnimationFrame(frame);
+    }
+    } catch (error) {
+      showError(error);
     }
   </script>
 </body>

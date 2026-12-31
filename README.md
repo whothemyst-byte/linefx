@@ -64,11 +64,12 @@ Open the local URL printed by Vite. The playground includes:
 - live canvas preview
 - play/pause controls
 - compiler diagnostics
-- 30 example programs
+- 33 example programs, including posters and transparent video overlays
 - PNG and WebM export
 - shareable URL links
 - local autosave
 - local raster asset loading
+- local WOFF2, TTF, and OTF font loading
 
 ## CLI
 
@@ -85,12 +86,17 @@ linefx fmt hello.lfx
 linefx fmt --check hello.lfx
 linefx dev hello.lfx
 linefx export hello.lfx --format svg --time 1250
+linefx export lower-third.lfx --format webm --duration 5s --transparent
 linefx export --check-tools --format mp4
 ```
 
 `export` supports `png`, `svg`, `gif`, `webm`, `mp4`, and `html`.
 PNG/GIF/WebM/MP4 CLI export uses optional system Chrome/Chromium/Edge and
 ffmpeg executables. Run `linefx export --check-tools` to probe them.
+Pass `--transparent` with PNG or WebM to preserve a clear canvas; explicit
+LineFX backgrounds remain opaque. MP4 cannot preserve alpha. Animated exports
+use the program's duration; a program containing `loop forever` needs an
+explicit `--duration`, for example `--duration 5s`.
 
 `check --json` returns stable diagnostics with source locations and suggested
 fixes. `lint` checks solid-background text contrast, estimated text overlap and
@@ -118,7 +124,7 @@ animate badge rotation to 360 over 2s easing ease in out
 
 LineFX includes:
 
-- canvas, background, named and hex colors
+- canvas size presets, named layout regions, background, named and hex colors
 - circle, rect, line, polygon, text, path, and image
 - fill, stroke, opacity, transforms, groups
 - variables, math, comparisons, if/else, repeat, for, functions
@@ -128,6 +134,7 @@ LineFX includes:
 - time/frame values
 - mouse/keyboard input snapshots
 - gradients
+- numeric font weights and local custom fonts
 - seeded random and noise
 - pure math/color standard library
 

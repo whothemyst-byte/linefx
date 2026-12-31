@@ -1,6 +1,8 @@
 import type {
   Expression,
+  FontStatement,
   FunctionStatement,
+  LayoutStatement,
   Program,
   ShapePosition,
   Statement,
@@ -11,6 +13,7 @@ import { diagnosticCodes, LineFXError, type Diagnostic, type DiagnosticCode } fr
 const namedColors = new Set(
   `aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen transparent`.split(" "),
 );
+const builtinFonts = new Set(["sans", "serif", "mono"]);
 
 interface BuiltinDefinition {
   min: number;
@@ -45,6 +48,8 @@ export function check(program: Program): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
   const functions = new Map<string, FunctionStatement>();
   const gradients = new Map<string, Extract<Statement, { kind: "gradient" }>>();
+  const layouts = new Map<string, LayoutStatement>();
+  const fonts = new Map<string, FontStatement>();
   const shapes = new Map<string, Statement>();
   const components = new Map<string, Extract<Statement, { kind: "component" }>>();
   const placements = new Set<string>();
@@ -57,8 +62,27 @@ export function check(program: Program): Diagnostic[] {
   ): void => {
     diagnostics.push({ ...node, code, message, suggestion });
   };
+  const fontKey = (family: string, weight: number): string =>
+    `${family.toLowerCase()}:${weight}`;
   const walkDeclarations = (statements: Statement[]): void => {
     for (const statement of statements) {
+      if (statement.kind === "layout") {
+        if (layouts.has(statement.name)) {
+          report(statement, `The layout "${statement.name}" is defined more than once.`,
+            "Give each layout a unique name.", diagnosticCodes.duplicateLayout);
+        } else {
+          layouts.set(statement.name, statement);
+        }
+      }
+      if (statement.kind === "font") {
+        const key = fontKey(statement.family, statement.weight);
+        if (fonts.has(key)) {
+          report(statement, `The font "${statement.family}" at weight ${statement.weight} is registered more than once.`,
+            "Keep only one declaration for each family and weight.", diagnosticCodes.duplicateFont);
+        } else {
+          fonts.set(key, statement);
+        }
+      }
       if (statement.kind === "function") {
         if (functions.has(statement.name)) {
           report(statement, `The function "${statement.name}" is defined more than once.`, "Give each function a unique name.", diagnosticCodes.duplicateFunction);
@@ -124,6 +148,21 @@ export function check(program: Program): Diagnostic[] {
   }
   if (canvases.length > 0 && program.statements[0] !== canvases[0]) {
     report(canvases[0]!, "The canvas must be the first statement.", "Move the canvas statement to the top of the file.", diagnosticCodes.canvasOrder);
+  }
+  const containsArtwork = (statement: Statement): boolean =>
+    isShape(statement) || statement.kind === "group" ||
+    nestedStatements(statement).some((body) => body.some(containsArtwork));
+  let shapeSeen = false;
+  for (const statement of program.statements) {
+    if (statement.kind === "font" && shapeSeen) {
+      report(statement, "Font declarations must appear before shapes that use them.",
+        "Move the font declaration above the artwork.", diagnosticCodes.invalidFontDeclaration);
+    }
+    if (statement.kind === "layout" && shapeSeen) {
+      report(statement, "Layouts must be declared before shapes that use them.",
+        "Move the layout declaration above the first shape or group.", diagnosticCodes.layoutOrder);
+    }
+    if (containsArtwork(statement)) shapeSeen = true;
   }
   const frameRates = program.statements.filter((statement) => statement.kind === "frameRate");
   if (frameRates.length > 1) {
@@ -261,6 +300,23 @@ export function check(program: Program): Diagnostic[] {
       checkExpression(position.y, scope);
     }
   };
+  const checkLayoutReference = (node: { line: number; column: number; layout?: string }): void => {
+    if (node.layout && !layouts.has(node.layout)) {
+      report(node, `I can't find a layout named "${node.layout}".`,
+        "Declare the layout before using it, or check its spelling.", diagnosticCodes.unknownLayout);
+    }
+  };
+  const checkFontWeight = (expression: Expression | undefined, node: { line: number; column: number }): number | undefined => {
+    if (!expression) return 400;
+    if (expression.kind !== "literal" || typeof expression.value !== "number" ||
+        !Number.isInteger(expression.value) || expression.value < 100 ||
+        expression.value > 900 || expression.value % 100 !== 0) {
+      report(expression ?? node, "Font weight must be a static number from 100 to 900 in increments of 100.",
+        "Use a numeric weight such as 400 or 700.", diagnosticCodes.invalidFontWeight);
+      return undefined;
+    }
+    return expression.value;
+  };
   const checkStyle = (
     style: { color?: Expression; strokeColor?: Expression; strokeWidth?: Expression; opacity?: Expression },
     scope: Set<string>,
@@ -285,6 +341,46 @@ export function check(program: Program): Diagnostic[] {
         case "canvas":
           checkExpression(statement.width, scope);
           checkExpression(statement.height, scope);
+          break;
+        case "layout":
+          if (statements !== program.statements) {
+            report(statement, "Layouts can only be declared at the top level.",
+              "Move this layout declaration below canvas and above the shapes that use it.", diagnosticCodes.layoutOrder);
+          }
+          checkPosition(statement.position, scope);
+          checkExpression(statement.width, scope);
+          checkExpression(statement.height, scope);
+          checkPositiveLiteral(statement.width, "Layout width", report);
+          checkPositiveLiteral(statement.height, "Layout height", report);
+          break;
+        case "font":
+          if (statements !== program.statements) {
+            report(statement, "Fonts can only be registered at the top level.",
+              "Move this font declaration to the top level.", diagnosticCodes.invalidFontDeclaration);
+          }
+          if (!statement.family.trim() || builtinFonts.has(statement.family.toLowerCase())) {
+            report(statement, "A custom font needs a non-empty family name that isn't a built-in font name.",
+              'Use a name such as "Brand Sans".', diagnosticCodes.invalidFontDeclaration);
+          }
+          if (!Number.isInteger(statement.weight) || statement.weight < 100 ||
+              statement.weight > 900 || statement.weight % 100 !== 0) {
+            report(statement, "Font weight must be from 100 to 900 in increments of 100.",
+              "Use a numeric weight such as 400 or 700.", diagnosticCodes.invalidFontWeight);
+          }
+          {
+            const pathError = assetPathError(statement.source);
+            if (pathError === "remote") {
+              report(statement, "Remote font URLs aren't supported.",
+                "Use a relative local WOFF2, TTF, or OTF path.", diagnosticCodes.remoteAsset);
+            } else if (pathError === "escape") {
+              report(statement, "This font path escapes the project root.",
+                "Use a relative path such as fonts/brand.woff2.", diagnosticCodes.assetEscape);
+            }
+          }
+          if (!/\.(?:woff2|ttf|otf)$/i.test(statement.source)) {
+            report(statement, "Only WOFF2, TTF, and OTF font files are supported.",
+              "Use a local .woff2, .ttf, or .otf file.", diagnosticCodes.unsupportedFont);
+          }
           break;
         case "gradient":
           break;
@@ -356,22 +452,26 @@ export function check(program: Program): Diagnostic[] {
           }
           break;
         case "circle":
+          checkLayoutReference(statement);
           checkPosition(statement.position, scope);
           checkExpression(statement.size, scope);
           checkStyle(statement.style, scope);
           break;
         case "rect":
+          checkLayoutReference(statement);
           checkPosition(statement.position, scope);
           checkExpression(statement.width, scope);
           checkExpression(statement.height, scope);
           checkStyle(statement.style, scope);
           break;
         case "line":
+          checkLayoutReference(statement);
           checkPosition(statement.from, scope);
           checkPosition(statement.to, scope);
           checkStyle(statement.style, scope);
           break;
         case "polygon":
+          checkLayoutReference(statement);
           checkPosition(statement.position, scope);
           for (const [x, y] of statement.points) {
             checkExpression(x, scope);
@@ -380,6 +480,7 @@ export function check(program: Program): Diagnostic[] {
           checkStyle(statement.style, scope);
           break;
         case "path":
+          checkLayoutReference(statement);
           checkPosition(statement.position, scope);
           for (const command of statement.commands) {
             if (command.kind === "move" || command.kind === "line") {
@@ -401,12 +502,23 @@ export function check(program: Program): Diagnostic[] {
           }
           checkStyle(statement.style, scope);
           break;
-        case "text":
+        case "text": {
+          checkLayoutReference(statement);
           checkPosition(statement.position, scope);
           checkExpression(statement.size, scope);
           checkStyle(statement.style, scope);
+          const fontWeight = checkFontWeight(statement.style.fontWeight, statement);
+          const fontFamily = statement.style.fontFamily ?? "sans";
+          if (!builtinFonts.has(fontFamily.toLowerCase()) && fontWeight !== undefined &&
+              !fonts.has(fontKey(fontFamily, fontWeight))) {
+            report(statement, `Font family "${fontFamily}" isn't registered at weight ${fontWeight}.`,
+              `Register that family and weight with a local font declaration, or use sans, serif, or mono.`,
+              diagnosticCodes.unknownFontFamily);
+          }
           break;
+        }
         case "image":
+          checkLayoutReference(statement);
           {
             const pathError = assetPathError(statement.source);
             if (pathError === "remote") {

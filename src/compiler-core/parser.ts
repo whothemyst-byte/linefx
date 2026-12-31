@@ -2,7 +2,9 @@ import type {
   AnimateStatement,
   ComponentStatement,
   Expression,
+  FontStatement,
   FunctionStatement,
+  LayoutStatement,
   PlaceStatement,
   Position,
   Program,
@@ -33,6 +35,13 @@ const binaryPrecedence: Record<string, number> = {
 const animationProperties = new Set([
   "x", "y", "size", "width", "height", "opacity", "rotation", "scale",
 ]);
+
+const canvasPresets: Record<string, [number, number]> = {
+  square: [1080, 1080],
+  portrait: [1080, 1350],
+  story: [1080, 1920],
+  landscape: [1920, 1080],
+};
 
 export class Parser {
   private readonly tokens: Token[];
@@ -92,8 +101,26 @@ export class Parser {
     switch (word) {
       case "canvas": {
         this.advance();
+        if (this.matchWord("preset")) {
+          const preset = this.identifier();
+          const dimensions = canvasPresets[String(preset.value).toLowerCase()];
+          if (!dimensions) {
+            this.fail(preset, `I don't recognize the canvas preset "${String(preset.value)}".`,
+              `Choose square, portrait, story, or landscape.`);
+          }
+          return {
+            kind: "canvas",
+            ...this.location(start),
+            width: { kind: "literal", value: dimensions[0], ...this.location(preset) },
+            height: { kind: "literal", value: dimensions[1], ...this.location(preset) },
+          };
+        }
         return { kind: "canvas", ...this.location(start), width: this.expression(), height: this.expression() };
       }
+      case "layout":
+        return this.parseLayout(start);
+      case "font":
+        return this.parseFont(start);
       case "gradient":
         return this.parseGradient(start);
       case "frame":
@@ -170,11 +197,43 @@ export class Parser {
   private parseCircle(start: Token): Statement {
     this.advance();
     const name = this.optionalShapeName();
+    const layout = this.optionalLayout();
     this.requireWord("at");
     const position = this.position();
     this.requireWord("size");
     const size = this.expression();
-    return { kind: "circle", ...this.location(start), name, position, size, style: this.style() };
+    return { kind: "circle", ...this.location(start), name, ...(layout ? { layout } : {}), position, size, style: this.style() };
+  }
+
+  private parseLayout(start: Token): LayoutStatement {
+    this.advance();
+    const name = this.identifier().value as string;
+    this.requireWord("at");
+    const position = this.position();
+    this.requireWord("width");
+    const width = this.expression();
+    this.requireWord("height");
+    const height = this.expression();
+    return { kind: "layout", ...this.location(start), name, position, width, height };
+  }
+
+  private parseFont(start: Token): FontStatement {
+    this.advance();
+    const family = this.consumeKind("string", "Expected a quoted font family name.",
+      'Write font "Brand Sans" weight 400 from "fonts/brand-regular.woff2".');
+    this.requireWord("weight");
+    const weight = this.consumeKind("number", "Expected a numeric font weight.",
+      "Use a weight from 100 to 900 in increments of 100.");
+    this.requireWord("from");
+    const source = this.consumeKind("string", "Expected a quoted local font asset path.",
+      'Use a local WOFF2, TTF, or OTF path such as "fonts/brand.woff2".');
+    return {
+      kind: "font",
+      ...this.location(start),
+      family: family.value as string,
+      weight: weight.value as number,
+      source: source.value as string,
+    };
   }
 
   private parseGradient(start: Token): Statement {
@@ -248,28 +307,31 @@ export class Parser {
   private parseRect(start: Token): Statement {
     this.advance();
     const name = this.optionalShapeName();
+    const layout = this.optionalLayout();
     this.requireWord("at");
     const position = this.position();
     this.requireWord("width");
     const width = this.expression();
     this.requireWord("height");
     const height = this.expression();
-    return { kind: "rect", ...this.location(start), name, position, width, height, style: this.style() };
+    return { kind: "rect", ...this.location(start), name, ...(layout ? { layout } : {}), position, width, height, style: this.style() };
   }
 
   private parseLine(start: Token): Statement {
     this.advance();
     const name = this.optionalShapeName();
+    const layout = this.optionalLayout();
     this.requireWord("from");
     const from = this.position();
     this.requireWord("to");
     const to = this.position();
-    return { kind: "line", ...this.location(start), name, from, to, style: this.style() };
+    return { kind: "line", ...this.location(start), name, ...(layout ? { layout } : {}), from, to, style: this.style() };
   }
 
   private parsePolygon(start: Token): Statement {
     this.advance();
     const name = this.optionalShapeName();
+    const layout = this.optionalLayout();
     this.requireWord("at");
     const position = this.position();
     this.requireWord("points");
@@ -282,12 +344,13 @@ export class Parser {
       this.fail(start, "A polygon needs at least three points.", "Add three or more x/y point pairs.");
     }
 
-    return { kind: "polygon", ...this.location(start), name, position, points, style: this.style() };
+    return { kind: "polygon", ...this.location(start), name, ...(layout ? { layout } : {}), position, points, style: this.style() };
   }
 
   private parsePath(start: Token): Statement {
     this.advance();
     const name = this.optionalShapeName();
+    const layout = this.optionalLayout();
     this.requireWord("at");
     const position = this.position();
     const style = this.style();
@@ -332,7 +395,7 @@ export class Parser {
       this.skipNewlines();
     }
     this.requireWord("end");
-    return { kind: "path", ...this.location(start), name, position, style, commands };
+    return { kind: "path", ...this.location(start), name, ...(layout ? { layout } : {}), position, style, commands };
   }
 
   private parseText(start: Token): Statement {
@@ -343,24 +406,29 @@ export class Parser {
     }
 
     const text = this.consumeKind("string", "Expected quoted text after text.", 'Write text "Hello" at center size 32.');
+    const layout = this.optionalLayout();
     this.requireWord("at");
     const position = this.position();
     this.requireWord("size");
     const size = this.expression();
-    return { kind: "text", ...this.location(start), name, text: text.value as string, position, size, style: this.style() };
+    return {
+      kind: "text", ...this.location(start), name, text: text.value as string,
+      ...(layout ? { layout } : {}), position, size, style: this.style(true),
+    };
   }
 
   private parseImage(start: Token): Statement {
     this.advance();
     const name = this.optionalShapeName();
     const source = this.consumeKind("string", "Expected a quoted local asset path after image.", 'Write image poster "assets/poster.webp" at center width 480 height 640.');
+    const layout = this.optionalLayout();
     this.requireWord("at");
     const position = this.position();
     this.requireWord("width");
     const width = this.expression();
     this.requireWord("height");
     const height = this.expression();
-    return { kind: "image", ...this.location(start), name, source: source.value as string,
+    return { kind: "image", ...this.location(start), name, ...(layout ? { layout } : {}), source: source.value as string,
       position, width, height };
   }
 
@@ -559,7 +627,12 @@ export class Parser {
     return { kind: "coordinates", x: this.expression(0, true), y: this.expression() };
   }
 
-  private style(): ShapeStyle {
+  private optionalLayout(): string | undefined {
+    if (!this.matchWord("in")) return undefined;
+    return this.identifier().value as string;
+  }
+
+  private style(allowTypography = false): ShapeStyle {
     const style: ShapeStyle = {};
     while (!this.checkKind("newline") && !this.isAtEnd()) {
       if (this.matchWord("color") || this.matchWord("fill")) {
@@ -572,15 +645,23 @@ export class Parser {
         }
       } else if (this.matchWord("opacity")) {
         style.opacity = this.expression();
+      } else if (allowTypography && this.matchWord("font")) {
+        if (style.fontFamily !== undefined) this.fail(this.previous(), "A text style can only set one font family.", "Remove the duplicate font clause.");
+        style.fontFamily = this.consumeKind("string", "Expected a quoted font family name.",
+          'Use font "sans", font "serif", or a registered custom family.').value as string;
+      } else if (allowTypography && this.matchWord("weight")) {
+        if (style.fontWeight !== undefined) this.fail(this.previous(), "A text style can only set one font weight.", "Remove the duplicate weight clause.");
+        style.fontWeight = this.expression();
       } else {
-        this.fail(this.peek(), `I don't recognize "${String(this.peek().value)}" in this shape's style.`, "Use color, fill, stroke, or opacity.");
+        this.fail(this.peek(), `I don't recognize "${String(this.peek().value)}" in this shape's style.`,
+          allowTypography ? "Use color, fill, stroke, opacity, font, or weight." : "Use color, fill, stroke, or opacity.");
       }
     }
     return style;
   }
 
   private optionalShapeName(): string {
-    if (this.checkKind("identifier") && !this.isWord("at") && !this.isWord("from")) {
+    if (this.checkKind("identifier") && !this.isWord("at") && !this.isWord("from") && !this.isWord("in")) {
       return this.advance().value as string;
     }
     return this.generatedName(this.peek());

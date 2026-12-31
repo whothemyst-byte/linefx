@@ -1,9 +1,8 @@
 # LineFX vision and unified language design
 
-**Status: Stage 2 design proposal for review.** This document describes the
-direction for LineFX; proposed syntax below is not implemented and is not part
-of the current v1 specification. The normative current language is in
-[`SPEC.md`](SPEC.md).
+**Status: Direction accepted; poster and overlay features are implemented in
+Phase 4.** The current normative language is in [`SPEC.md`](SPEC.md). Video
+editing remains a future phase.
 
 ## Product direction
 
@@ -177,7 +176,8 @@ authorize the feature implementation; video editing is a later stage.
 
 ## Stage boundaries
 
-This stage defines direction and example syntax only. The next stages remain
-separate: agent-oriented CLI tooling, poster/overlay rendering, then video
-editing. Each feature must receive its own accepted specification, tests,
-examples, and documentation before implementation.
+Phase 3 delivered agent-oriented CLI tooling. Phase 4 implements presets,
+layout regions, numeric font weights, local font assets, poster examples, and
+transparent PNG/WebM export. Video clips, audio, scenes, transitions, and
+timed captions remain a separate future phase and must receive their own
+specification, tests, examples, and documentation before implementation.

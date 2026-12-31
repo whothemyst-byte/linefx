@@ -6,7 +6,14 @@ import { standaloneHtml } from "../src/cli/standalone.js";
 import { runCli } from "../tools/cli.js";
 import { formatLineFX } from "../src/cli/formatter.js";
 import { renderSvg } from "../src/cli/svg.js";
-import { captureFramesParallel, probeFfmpegEncoders } from "../src/cli/export.js";
+import {
+  captureFramesParallel,
+  captureHtml,
+  exportFrameCount,
+  exportFrameTime,
+  exportLineFX,
+  probeFfmpegEncoders,
+} from "../src/cli/export.js";
 
 describe("standalone HTML output", () => {
   it("embeds the generated renderer without external assets", () => {
@@ -173,6 +180,48 @@ describe("standalone HTML output", () => {
     expect(svg).toContain("<path");
   });
 
+  it("embeds local fonts and renders text weight in SVG snapshots", () => {
+    const source = [
+      "canvas preset square",
+      'font "Display" weight 700 from "fonts/display.woff2"',
+      'text title "Hello" at center size 48 font "Display" weight 700',
+    ].join("\n");
+    const { javascript } = compile(source, "poster.lfx", {}, {
+      "fonts/display.woff2": "data:font/woff2;base64,d09GMg==",
+    });
+    const svg = renderSvg(javascript);
+    expect(svg).toContain("@font-face");
+    expect(svg).toContain('font-weight="700"');
+    expect(svg).toContain('font-family="&quot;Display&quot;"');
+    expect(svg).toContain("data:font/woff2;base64,d09GMg==");
+  });
+
+  it("creates transparent capture documents only when requested", () => {
+    const { javascript } = compile("canvas 100 100\ncircle mark at center size 20");
+    const opaque = captureHtml(javascript, 0, 100, 100);
+    const alpha = captureHtml(javascript, 0, 100, 100, true);
+    expect(opaque).toContain("background:#101820");
+    expect(alpha).toContain("background:transparent");
+    expect(alpha).toContain("await renderLineFX.loadFonts()");
+  });
+
+  it("requires a finite duration before exporting an unbounded loop", async () => {
+    const directory = mkdtempSync(path.join(process.cwd(), ".tmp-linefx-"));
+    const source = [
+      "canvas 100 100",
+      "circle mark at center size 20",
+      "loop forever",
+      "  animate mark x to 80 over 1s",
+      "end",
+    ].join("\n");
+    try {
+      await expect(exportLineFX(compile(source).javascript, "webm",
+        path.join(directory, "loop.webm"), "loop")).rejects.toThrow("Pass --duration");
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   it("exports standalone HTML through the CLI", async () => {
     const directory = mkdtempSync(path.join(process.cwd(), ".tmp-linefx-"));
     const source = path.join(directory, "study.lfx");
@@ -183,6 +232,29 @@ describe("standalone HTML output", () => {
       expect(await runCli(["export", source, "--format", "html", "--output", output])).toBe(0);
       expect(readFileSync(output, "utf8")).toContain("function renderLineFX");
     } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("loads font files from the project when building standalone HTML", async () => {
+    const directory = mkdtempSync(path.join(process.cwd(), ".tmp-linefx-"));
+    const source = path.join(directory, "poster.lfx");
+    const fontDirectory = path.join(directory, "fonts");
+    const output = path.join(directory, "poster.html");
+    mkdirSync(fontDirectory);
+    writeFileSync(path.join(fontDirectory, "display.woff2"), Buffer.from("wOF2"));
+    writeFileSync(source, [
+      "canvas 100 100",
+      'font "Display" weight 700 from "fonts/display.woff2"',
+      'text title "Hello" at center size 24 font "Display" weight 700',
+    ].join("\n"));
+    const originalCwd = process.cwd();
+    try {
+      process.chdir(directory);
+      expect(await runCli(["build", "poster.lfx", "poster.html"])).toBe(0);
+      expect(readFileSync("poster.html", "utf8")).toContain("data:font/woff2;base64,d09GMg==");
+    } finally {
+      process.chdir(originalCwd);
       rmSync(directory, { recursive: true, force: true });
     }
   });
@@ -218,6 +290,14 @@ describe("standalone HTML output", () => {
     expect(completed).toHaveLength(9);
     expect(completed).toEqual(expect.arrayContaining([0, 1, 2, 3, 4, 5, 6, 7, 8]));
     expect(results).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+
+  it("converts millisecond durations and frame indexes at 30 fps", () => {
+    expect(exportFrameCount(1000)).toBe(30);
+    expect(exportFrameCount(250)).toBe(8);
+    expect(exportFrameCount(0)).toBe(1);
+    expect(exportFrameTime(0)).toBe(0);
+    expect(exportFrameTime(1)).toBeCloseTo(1000 / 30);
   });
 
   it("checks tool availability without an input file", async () => {

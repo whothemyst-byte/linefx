@@ -17,11 +17,16 @@ program       = { statement, newline } ;
 newline       = physical-newline | continuation, physical-newline ;
 continuation  = "\" ; (* trailing outside strings/comments *)
 block         = newline, { statement, newline } ;
-statement     = canvas | gradient | background | seed | let | set | add | shape | transform
+statement     = canvas | layout | font | gradient | background | seed | let | set | add | shape | transform
               | frame-rate | animate | sequence | parallel | loop | group | if
               | repeat | for | function | call | return | component | place
               | import | export ;
-canvas        = "canvas", expression, expression ;
+canvas        = "canvas", expression, expression
+              | "canvas", "preset", preset-name ;
+preset-name   = "square" | "portrait" | "story" | "landscape" ;
+layout        = "layout", name, "at", position, "width", expression,
+                "height", expression ;
+font          = "font", string, "weight", number, "from", string ;
 gradient      = "gradient", name, ("linear", "from", expression, expression,
                 "to", expression, expression
               | "radial", "at", expression, expression, "radius", expression),
@@ -36,27 +41,29 @@ set           = "set", name, ("to", expression
               | ".", name, "to", expression) ;
 add           = "add", expression, "to", name ;
 shape         = circle | rect | line | polygon | path | text | image ;
-circle        = "circle", [name], "at", position, "size", expression, style ;
-rect          = "rect", [name], "at", position, "width", expression,
+circle        = "circle", [name], [layout-clause], "at", position, "size", expression, style ;
+rect          = "rect", [name], [layout-clause], "at", position, "width", expression,
                 "height", expression, style ;
-line          = "line", [name], "from", position, "to", position, style ;
-polygon       = "polygon", [name], "at", position, "points",
+line          = "line", [name], [layout-clause], "from", position, "to", position, style ;
+polygon       = "polygon", [name], [layout-clause], "at", position, "points",
                 point, {",", point}, style ;
-path          = "path", [name], "at", position, style, newline,
+path          = "path", [name], [layout-clause], "at", position, style, newline,
                 {path-command, newline}, "end" ;
 path-command  = ("move" | "line"), expression, expression
               | "quadratic", expression, expression, expression, expression
               | ("cubic" | "curve"), expression, expression, expression,
                 expression, expression, expression
               | "close" ;
-text          = "text", [name], string, "at", position, "size", expression,
-                style ;
-image         = "image", [name], string, "at", position, "width", expression,
+text          = "text", [name], string, [layout-clause], "at", position,
+                "size", expression, style, { text-style } ;
+image         = "image", [name], string, [layout-clause], "at", position, "width", expression,
                 "height", expression ;
+layout-clause = "in", name ;
 style         = { fill-style | stroke-style | opacity-style } ;
 fill-style    = ("color" | "fill"), color ;
 stroke-style  = "stroke", color, [expression] ;
 opacity-style = "opacity", expression ;
+text-style    = ("font", string) | ("weight", expression) ;
 position      = "center" | ("left" | "right"), ["top" | "bottom"]
               | ("top" | "bottom"), ["left" | "right"]
               | expression, expression ;
@@ -133,6 +140,23 @@ logical statement. A backslash inside a string or comment is not a
 continuation. Token locations remain the original physical line and column.
 The formatter emits a trailing backslash for expression continuation and
 indents continuation lines.
+
+`canvas preset` accepts `square` (1080×1080), `portrait` (1080×1350),
+`story` (1080×1920), or `landscape` (1920×1080). These are fixed pixel sizes;
+the explicit `canvas width height` form remains available.
+
+`layout name at position width w height h` declares a positive-sized,
+top-level coordinate region. Declare layouts before shapes. They do not draw,
+clip, or reflow content. A shape opts into a region with `in name`; numeric
+positions and `center`, `left`, `right`, `top`, and `bottom` anchors then use
+the region's origin and dimensions. Shape widths, heights, and sizes remain
+canvas pixels.
+
+Text may use `font "family"` and `weight number`. The weight defaults to 400
+and must be a static multiple of 100 from 100 through 900. `sans`, `serif`,
+and `mono` are built in. Other families require a prior declaration such as
+`font "Brand Sans" weight 700 from "fonts/brand-bold.woff2"`. Local WOFF2,
+TTF, and OTF files are supported; remote fonts are not.
 
 ## Paths and curves
 
@@ -463,3 +487,76 @@ CLI resolves relative files beneath the project root; standalone HTML embeds
 validated data URLs. Remote URLs, paths escaping the project root, SVG, and
 unsupported formats are rejected. The requested width and height are bounds;
 the raster aspect ratio is preserved while fitting inside them.
+
+### 18. Poster layout and font weight
+
+```linefx
+canvas preset square
+background "#101820"
+layout safe at 88 88 width 904 height 904
+text title "MAKE IT MOVE" in safe at center size 76 color ivory font "sans" weight 700
+text note "A study in shape, color, and time." in safe at 452 850 size 25 color "#c5d0d0"
+```
+
+Canvas presets are fixed pixels: `square` is 1080×1080, `portrait` is
+1080×1350, `story` is 1080×1920, and `landscape` is 1920×1080. A layout
+declares a named, non-rendering coordinate region with a positive width and
+height. Shapes opt in with `in name`; numeric positions and edge/center
+anchors are relative to the region's top-left and size, while shape dimensions
+remain canvas pixels. Layouts are top-level and must appear before shapes.
+
+Text optionally accepts `font "family"` and `weight number` style clauses.
+Weight defaults to 400 and must be a static number from 100 to 900 in
+increments of 100. Built-in `sans`, `serif`, and `mono` families need no
+registration. To use a custom local font, declare its family and weight before
+referencing it:
+
+```linefx
+canvas 640 640
+font "Brand Sans" weight 400 from "fonts/brand-regular.woff2"
+font "Brand Sans" weight 700 from "fonts/brand-bold.woff2"
+text heading "A clear headline" at center size 48 font "Brand Sans" weight 700
+```
+
+Only local WOFF2, TTF, and OTF files are supported; each file and the total
+font set have the same limits as raster assets. Font data is validated and
+embedded in standalone HTML and SVG outputs. The browser playground accepts
+local font files through **Load assets**.
+
+### 19. Animated poster
+
+```linefx
+canvas preset story
+background "#101820"
+layout safe at 72 112 width 936 height 1696
+circle halo in safe at center size 600 color "#203640" opacity 0.7
+polygon diamond in safe at center points 0 -86, 62 0, 0 86, -62 0 color coral
+text title "A LITTLE MORE" in safe at 468 1510 size 66 color ivory font "sans" weight 700
+animate diamond rotation to 360 over 12s easing linear
+loop forever
+  animate halo opacity to 0.3 over 4s easing ease in out
+  animate halo opacity to 0.8 over 4s easing ease in out
+end
+```
+
+The source is also available as [`examples/32-animated-poster.lfx`](examples/32-animated-poster.lfx).
+`linefx export file.lfx --format webm --duration 12s` creates an opaque clip;
+`--duration` is required when the program contains `loop forever`.
+
+### 20. Transparent video element
+
+```linefx
+canvas preset landscape
+layout lowerThird at 96 760 width 1500 height 220
+rect plate in lowerThird at left width 1100 height 150 color "#101820" opacity 0.82
+text speaker "SPEAKER NAME" in lowerThird at 110 74 size 42 color ivory font "sans" weight 700
+animate speaker opacity to 0 over 500ms delay 4s easing ease in
+```
+
+Do not add a `background` statement when the canvas itself should be
+transparent. Export alpha-preserving output with
+`linefx export lower-third.lfx --format webm --transparent` or use
+`--format png --transparent` for a still. WebM alpha requires ffmpeg with
+`libvpx-vp9`; MP4 has no alpha support. An explicit language `background`
+remains opaque even when the page backing is transparent. The example project
+is [`examples/33-transparent-overlay.lfx`](examples/33-transparent-overlay.lfx).

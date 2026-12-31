@@ -25,7 +25,7 @@ Usage:
   linefx docs
   linefx init [project-directory]
   linefx build <file.lfx|file.motif> [output.html]
-  linefx export <file.lfx|file.motif> --format <png|svg|gif|webm|mp4|html> [--output <path>] [--time <milliseconds>]
+  linefx export <file.lfx|file.motif> --format <png|svg|gif|webm|mp4|html> [--output <path>] [--time <milliseconds>] [--duration <time>] [--transparent]
   linefx export --check-tools --format <png|svg|gif|webm|mp4|html>
   linefx fmt <file.lfx|file.motif> [--check]
   linefx dev <file.lfx|file.motif> [--port <number>]
@@ -121,22 +121,32 @@ export async function runCli(args: string[]): Promise<number> {
   let outputPath: string | undefined;
   let exportFormat: ExportFormat | undefined;
   let exportTime = 0;
+  let exportDuration: number | undefined;
   let snapshotTime = 0;
   let checkTools = false;
   let jsonOutput = false;
+  let transparent = false;
   if (command === "export") {
     const positional: string[] = [];
     for (let index = 0; index < commandArgs.length; index += 1) {
       const argument = commandArgs[index];
-      if (argument === "--format" || argument === "--output" || argument === "--time") {
+      if (argument === "--format" || argument === "--output" || argument === "--time" ||
+          argument === "--duration") {
         const value = commandArgs[index + 1];
         if (!value) {
-          console.error(`Usage: linefx export <file.lfx> --format <png|svg|gif|webm|mp4|html> [--output <path>] [--time <milliseconds>]`);
+          console.error(`Usage: linefx export <file.lfx> --format <png|svg|gif|webm|mp4|html> [--output <path>] [--time <milliseconds>] [--duration <time>] [--transparent]`);
           return 1;
         }
         if (argument === "--format") exportFormat = value as ExportFormat;
         else if (argument === "--output") outputPath = value;
-        else if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) {
+        else if (argument === "--duration") {
+          const duration = parseSnapshotTime(value);
+          if (duration === undefined || duration <= 0) {
+            console.error("--duration must be a positive time such as 5s or 250ms.");
+            return 1;
+          }
+          exportDuration = duration;
+        } else if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) {
           console.error("--time must be a non-negative integer number of milliseconds.");
           return 1;
         } else exportTime = Number(value);
@@ -152,8 +162,17 @@ export async function runCli(args: string[]): Promise<number> {
           return 1;
         }
         exportTime = Number(value);
+      } else if (argument.startsWith("--duration=")) {
+        const duration = parseSnapshotTime(argument.slice(11));
+        if (duration === undefined || duration <= 0) {
+          console.error("--duration must be a positive time such as 5s or 250ms.");
+          return 1;
+        }
+        exportDuration = duration;
       } else if (argument === "--check-tools") {
         checkTools = true;
+      } else if (argument === "--transparent") {
+        transparent = true;
       } else if (argument.startsWith("--")) {
         console.error(`Unknown export option "${argument}".`);
         return 1;
@@ -162,13 +181,21 @@ export async function runCli(args: string[]): Promise<number> {
       }
     }
     if (positional.length > 2 || (positional.length > 1 && outputPath)) {
-      console.error(`Usage: linefx export <file.lfx> --format <png|svg|gif|webm|mp4|html> [--output <path>] [--time <milliseconds>]`);
+      console.error(`Usage: linefx export <file.lfx> --format <png|svg|gif|webm|mp4|html> [--output <path>] [--time <milliseconds>] [--duration <time>] [--transparent]`);
       return 1;
     }
     inputPath = positional[0];
     if (positional.length > 1) outputPath = positional[1];
     if (checkTools && inputPath && outputPath) {
       console.error("--check-tools with input does not accept an output path.");
+      return 1;
+    }
+    if (transparent && exportFormat !== "png" && exportFormat !== "webm") {
+      console.error("--transparent is supported only with --format png or --format webm.");
+      return 1;
+    }
+    if (exportDuration !== undefined && !["gif", "webm", "mp4"].includes(exportFormat ?? "")) {
+      console.error("--duration is supported only with animated GIF, WebM, or MP4 exports.");
       return 1;
     }
   } else if (command === "check" || command === "lint" || command === "snapshot") {
@@ -250,7 +277,7 @@ export async function runCli(args: string[]): Promise<number> {
         argument !== inputPath && argument !== "--port" && commandArgs[index - 1] !== "--port" &&
         !/^--port=\d+$/.test(argument)))) {
     console.error(command === "export"
-      ? `Usage: linefx export <file.lfx> --format <png|svg|gif|webm|mp4|html> [--output <path>] [--time <milliseconds>]`
+      ? `Usage: linefx export <file.lfx> --format <png|svg|gif|webm|mp4|html> [--output <path>] [--time <milliseconds>] [--duration <time>] [--transparent]`
       : `Usage: linefx ${command} <file.lfx>${command === "build" ? " [output.html]"
         : command === "check" ? " [--json]" : command === "fmt" ? " [--check]"
           : command === "dev" ? " [--port <number>]" : ""}`);
@@ -350,7 +377,10 @@ animate mark x to 500 over 2s easing ease in out
         const extension = path.extname(resolved).toLowerCase();
         const mime = extension === ".png" ? "image/png"
           : extension === ".jpg" || extension === ".jpeg" ? "image/jpeg"
-            : extension === ".webp" ? "image/webp" : "application/octet-stream";
+            : extension === ".webp" ? "image/webp"
+              : extension === ".woff2" ? "font/woff2"
+                : extension === ".ttf" ? "font/ttf"
+                  : extension === ".otf" ? "font/otf" : "application/octet-stream";
         return `data:${mime};base64,${bytes.toString("base64")}`;
       } catch { return undefined; }
     };
@@ -437,7 +467,10 @@ animate mark x to 500 over 2s easing ease in out
         const extension = path.extname(resolved).toLowerCase();
         const mime = extension === ".png" ? "image/png"
           : extension === ".jpg" || extension === ".jpeg" ? "image/jpeg"
-            : extension === ".webp" ? "image/webp" : "application/octet-stream";
+            : extension === ".webp" ? "image/webp"
+              : extension === ".woff2" ? "font/woff2"
+                : extension === ".ttf" ? "font/ttf"
+                  : extension === ".otf" ? "font/otf" : "application/octet-stream";
         return `data:${mime};base64,${bytes.toString("base64")}`;
       } catch {
         return undefined;
@@ -489,7 +522,8 @@ animate mark x to 500 over 2s easing ease in out
       return 1;
     }
     if (command === "export") {
-      await exportLineFX(compiled.javascript, exportFormat!, output, path.basename(output, path.extname(output)), exportTime);
+      await exportLineFX(compiled.javascript, exportFormat!, output,
+        path.basename(output, path.extname(output)), exportTime, transparent, exportDuration);
       console.log(`Exported ${output}`);
       return 0;
     }

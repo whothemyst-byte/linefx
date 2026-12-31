@@ -6,7 +6,7 @@ import { LineFXError } from "../src/compiler-core/errors.js";
 describe("parse", () => {
   it("parses all documented programs", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".lfx"));
-    expect(examples).toHaveLength(31);
+    expect(examples).toHaveLength(34);
     for (const example of examples) {
       expect(() => parse(readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8")), example).not.toThrow();
     }

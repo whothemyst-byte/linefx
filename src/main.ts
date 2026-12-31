@@ -39,6 +39,9 @@ import listGrid from "../examples/27-list-grid.lfx?raw";
 import frameClock from "../examples/28-frame-clock.lfx?raw";
 import pathWave from "../examples/29-path-wave.lfx?raw";
 import colorMix from "../examples/30-color-mix.lfx?raw";
+import poster from "../examples/31-poster.lfx?raw";
+import animatedPoster from "../examples/32-animated-poster.lfx?raw";
+import transparentOverlay from "../examples/33-transparent-overlay.lfx?raw";
 import posterDataUrl from "../assets/poster.webp?inline";
 import brandModule from "../examples/brand.lfx?raw";
 
@@ -73,6 +76,9 @@ const examples = [
   { title: "Frame clock", tag: "TIME", source: frameClock },
   { title: "Path wave", tag: "PATHS", source: pathWave },
   { title: "Color mix", tag: "COLOR", source: colorMix },
+  { title: "Poster layout", tag: "POSTER", source: poster },
+  { title: "Animated poster", tag: "MOTION", source: animatedPoster },
+  { title: "Transparent overlay", tag: "OVERLAY", source: transparentOverlay },
 ];
 
 const app = document.querySelector<HTMLDivElement>("#app")!;
@@ -80,11 +86,11 @@ app.innerHTML = `
   <header class="topbar">
     <a class="wordmark" href="#" aria-label="LineFX home">linefx<span class="wordmark-dot">.</span></a>
     <div class="topbar-center"><span class="live-pip"></span><span>THE MOTION LANGUAGE</span><i></i><span>V 1.0</span></div>
-    <div class="topbar-actions"><span class="local-badge">LOCAL BY DESIGN</span><button id="share" class="asset-button" type="button">SHARE</button><button id="load-assets" class="asset-button" type="button">LOAD ASSETS</button><input id="asset-files" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" hidden></div>
+    <div class="topbar-actions"><span class="local-badge">LOCAL BY DESIGN</span><button id="share" class="asset-button" type="button">SHARE</button><button id="load-assets" class="asset-button" type="button">LOAD ASSETS</button><input id="asset-files" type="file" accept=".png,.jpg,.jpeg,.webp,.woff2,.ttf,.otf,image/png,image/jpeg,image/webp,font/woff2,font/ttf,font/otf" hidden></div>
   </header>
   <main class="workbench">
     <aside class="library">
-      <div class="library-heading"><span class="eyebrow">YOUR MATERIALS</span><span class="library-count">30</span></div>
+      <div class="library-heading"><span class="eyebrow">YOUR MATERIALS</span><span class="library-count">33</span></div>
       <div class="library-title">Examples</div>
       <nav class="example-list" aria-label="Example programs"></nav>
       <div class="library-note"><span class="note-mark">↳</span><span>Every shape starts<br>as a few good lines.</span></div>
@@ -137,7 +143,7 @@ app.innerHTML = `
       <div id="toast" class="toast" role="status"></div>
     </section>
   </main>
-  <footer class="app-footer"><span>MADE OF SHAPES &amp; TIME</span><span><b>●</b> RUNNING ENTIRELY IN YOUR BROWSER</span><span id="footer-position">01 <i>/</i> 30</span></footer>
+  <footer class="app-footer"><span>MADE OF SHAPES &amp; TIME</span><span><b>●</b> RUNNING ENTIRELY IN YOUR BROWSER</span><span id="footer-position">01 <i>/</i> 33</span></footer>
 `;
 
 const textarea = document.querySelector<HTMLTextAreaElement>("#source")!;
@@ -170,6 +176,7 @@ let startedAt = performance.now();
 let animationFrame = 0;
 let debounceTimer = 0;
 let toastTimer = 0;
+let compileRevision = 0;
 let recording = false;
 let recorder: MediaRecorder | undefined;
 let recordingFailed = false;
@@ -226,7 +233,7 @@ const escapeHtml = (value: string): string => value
 
 function highlightSource(source: string): string {
   const keywords = new Set([
-    "canvas", "background", "seed", "let", "be", "set", "add", "to", "circle", "rect", "line",
+    "canvas", "preset", "layout", "font", "weight", "background", "seed", "let", "be", "set", "add", "to", "circle", "rect", "line",
     "polygon", "text", "at", "center", "left", "right", "top", "bottom", "size",
     "width", "height", "color", "fill", "stroke", "opacity", "from", "by", "rotate",
     "scale", "move", "animate", "over", "delay", "easing", "ease", "in", "out", "back",
@@ -353,14 +360,18 @@ function frame(now: number): void {
   if (isPlaying && duration > 0) animationFrame = requestAnimationFrame(frame);
 }
 
-function compileAndRender(): void {
+async function compileAndRender(): Promise<void> {
+  const revision = ++compileRevision;
   try {
-    compiled = activeExample === 13 || /from "\.\/brand\.(?:lfx|motif)"/i.test(textarea.value)
+    const nextCompiled = activeExample === 13 || /from "\.\/brand\.(?:lfx|motif)"/i.test(textarea.value)
       ? compileProject(textarea.value, "examples/14-modules.lfx", {
           "examples/brand.lfx": brandModule,
           "examples/brand.motif": brandModule,
         }, assetMap)
       : compile(textarea.value, "<input>", assetMap);
+    await nextCompiled.loadFonts();
+    if (revision !== compileRevision) return;
+    compiled = nextCompiled;
     duration = compiled.render(canvas, 0, inputSnapshot);
     pausedAt = 0;
     startedAt = performance.now();
@@ -372,8 +383,9 @@ function compileAndRender(): void {
     if (isPlaying && duration > 0) animationFrame = requestAnimationFrame(frame);
     if (isPlaying) startInput();
   } catch (error) {
-    showDiagnostic(error);
+    if (revision === compileRevision) showDiagnostic(error);
   }
+}
 
   assetFiles.setAttribute("webkitdirectory", "");
   assetFiles.multiple = true;
@@ -386,7 +398,13 @@ function compileAndRender(): void {
         const reader = new FileReader();
         reader.onload = () => {
           if (typeof reader.result === "string") {
-            assetMap[file.webkitRelativePath || file.name] = reader.result;
+            const extension = file.name.split(".").pop()?.toLowerCase();
+            const fontMime = extension === "woff2" ? "font/woff2"
+              : extension === "ttf" ? "font/ttf"
+                : extension === "otf" ? "font/otf" : undefined;
+            assetMap[file.webkitRelativePath || file.name] = fontMime
+              ? `data:${fontMime};base64,${reader.result.slice(reader.result.indexOf(",") + 1)}`
+              : reader.result;
           }
           resolve();
         };
@@ -399,7 +417,6 @@ function compileAndRender(): void {
       notify(error instanceof Error ? error.message : "Could not load assets.", true);
     }
   });
-}
 
 function notify(message: string, isError = false): void {
   toast.textContent = message;

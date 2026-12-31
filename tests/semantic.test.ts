@@ -124,6 +124,55 @@ describe("semantic checks", () => {
     expect(check(parse(duplicate))[0]?.code).toBe("LINEFX-S034");
   });
 
+  it("validates layout regions, font declarations, and text font references", () => {
+    const source = [
+      "canvas preset square",
+      "layout safe at 10 20 width 80 height 60",
+      'font "Display" weight 700 from "fonts/display.woff2"',
+      'text title "Hello" in safe at center size 24 font "Display" weight 700',
+    ].join("\n");
+    expect(check(parse(source))).toEqual([]);
+
+    expect(check(parse([
+      "canvas 100 100",
+      "circle mark in missing at center size 20",
+    ].join("\n")))[0]?.code).toBe("LINEFX-S046");
+    expect(check(parse([
+      "canvas 100 100",
+      "circle mark at center size 20",
+      "layout late at 0 0 width 20 height 20",
+    ].join("\n")))[0]?.code).toBe("LINEFX-S047");
+    expect(check(parse([
+      "canvas 100 100",
+      "repeat 2 times",
+      "  circle mark in safe at center size 20",
+      "end",
+      "layout safe at 0 0 width 20 height 20",
+    ].join("\n")))[0]?.code).toBe("LINEFX-S047");
+    expect(check(parse([
+      "canvas 100 100",
+      'font "Display" weight 450 from "fonts/display.woff2"',
+    ].join("\n")))[0]?.code).toBe("LINEFX-S048");
+    expect(check(parse([
+      "canvas 100 100",
+      'text title "Hello" at center size 24 font "Display" weight 700',
+    ].join("\n")))[0]?.code).toBe("LINEFX-S050");
+    expect(check(parse([
+      "canvas 100 100",
+      'font "Display" weight 700 from "fonts/display.otf"',
+      'font "display" weight 700 from "fonts/duplicate.otf"',
+    ].join("\n")))[0]?.code).toBe("LINEFX-S049");
+    expect(check(parse([
+      "canvas 100 100",
+      'font "Display" weight 700 from "fonts/display.svg"',
+    ].join("\n")))[0]?.code).toBe("LINEFX-S051");
+    expect(check(parse([
+      "canvas 100 100",
+      "circle mark at center size 20",
+      'font "Display" weight 700 from "fonts/display.woff2"',
+    ].join("\n")))[0]?.code).toBe("LINEFX-S053");
+  });
+
   it("keeps block variables local and does not capture globals in functions", () => {
     const blockLocal = check(parse([
       "canvas 100 100",

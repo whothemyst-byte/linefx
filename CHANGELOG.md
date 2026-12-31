@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added fixed social/video canvas presets, named coordinate layouts, and
+  weighted built-in/custom text fonts with local font validation and embedding.
+- Added poster, animated-poster, and transparent-overlay playground examples;
+  PNG and WebM CLI export can preserve alpha with `--transparent`.
+- Added `--duration` for finite exports from `loop forever` programs.
 - Renamed the active product, CLI, package metadata, documentation, examples,
   playground, and VS Code support to LineFX (`linefx`, `.lfx`).
 - Kept `.motif` source and module loading with non-fatal `LINEFX-W001`

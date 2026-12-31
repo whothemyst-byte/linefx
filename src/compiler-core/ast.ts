@@ -9,6 +9,8 @@ export interface Program {
 
 export type Statement =
   | CanvasStatement
+  | LayoutStatement
+  | FontStatement
   | GradientStatement
   | FrameRateStatement
   | BackgroundStatement
@@ -48,6 +50,21 @@ export interface CanvasStatement extends BaseStatement {
   kind: "canvas";
   width: Expression;
   height: Expression;
+}
+
+export interface LayoutStatement extends BaseStatement {
+  kind: "layout";
+  name: string;
+  position: ShapePosition;
+  width: Expression;
+  height: Expression;
+}
+
+export interface FontStatement extends BaseStatement {
+  kind: "font";
+  family: string;
+  weight: number;
+  source: string;
 }
 
 export interface GradientStop extends Location {
@@ -132,10 +149,13 @@ export interface ShapeStyle {
   strokeColor?: Expression;
   strokeWidth?: Expression;
   opacity?: Expression;
+  fontFamily?: string;
+  fontWeight?: Expression;
 }
 
 interface BaseShapeStatement extends BaseStatement {
   name: string;
+  layout?: string;
   position: ShapePosition;
   style: ShapeStyle;
 }
@@ -154,6 +174,7 @@ export interface RectStatement extends BaseShapeStatement {
 export interface LineStatement extends BaseStatement {
   kind: "line";
   name: string;
+  layout?: string;
   from: ShapePosition;
   to: ShapePosition;
   style: ShapeStyle;
@@ -184,6 +205,7 @@ export interface TextStatement extends BaseShapeStatement {
 export interface ImageStatement extends BaseStatement {
   kind: "image";
   name: string;
+  layout?: string;
   source: string;
   position: ShapePosition;
   width: Expression;

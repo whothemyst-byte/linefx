@@ -1,0 +1,10 @@
+canvas preset square
+background "#101820"
+layout safe at 88 88 width 904 height 904
+
+rect panel in safe at center width 760 height 760 color "#182832" stroke "#3e5a65" 2
+circle sun in safe at top right size 190 color coral opacity 0.18
+text eyebrow "FIELD NOTES / 01" in safe at top left size 22 color "#b7c8c8" font "mono" weight 700
+text title "MAKE IT MOVE" in safe at center size 76 color ivory font "sans" weight 700
+text subtitle "A study in shape, color, and time." in safe at 452 850 size 25 color "#c5d0d0" font "sans" weight 400
+line divider in safe from 110 740 to 794 740 stroke "#73858a" 2

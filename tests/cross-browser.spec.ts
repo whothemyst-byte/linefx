@@ -12,11 +12,25 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
 
-test("playground loads editor, canvas, diagnostic, and 30 examples", async ({ page }) => {
+test("playground loads editor, canvas, diagnostic, and 33 examples", async ({ page }) => {
   await expect(page.locator("#source")).toBeVisible();
   await expect(page.locator("#preview")).toBeVisible();
   await expect(page.locator("#diagnostic-label")).toHaveText("ALL CLEAR");
-  await expect(page.locator(".example-item")).toHaveCount(30);
+  await expect(page.locator(".example-item")).toHaveCount(33);
+});
+
+test("poster and transparent-overlay gallery entries compile with preset layouts", async ({ page }) => {
+  await page.locator('.example-item[data-index="30"]').click();
+  await expect(page.locator("#filename")).toHaveText("poster-layout.lfx");
+  await expect.poll(() => page.locator("#preview").evaluate((canvas: HTMLCanvasElement) =>
+    [canvas.width, canvas.height])).toEqual([1080, 1080]);
+  await expect(page.locator("#diagnostic-label")).toHaveText("ALL CLEAR");
+
+  await page.locator('.example-item[data-index="32"]').click();
+  await expect(page.locator("#filename")).toHaveText("transparent-overlay.lfx");
+  await expect.poll(() => page.locator("#preview").evaluate((canvas: HTMLCanvasElement) =>
+    [canvas.width, canvas.height])).toEqual([1920, 1080]);
+  await expect(page.locator("#diagnostic-label")).toHaveText("ALL CLEAR");
 });
 
 test("pointer input compiles without diagnostic", async ({ page }) => {

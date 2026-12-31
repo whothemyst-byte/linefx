@@ -79,6 +79,8 @@ interface DrawShape {
   strokeColor?: string | object;
   strokeWidth: number;
   opacity: number;
+  fontFamily?: string;
+  fontWeight?: number;
   rotation: number;
   scale: number;
 }
@@ -137,6 +139,7 @@ export function execute(
   const shapes = new Map<string, DrawShape[]>();
   let mostRecentShape: DrawShape | undefined;
   const groups = new Map<string, DrawShape[]>();
+  const layouts = new Map<string, { x: number; y: number; width: number; height: number }>();
   const groupStack: string[] = [];
   const transforms: Array<{ kind: "move" | "rotate" | "scale"; name: string; x?: number; y?: number; value?: number }> = [];
   const tracks: AnimationTrack[] = [];
@@ -499,28 +502,35 @@ export function execute(
     const bottom = lattice(x0, y0 + 1) * (1 - fx) + lattice(x0 + 1, y0 + 1) * fx;
     return top * (1 - fy) + bottom * fy;
   };
-  const position = (value: ShapePosition): [number, number] => {
+  const position = (value: ShapePosition, layoutName?: string): [number, number] => {
+    const layout = layoutName ? layouts.get(layoutName) : undefined;
     if (value.kind === "coordinates") {
       const x = number(expression(value.x), value.x, "X coordinate");
       const y = number(expression(value.y), value.y, "Y coordinate");
-      return componentOrigin ? [x + componentOrigin.x, y + componentOrigin.y] : [x, y];
+      return [
+        x + (layout?.x ?? 0) + (componentOrigin?.x ?? 0),
+        y + (layout?.y ?? 0) + (componentOrigin?.y ?? 0),
+      ];
     }
-    const width = canvas.width;
-    const height = canvas.height;
+    const width = layout?.width ?? canvas.width;
+    const height = layout?.height ?? canvas.height;
     const anchor: [number, number] = [
-      value.x === "left" ? 0 : value.x === "right" ? width : width / 2,
-      value.y === "top" ? 0 : value.y === "bottom" ? height : height / 2,
+      (layout?.x ?? 0) + (value.x === "left" ? 0 : value.x === "right" ? width : width / 2),
+      (layout?.y ?? 0) + (value.y === "top" ? 0 : value.y === "bottom" ? height : height / 2),
     ];
-    if (componentOrigin && value.x === "center" && value.y === "center") {
+    if (!layout && componentOrigin && value.x === "center" && value.y === "center") {
       return [componentOrigin.x, componentOrigin.y];
     }
-    return anchor;
+    return componentOrigin ? [anchor[0] + componentOrigin.x, anchor[1] + componentOrigin.y] : anchor;
   };
-  const style = (value: ShapeStyle, kind: string): Pick<DrawShape, "color" | "strokeColor" | "strokeWidth" | "opacity"> => ({
+  const style = (value: ShapeStyle, kind: string): Pick<DrawShape,
+    "color" | "strokeColor" | "strokeWidth" | "opacity" | "fontFamily" | "fontWeight"> => ({
     color: value.color ? String(expression(value.color)) : kind === "line" ? "coral" : "coral",
     strokeColor: value.strokeColor ? String(expression(value.strokeColor)) : kind === "line" ? "coral" : undefined,
     strokeWidth: value.strokeWidth ? number(expression(value.strokeWidth), value.strokeWidth, "Stroke width") : 1,
     opacity: value.opacity ? number(expression(value.opacity), value.opacity, "Opacity") : 1,
+    fontFamily: value.fontFamily ?? "sans",
+    fontWeight: value.fontWeight ? number(expression(value.fontWeight), value.fontWeight, "Font weight") : 400,
   });
   const addShape = (shape: DrawShape): void => {
     const named = shapes.get(shape.name) ?? [];
@@ -600,6 +610,19 @@ export function execute(
     switch (statement.kind) {
       case "canvas":
         return 0;
+      case "layout": {
+        const [x, y] = position(statement.position);
+        const width = number(expression(statement.width, depth), statement.width, "Layout width");
+        const height = number(expression(statement.height, depth), statement.height, "Layout height");
+        if (width <= 0 || height <= 0) {
+          fail(statement, "Layout width and height must be greater than zero.",
+            "Use positive dimensions for the layout region.", "LINEFX-R023");
+        }
+        layouts.set(statement.name, { x, y, width, height });
+        return 0;
+      }
+      case "font":
+        return 0;
       case "gradient":
         return 0;
       case "frameRate":
@@ -647,14 +670,14 @@ export function execute(
         return 0;
       }
       case "circle": {
-        const [x, y] = position(statement.position);
+        const [x, y] = position(statement.position, statement.layout);
         addShape({ kind: "circle", name: statement.name, x, y,
           size: number(expression(statement.size, depth), statement.size, "Circle size"),
           ...style(statement.style, "circle"), rotation: 0, scale: 1 });
         return 0;
       }
       case "rect": {
-        const [x, y] = position(statement.position);
+        const [x, y] = position(statement.position, statement.layout);
         addShape({ kind: "rect", name: statement.name, x, y,
           width: number(expression(statement.width, depth), statement.width, "Rectangle width"),
           height: number(expression(statement.height, depth), statement.height, "Rectangle height"),
@@ -662,14 +685,14 @@ export function execute(
         return 0;
       }
       case "line": {
-        const [x, y] = position(statement.from);
-        const [x2, y2] = position(statement.to);
+        const [x, y] = position(statement.from, statement.layout);
+        const [x2, y2] = position(statement.to, statement.layout);
         addShape({ kind: "line", name: statement.name, x, y, x2, y2,
           ...style(statement.style, "line"), rotation: 0, scale: 1 });
         return 0;
       }
       case "polygon": {
-        const [x, y] = position(statement.position);
+        const [x, y] = position(statement.position, statement.layout);
         addShape({ kind: "polygon", name: statement.name, x, y,
           points: statement.points.map(([px, py]) => [
             number(expression(px, depth), px, "Polygon point"),
@@ -679,7 +702,7 @@ export function execute(
         return 0;
       }
       case "path": {
-        const [x, y] = position(statement.position);
+        const [x, y] = position(statement.position, statement.layout);
         const commands = statement.commands.map((command): PathCommand => {
           if (command.kind === "close") return { kind: "close" };
           if (command.kind === "move" || command.kind === "line") {
@@ -708,14 +731,14 @@ export function execute(
         return 0;
       }
       case "text": {
-        const [x, y] = position(statement.position);
+        const [x, y] = position(statement.position, statement.layout);
         addShape({ kind: "text", name: statement.name, x, y, text: statement.text,
           size: number(expression(statement.size, depth), statement.size, "Text size"),
           ...style(statement.style, "text"), rotation: 0, scale: 1 });
         return 0;
       }
       case "image": {
-        const [x, y] = position(statement.position);
+        const [x, y] = position(statement.position, statement.layout);
         const source = statement.source.replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+/g, "/");
         const dataUrl = assets?.[source];
         if (!dataUrl) {
@@ -1043,7 +1066,13 @@ export function execute(
       const drawHeight = entry.aspect >= width / height ? width / entry.aspect : height;
       ctx.drawImage(entry.image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
     } else {
-      ctx.font = `${shape.size}px sans-serif`;
+      const fontFamily = shape.fontFamily ?? "sans";
+      const builtinFamily = fontFamily.toLowerCase();
+      const family = builtinFamily === "sans" ? "sans-serif"
+        : builtinFamily === "serif" ? "serif"
+          : builtinFamily === "mono" ? "monospace"
+            : `"${fontFamily.replace(/\\/g, "\\\\").replace(/"/g, "\\\"").replace(/\n/g, "\\a ").replace(/\r/g, "\\d ")}"`;
+      ctx.font = `${shape.fontWeight ?? 400} ${shape.size}px ${family}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(shape.text!, 0, 0);
