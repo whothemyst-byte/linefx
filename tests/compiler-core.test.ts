@@ -2,7 +2,37 @@ import { describe, expect, it } from "vitest";
 import {
   compileSource, diagnosticCodes, isDiagnosticCode, legacyDiagnosticCode, LineFXError, MotifError,
 } from "../src/compiler-core/index.js";
-import { compileProject } from "../src/compiler-api.js";
+import { compile, compileProject } from "../src/compiler-api.js";
+
+function createTestCanvas() {
+  const calls: string[] = [];
+  const translations: Array<[number, number]> = [];
+  const context = new Proxy({
+    save: () => calls.push("save"),
+    restore: () => calls.push("restore"),
+    clearRect: () => calls.push("clearRect"),
+    fillRect: () => calls.push("fillRect"),
+    translate: (x: number, y: number) => translations.push([x, y]),
+  }, {
+    get(target, property) {
+      if (property in target) return target[property as keyof typeof target];
+      return () => calls.push(String(property));
+    },
+    set(target, property, value) {
+      Reflect.set(target, property, value);
+      return true;
+    },
+  });
+  return {
+    canvas: {
+      width: 0,
+      height: 0,
+      getContext: () => context,
+    } as unknown as HTMLCanvasElement,
+    calls,
+    translations,
+  };
+}
 
 describe("portable compiler core", () => {
   it("recognizes only registered stable diagnostic codes", () => {
@@ -40,14 +70,19 @@ describe("portable compiler core", () => {
       "  background coral",
       "end",
     ].join("\n");
-    const compiled = compileProject(source, "input.lfx", {});
-    const canvas = {
-      width: 0,
-      height: 0,
-      getContext: () => null,
-    } as unknown as HTMLCanvasElement;
-    expect(() => compiled.render(canvas)).toThrow(/couldn't create a 2D canvas/);
-    expect(compiled.javascript).toContain("function renderLineFX(canvas, time = 0, input = NEUTRAL_INPUT_SNAPSHOT)");
+    const compiled = compile(source);
+    const neutralInput = createTestCanvas();
+    compiled.render(neutralInput.canvas);
+    expect(neutralInput.translations).toEqual([[0, 0]]);
+    expect(neutralInput.calls).not.toContain("fillRect");
+
+    const suppliedInput = createTestCanvas();
+    compiled.render(suppliedInput.canvas, 0, {
+      mouse: { x: 45, y: 67 },
+      keys: new Set(["Space"]),
+    });
+    expect(suppliedInput.translations).toEqual([[45, 67]]);
+    expect(suppliedInput.calls).toContain("fillRect");
   });
 
   it("serializes HTML-sensitive text as executable JavaScript data", () => {
@@ -73,7 +108,7 @@ describe("portable compiler core", () => {
     ].join("\n");
     const compiled = compileProject(entry, "entry.lfx", { "brand.lfx": brand });
     expect(compiled.program.statements.some((statement) => statement.kind === "import")).toBe(false);
-    expect(compiled.javascript).toContain("function renderLineFX");
+    expect(compiled.javascript).toContain("drawMark");
   });
 
   it("loads deprecated .motif modules and returns a non-fatal warning", () => {

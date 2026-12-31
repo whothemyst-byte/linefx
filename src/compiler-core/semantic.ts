@@ -389,6 +389,18 @@ export function check(program: Program): Diagnostic[] {
             report(statement, "Frame rate can only be declared at the top level.", "Move frame rate after canvas and before statements that use time values.", diagnosticCodes.frameRateOrder);
           }
           break;
+        case "duration":
+        case "clip":
+        case "audio":
+        case "transition":
+          break;
+        case "scene":
+          if (statements !== program.statements) {
+            report(statement, "Scenes can only be declared at the top level.",
+              "Move this scene block below the canvas declaration.", diagnosticCodes.invalidTimeline);
+          }
+          checkStatements(statement.body, scope, inFunction, shapeTargets, inComponentBody);
+          break;
         case "background":
           checkExpression(statement.color, scope, true);
           break;
@@ -506,6 +518,21 @@ export function check(program: Program): Diagnostic[] {
           checkLayoutReference(statement);
           checkPosition(statement.position, scope);
           checkExpression(statement.size, scope);
+          const captionStart = statement.from ? literalTime(statement.from) : undefined;
+          const captionEnd = statement.to ? literalTime(statement.to) : undefined;
+          if (statement.from && captionStart === undefined) {
+            report(statement.from, "Caption start must be a static time literal.",
+              "Use a value such as from 2s.", diagnosticCodes.invalidTimeline);
+          }
+          if (statement.to && captionEnd === undefined) {
+            report(statement.to, "Caption end must be a static time literal.",
+              "Use a value such as to 4s.", diagnosticCodes.invalidTimeline);
+          }
+          if (statement.from && statement.to && captionStart !== undefined &&
+              captionEnd !== undefined && captionEnd <= captionStart) {
+            report(statement.to, "Caption end must be later than its start.",
+              "Set the end time after the start time.", diagnosticCodes.invalidTimeline);
+          }
           checkStyle(statement.style, scope);
           const fontWeight = checkFontWeight(statement.style.fontWeight, statement);
           const fontFamily = statement.style.fontFamily ?? "sans";
@@ -689,6 +716,7 @@ export function check(program: Program): Diagnostic[] {
     }
   }
   checkStatements(program.statements, topScope, false);
+  checkTimeline(program, report);
   for (const component of components.values()) {
     const parameterNames = new Set<string>();
     for (const parameter of component.parameters) {
@@ -747,6 +775,7 @@ function nestedStatements(statement: Statement): Statement[][] {
     case "parallel":
     case "loop":
     case "group":
+    case "scene":
     case "repeat":
     case "function":
     case "for":
@@ -756,6 +785,175 @@ function nestedStatements(statement: Statement): Statement[][] {
       return [statement.consequent, statement.alternate];
     default:
       return [];
+  }
+}
+
+function checkTimeline(
+  program: Program,
+  report: (node: { line: number; column: number }, message: string, suggestion: string, code: DiagnosticCode) => void,
+): void {
+  const top = program.statements;
+  const durations = top.filter((statement) => statement.kind === "duration");
+  if (durations.length > 1) {
+    for (const extra of durations.slice(1)) {
+      report(extra, "A project can declare its output duration only once.",
+        "Keep one duration statement near the canvas declaration.", diagnosticCodes.invalidTimeline);
+    }
+  }
+  const outputDuration = durations[0] ? literalTime(durations[0].value) : undefined;
+  if (durations[0] && (outputDuration === undefined || outputDuration <= 0)) {
+    report(durations[0], "Output duration must be a positive static time.",
+      "Use a time literal such as duration 8s.", diagnosticCodes.invalidTimeline);
+  }
+
+  const scenes = top.filter((statement) => statement.kind === "scene");
+  const sceneIndices = new Map<string, number>();
+  const sceneDurations: number[] = [];
+  const clipNames = new Set<string>();
+  const audioNames = new Set<string>();
+  for (const [index, scene] of scenes.entries()) {
+    if (sceneIndices.has(scene.name)) {
+      report(scene, `The scene "${scene.name}" is declared more than once.`,
+        "Give each scene a unique name.", diagnosticCodes.duplicateScene);
+    } else {
+      sceneIndices.set(scene.name, index);
+    }
+    const sceneDuration = literalTime(scene.duration);
+    sceneDurations[index] = sceneDuration ?? 0;
+    if (sceneDuration === undefined || sceneDuration <= 0) {
+      report(scene.duration, "Scene duration must be a positive static time.",
+        "Use a time literal such as scene opening for 3s.", diagnosticCodes.invalidTimeline);
+    }
+    for (const item of scene.body) {
+      if (item.kind === "clip") {
+        if (clipNames.has(item.name)) {
+          report(item, `The clip "${item.name}" is declared more than once.`,
+            "Give each clip a unique name.", diagnosticCodes.invalidMedia);
+        }
+        clipNames.add(item.name);
+        validateMediaSource(item.source, "video", item, report);
+        const from = literalTime(item.trimStart);
+        const to = literalTime(item.trimEnd);
+        if (from === undefined || to === undefined || from < 0 || to <= from) {
+          report(item, "A video trim must use a non-negative start and a later static end time.",
+            'Write trim 1s to 4s with the end greater than the start.', diagnosticCodes.invalidTimeline);
+        }
+      } else if (item.kind === "audio") {
+        report(item, "Audio tracks can only be declared at the top level.",
+          "Move the audio statement outside the scene block.", diagnosticCodes.invalidTimeline);
+      } else if (containsMedia(item)) {
+        report(item, "Media statements can't be nested inside scene artwork blocks.",
+          "Place clips directly inside the scene and audio tracks at the top level.", diagnosticCodes.invalidTimeline);
+      }
+    }
+  }
+  for (const statement of top) {
+    if (statement.kind === "clip") {
+      report(statement, "A video clip must be inside a scene.",
+        "Move it into a scene block.", diagnosticCodes.invalidTimeline);
+    }
+    if (statement.kind === "audio") {
+      if (audioNames.has(statement.name)) {
+        report(statement, `The audio track "${statement.name}" is declared more than once.`,
+          "Give each audio track a unique name.", diagnosticCodes.invalidMedia);
+      }
+      audioNames.add(statement.name);
+      validateMediaSource(statement.source, "audio", statement, report);
+      const start = literalTime(statement.at);
+      const volume = literalTime(statement.volume);
+      const trimStart = statement.trimStart ? literalTime(statement.trimStart) : undefined;
+      const trimEnd = statement.trimEnd ? literalTime(statement.trimEnd) : undefined;
+      if (start === undefined || start < 0) {
+        report(statement.at, "Audio start must be a non-negative static time.",
+          "Use a time literal such as at 0s.", diagnosticCodes.invalidTimeline);
+      }
+      if (volume === undefined || volume < 0 || volume > 1) {
+        report(statement.volume, "Audio volume must be a static value from 0 to 1.",
+          "Use a linear gain such as volume 0.3.", diagnosticCodes.invalidTimeline);
+      }
+      if (statement.trimStart && (trimStart === undefined || trimEnd === undefined ||
+          trimStart < 0 || trimEnd <= trimStart)) {
+        report(statement, "An audio trim must use a non-negative start and a later static end time.",
+          "Write trim 1s to 4s with the end greater than the start.", diagnosticCodes.invalidTimeline);
+      }
+    }
+  }
+
+  const transitions = top.filter((statement) => statement.kind === "transition");
+  const transitionByPair = new Map<string, number>();
+  for (const transition of transitions) {
+    const from = sceneIndices.get(transition.from);
+    const to = sceneIndices.get(transition.to);
+    const duration = literalTime(transition.duration);
+    if (from === undefined || to === undefined) {
+      report(transition, "A transition refers to an unknown scene.",
+        "Use the names of two scenes declared in this file.", diagnosticCodes.unknownScene);
+      continue;
+    }
+    if (to !== from + 1 || duration === undefined || duration <= 0 ||
+        duration > sceneDurations[from]! || duration > sceneDurations[to]!) {
+      report(transition, "A fade must connect adjacent scenes and fit within both scene durations.",
+        "Place the transition between neighboring scenes and choose a positive duration no longer than either scene.", diagnosticCodes.invalidTransition);
+      continue;
+    }
+    const key = `${from}:${to}`;
+    if (transitionByPair.has(key)) {
+      report(transition, "Only one transition is allowed between a pair of scenes.",
+        "Keep a single fade declaration for these adjacent scenes.", diagnosticCodes.invalidTransition);
+    } else {
+      transitionByPair.set(key, duration);
+    }
+  }
+  if ((scenes.length > 0 || top.some((statement) => statement.kind === "audio")) &&
+      scenes.length === 0 && outputDuration === undefined) {
+    report(top.find((statement) => statement.kind === "audio")!,
+      "Audio-only projects need an explicit output duration.",
+      "Add a duration statement, for example duration 8s.", diagnosticCodes.invalidTimeline);
+  }
+  if (outputDuration !== undefined && scenes.length > 0) {
+    let derivedDuration = sceneDurations.reduce((total, value) => total + value, 0);
+    for (const duration of transitionByPair.values()) derivedDuration -= duration;
+    if (outputDuration < derivedDuration) {
+      report(durations[0]!, "Output duration is shorter than the scene timeline.",
+        "Increase duration or shorten the scenes and transitions.", diagnosticCodes.invalidTimeline);
+    }
+  }
+
+  function containsMedia(statement: Statement): boolean {
+    if (statement.kind === "clip" || statement.kind === "audio") return true;
+    return nestedStatements(statement).some((body) => body.some(containsMedia));
+  }
+}
+
+function literalTime(expression: Expression): number | undefined {
+  if ((expression.kind === "literal" || expression.kind === "time") &&
+      typeof expression.value === "number" && Number.isFinite(expression.value)) {
+    return expression.value;
+  }
+  return undefined;
+}
+
+function validateMediaSource(
+  source: string,
+  kind: "video" | "audio",
+  node: { line: number; column: number },
+  report: (node: { line: number; column: number }, message: string, suggestion: string, code: DiagnosticCode) => void,
+): void {
+  const pathError = assetPathError(source);
+  if (pathError === "remote") {
+    report(node, `Remote ${kind} URLs aren't supported.`,
+      `Use a local ${kind} file beneath the project root.`, diagnosticCodes.remoteAsset);
+  } else if (pathError === "escape") {
+    report(node, `This ${kind} path escapes the project root.`,
+      `Use a relative path such as media/${kind === "video" ? "shot.mp4" : "score.wav"}.`, diagnosticCodes.assetEscape);
+  }
+  const extensions = kind === "video" ? /\.(?:mp4|mov|m4v|mkv|webm)$/i : /\.(?:wav|mp3|m4a|aac|ogg|flac)$/i;
+  if (!extensions.test(source)) {
+    report(node, `This ${kind} file extension isn't supported.`,
+      kind === "video"
+        ? "Use a local MP4, MOV, M4V, MKV, or WebM file."
+        : "Use a local WAV, MP3, M4A, AAC, OGG, or FLAC file.",
+      diagnosticCodes.invalidMedia);
   }
 }
 

@@ -100,6 +100,58 @@ describe("canvas runtime and compiler", () => {
     expect(translations).toContainEqual([540, 960]);
   });
 
+  it("seeks scenes and timed captions deterministically, including overlapping fades", () => {
+    const source = [
+      "canvas 100 100",
+      "scene intro for 2s",
+      "  circle first at center size 20",
+      '  text caption "A line" at center size 16 from 500ms to 1500ms',
+      "end",
+      "scene outro for 2s",
+      "  circle second at center size 20",
+      "end",
+      "transition intro to outro fade over 500ms",
+    ].join("\n");
+    const compiled = compile(source);
+    const before = createCanvas();
+    compiled.render(before.canvas, 250);
+    expect(before.calls.filter((call) => call === "arc")).toHaveLength(1);
+    expect(before.calls.filter((call) => call === "fillText")).toHaveLength(0);
+
+    const transition = createCanvas();
+    compiled.render(transition.canvas, 1750);
+    expect(transition.calls.filter((call) => call === "arc")).toHaveLength(2);
+    expect(transition.calls.filter((call) => call === "fillText")).toHaveLength(0);
+
+    const caption = createCanvas();
+    compiled.render(caption.canvas, 1000);
+    expect(caption.calls.filter((call) => call === "fillText")).toHaveLength(1);
+  });
+
+  it("shows each scene background only during that scene and its fade", () => {
+    const compiled = compile([
+      "canvas 100 100",
+      "scene first for 1s",
+      "  background coral",
+      "end",
+      "scene second for 1s",
+      "  background navy",
+      "end",
+      "transition first to second fade over 500ms",
+    ].join("\n"));
+    const before = createCanvas();
+    compiled.render(before.canvas, 250);
+    expect(before.calls.filter((call) => call === "fillRect")).toHaveLength(1);
+
+    const transparent = createCanvas();
+    compiled.render(transparent.canvas, 250, undefined, { transparentBackground: true });
+    expect(transparent.calls.filter((call) => call === "fillRect")).toHaveLength(0);
+
+    const overlap = createCanvas();
+    compiled.render(overlap.canvas, 750);
+    expect(overlap.calls.filter((call) => call === "fillRect")).toHaveLength(2);
+  });
+
   it("loads local font faces before rendering and reuses the loaded face", async () => {
     const added: unknown[] = [];
     let loadCount = 0;
@@ -306,7 +358,7 @@ describe("canvas runtime and compiler", () => {
   it("generates a self-contained JavaScript renderer and draws a named shape", () => {
     const compiled = compile("canvas 200 100\nbackground ivory\ncircle sun at center size 40 color coral");
     const { canvas, calls } = createCanvas();
-    expect(compiled.javascript).toContain("function renderLineFX(canvas, time = 0, input = NEUTRAL_INPUT_SNAPSHOT)");
+    expect(compiled.javascript).toContain("function renderLineFX(canvas, time = 0, input = NEUTRAL_INPUT_SNAPSHOT, options = {})");
     const renderer = new Function(`${compiled.javascript}\nreturn renderLineFX;`)() as
       (target: HTMLCanvasElement, time?: number) => number;
     expect(renderer(canvas, 0)).toBe(0);
@@ -565,7 +617,7 @@ describe("canvas runtime and compiler", () => {
 
   it("compiles and renders each documented example", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".lfx"));
-    expect(examples).toHaveLength(34);
+    expect(examples).toHaveLength(35);
     for (const example of examples) {
       if (example === "brand.lfx" || example === "14-modules.lfx") continue;
       const source = readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8");
@@ -582,7 +634,7 @@ describe("canvas runtime and compiler", () => {
   it("compiles and renders the documented programs embedded in SPEC.md", () => {
     const spec = readFileSync(new URL("../SPEC.md", import.meta.url), "utf8");
     const programs = [...spec.matchAll(/```linefx\r?\n([\s\S]*?)\r?\n```/g)].map((match) => match[1]!);
-    expect(programs).toHaveLength(23);
+    expect(programs).toHaveLength(24);
     const posterDataUrl = `data:image/webp;base64,${readFileSync(new URL("../assets/poster.webp", import.meta.url)).toString("base64")}`;
     const fontAssets = {
       "fonts/brand-regular.woff2": "data:font/woff2;base64,d09GMg==",

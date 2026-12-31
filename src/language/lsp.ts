@@ -9,7 +9,8 @@ type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type Handler = (request: Record<string, Json>) => unknown | Promise<unknown>;
 
 const keywords = [
-  "canvas", "background", "seed", "let", "set", "add", "circle", "rect",
+  "canvas", "background", "seed", "duration", "scene", "clip", "audio",
+  "transition", "trim", "volume", "fade", "let", "set", "add", "circle", "rect",
   "line", "polygon", "path", "text", "image", "move", "rotate", "scale",
   "animate", "sequence", "parallel", "loop", "group", "if", "else", "repeat",
   "for", "function", "call", "return", "component", "place", "import",
@@ -38,6 +39,11 @@ const hoverDocs: Record<string, string> = {
   function: "Declare a reusable function.",
   component: "Declare a reusable component.",
   group: "Group statements under a named group.",
+  duration: "Set a positive output duration.",
+  scene: "Declare a timed scene; scenes play in source order.",
+  clip: "Trim a local video file inside a scene.",
+  audio: "Add a local audio track with timeline offset and linear volume.",
+  transition: "Fade between two adjacent scenes.",
   sequence: "Run animations in sequence.",
   parallel: "Run animations in parallel.",
   loop: "Repeat a block forever or a fixed number of times.",
@@ -65,7 +71,7 @@ const declarationKind = (kind: string): string =>
 const extractLocalSymbols = (source: string): LocalSymbol[] => {
   const output: LocalSymbol[] = [];
   const add = (name: string, kind: string, line: number, start: number): void => {
-    if (/^(?:canvas|background|seed|let|set|add|circle|rect|line|polygon|path|text|image|move|rotate|scale|animate|sequence|parallel|loop|group|if|else|repeat|for|function|call|return|component|place|import|export|gradient|frame|rate|end|forever|times|at|size|from|to|be|with|linear|radial)$/.test(name)) return;
+    if (/^(?:canvas|background|seed|duration|scene|clip|audio|transition|trim|volume|fade|let|set|add|circle|rect|line|polygon|path|text|image|move|rotate|scale|animate|sequence|parallel|loop|group|if|else|repeat|for|function|call|return|component|place|import|export|gradient|frame|rate|end|forever|times|at|size|from|to|be|with|linear|radial)$/.test(name)) return;
     output.push({ name, kind: declarationKind(kind), line, start });
   };
   const lines = source.split(/\r?\n/);

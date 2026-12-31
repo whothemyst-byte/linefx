@@ -33,6 +33,18 @@ describe("semantic checks", () => {
       .toContain('placement "hero"');
   });
 
+  it("requires static, ordered caption time ranges", () => {
+    const valid = parse([
+      "canvas 100 100",
+      'text caption "Hello" at center size 20 from 1s to 2s',
+    ].join("\n"));
+    expect(check(valid)).toEqual([]);
+    expect(check(parse('canvas 100 100\ntext caption "Hello" at center size 20 from start to 2s'))[0])
+      .toMatchObject({ code: "LINEFX-S054", message: "Caption start must be a static time literal." });
+    expect(check(parse('canvas 100 100\ntext caption "Hello" at center size 20 from 2s to 1s'))[0])
+      .toMatchObject({ code: "LINEFX-S054", message: "Caption end must be later than its start." });
+  });
+
   it("reports missing canvas, out-of-order setup, and duplicate names", () => {
     expect(check(parse("background coral"))[0]).toMatchObject({
       message: expect.stringContaining("doesn't set up a canvas"),

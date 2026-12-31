@@ -9,17 +9,19 @@ import {
   validateAssetDataUrl,
   validateFontDataUrl,
   diagnosticCodes,
+  buildTimeline,
   legacyExtensionWarning,
   type Diagnostic,
   type AssetMap,
   type FontMap,
   type IRProgram,
+  type MediaTimeline,
 } from "./compiler-core/index.js";
 import type { Program } from "./compiler-core/ast.js";
 import type { FontDefinition } from "./runtime/fonts.js";
 import type { SourceMapV3 } from "./compiler-core/codegen.js";
 import type { CanvasSurface, InputSnapshot } from "./runtime/canvas-types.js";
-import { execute } from "./runtime/canvas.js";
+import { execute, type RenderOptions } from "./runtime/canvas.js";
 import { generateStandaloneRenderer } from "./runtime/standalone.js";
 import { loadLineFXFonts } from "./runtime/fonts.js";
 import { linkProject, type ProjectLoader } from "./compiler-core/modules.js";
@@ -37,8 +39,9 @@ export interface CompiledLineFX {
   assets: AssetMap;
   fonts: FontMap;
   warnings: Diagnostic[];
+  timeline?: MediaTimeline;
   loadFonts: () => Promise<void>;
-  render: (canvas: CanvasSurface, time?: number, input?: InputSnapshot) => number;
+  render: (canvas: CanvasSurface, time?: number, input?: InputSnapshot, options?: RenderOptions) => number;
 }
 
 export type CompiledMotif = CompiledLineFX;
@@ -54,7 +57,8 @@ export function compile(
   const validated = validateAssets(result.program, assets);
   const validatedFonts = validateFonts(result.program, fonts);
   const fontDefinitions = getFontDefinitions(result.program);
-  const standalone = generateStandaloneRenderer(result.ir, validated, validatedFonts);
+  const timeline = buildTimeline(result.program);
+  const standalone = generateStandaloneRenderer(result.ir, validated, validatedFonts, timeline);
   const fontCache = new Map<string, Promise<void>>();
   return {
     program: result.program,
@@ -63,9 +67,10 @@ export function compile(
     sourceMap: standalone.sourceMap,
     assets: validated,
     fonts: validatedFonts,
+    ...(timeline ? { timeline } : {}),
     warnings: [legacyExtensionWarning(sourceName)].filter((warning): warning is Diagnostic => warning !== undefined),
     loadFonts: () => loadLineFXFonts(validatedFonts, fontDefinitions, fontCache),
-    render: (canvas, time = 0, input) => execute(canvas, result.ir, time, input, validated),
+    render: (canvas, time = 0, input, options) => execute(canvas, result.ir, time, input, validated, timeline, options),
   };
 }
 
@@ -104,7 +109,8 @@ export function compileWithLoader(
   const validated = validateAssets(result.program, assets);
   const validatedFonts = validateFonts(result.program, fontAssets);
   const fontDefinitions = getFontDefinitions(result.program);
-  const standalone = generateStandaloneRenderer(result.ir, validated, validatedFonts);
+  const timeline = buildTimeline(result.program);
+  const standalone = generateStandaloneRenderer(result.ir, validated, validatedFonts, timeline);
   const fontCache = new Map<string, Promise<void>>();
   return {
     program: result.program,
@@ -113,11 +119,12 @@ export function compileWithLoader(
     sourceMap: standalone.sourceMap,
     assets: validated,
     fonts: validatedFonts,
+    ...(timeline ? { timeline } : {}),
     warnings: linked.deprecatedSources
       .map(legacyExtensionWarning)
       .filter((warning): warning is Diagnostic => warning !== undefined),
     loadFonts: () => loadLineFXFonts(validatedFonts, fontDefinitions, fontCache),
-    render: (canvas, time = 0, input) => execute(canvas, result.ir, time, input, validated),
+    render: (canvas, time = 0, input, options) => execute(canvas, result.ir, time, input, validated, timeline, options),
   };
 }
 

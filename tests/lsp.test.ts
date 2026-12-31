@@ -35,6 +35,8 @@ describe("LineFX LSP", () => {
     const labels = (result as { items: Array<{ label: string }> }).items.map((item) => item.label);
     expect(labels).toContain("canvas");
     expect(labels).toContain("circle");
+    expect(labels).toContain("scene");
+    expect(labels).toContain("audio");
     expect(labels).toContain("random");
   });
 

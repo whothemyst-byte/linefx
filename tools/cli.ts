@@ -21,7 +21,7 @@ Usage:
   linefx new <name.lfx>
   linefx check <file.lfx|file.motif> [--json]
   linefx lint <file.lfx|file.motif>
-  linefx snapshot <file.lfx|file.motif> [--time <duration>] [--output <frame.svg>]
+  linefx snapshot <file.lfx|file.motif> [--time <duration>] [--output <frame.svg|frame.png>]
   linefx docs
   linefx init [project-directory]
   linefx build <file.lfx|file.motif> [output.html]
@@ -36,7 +36,7 @@ Commands:
   new    Create a starter LineFX program.
   check  Parse and validate a program; print stable JSON diagnostics with --json.
   lint   Warn about text contrast, layout, missing assets, and static output.
-  snapshot Render a frame to SVG at the requested time.
+  snapshot Render a frame to SVG or PNG at the requested time.
   docs   Print the offline agent reference.
   init   Add LineFX guidance to a project without overwriting existing files.
   build  Write a standalone animated HTML file.
@@ -207,7 +207,7 @@ export async function runCli(args: string[]): Promise<number> {
       } else if (argument === "--time" && command === "snapshot") {
         const value = commandArgs[index + 1];
         if (!value) {
-          console.error("Usage: linefx snapshot <file.lfx> [--time <duration>] [--output <frame.svg>]");
+          console.error("Usage: linefx snapshot <file.lfx> [--time <duration>] [--output <frame.svg|frame.png>]");
           return 1;
         }
         const time = parseSnapshotTime(value);
@@ -220,7 +220,7 @@ export async function runCli(args: string[]): Promise<number> {
       } else if (argument === "--output" && command === "snapshot") {
         const value = commandArgs[index + 1];
         if (!value) {
-          console.error("Usage: linefx snapshot <file.lfx> [--time <duration>] [--output <frame.svg>]");
+          console.error("Usage: linefx snapshot <file.lfx> [--time <duration>] [--output <frame.svg|frame.png>]");
           return 1;
         }
         outputPath = value;
@@ -234,7 +234,7 @@ export async function runCli(args: string[]): Promise<number> {
     }
     if (positional.length !== 1) {
       console.error(command === "snapshot"
-        ? "Usage: linefx snapshot <file.lfx> [--time <duration>] [--output <frame.svg>]"
+        ? "Usage: linefx snapshot <file.lfx> [--time <duration>] [--output <frame.svg|frame.png>]"
         : command === "check" ? "Usage: linefx check <file.lfx|file.motif> [--json]"
           : "Usage: linefx lint <file.lfx|file.motif>");
       return 1;
@@ -478,7 +478,7 @@ animate mark x to 500 over 2s easing ease in out
     });
     printWarnings(compiled.warnings.filter((warning) => warning.sourceName !== sourceName));
     if (command === "lint") {
-      const diagnostics = lintLineFX(compiled, sourceName);
+      const diagnostics = lintLineFX(compiled, sourceName, projectRoot);
       for (const diagnostic of diagnostics) {
         console.log(`${diagnostic.sourceName}:${diagnostic.line}:${diagnostic.column} [${diagnostic.code}] warning: ${diagnostic.message}`);
         console.log(`  Fix: ${diagnostic.suggestion}`);
@@ -487,18 +487,30 @@ animate mark x to 500 over 2s easing ease in out
       return 0;
     }
     if (command === "snapshot") {
+      const hasVideoClips = Boolean(compiled.timeline?.scenes.some((scene) => scene.clips.length > 0));
       const output = outputPath
         ? path.resolve(outputPath)
-        : path.join(path.dirname(input), `${path.basename(input, path.extname(input))}-snapshot.svg`);
-      if (path.extname(output).toLowerCase() !== ".svg") {
-        console.error("Snapshot output must use the .svg extension.");
+        : path.join(path.dirname(input),
+          `${path.basename(input, path.extname(input))}-snapshot.${hasVideoClips ? "png" : "svg"}`);
+      const extension = path.extname(output).toLowerCase();
+      if ((hasVideoClips && extension !== ".png") ||
+          (!hasVideoClips && extension !== ".svg" && extension !== ".png")) {
+        console.error(hasVideoClips
+          ? "A video-timeline snapshot must use the .png extension."
+          : "Snapshot output must use the .svg or .png extension.");
         return 1;
       }
       if (output === input) {
         console.error("The output file can't be the same as the source file.");
         return 1;
       }
-      await writeFile(output, renderSvg(compiled.javascript, snapshotTime), "utf8");
+      if (extension === ".png") {
+        await exportLineFX(compiled.javascript, "png", output,
+          path.basename(output, path.extname(output)), snapshotTime, false, undefined,
+          compiled.timeline ? { timeline: compiled.timeline, projectRoot } : undefined);
+      } else {
+        await writeFile(output, renderSvg(compiled.javascript, snapshotTime), "utf8");
+      }
       console.log(`Snapshot at ${snapshotTime}ms: ${output}`);
       return 0;
     }
@@ -523,9 +535,13 @@ animate mark x to 500 over 2s easing ease in out
     }
     if (command === "export") {
       await exportLineFX(compiled.javascript, exportFormat!, output,
-        path.basename(output, path.extname(output)), exportTime, transparent, exportDuration);
+        path.basename(output, path.extname(output)), exportTime, transparent, exportDuration,
+        compiled.timeline ? { timeline: compiled.timeline, projectRoot } : undefined);
       console.log(`Exported ${output}`);
       return 0;
+    }
+    if (compiled.timeline?.scenes.some((scene) => scene.clips.length > 0) || compiled.timeline?.audio.length) {
+      throw new Error("Standalone HTML builds can't package timeline video or audio. Use `linefx export --format webm|mp4`.");
     }
     await writeFile(output, standaloneHtml(path.basename(output, path.extname(output)), compiled.javascript), "utf8");
     console.log(`Built ${output}`);

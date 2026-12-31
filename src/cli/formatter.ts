@@ -2,7 +2,7 @@ import { lexRecovering } from "../compiler-core/lexer.js";
 
 const blockOpeners = new Set([
   "if", "for", "repeat", "function", "component", "group",
-  "sequence", "parallel", "loop", "gradient", "path",
+  "sequence", "parallel", "loop", "gradient", "path", "scene",
 ]);
 
 const splitComment = (line: string): { code: string; comment: string } => {

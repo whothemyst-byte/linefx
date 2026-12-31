@@ -6,7 +6,7 @@ import { LineFXError } from "../src/compiler-core/errors.js";
 describe("parse", () => {
   it("parses all documented programs", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".lfx"));
-    expect(examples).toHaveLength(34);
+    expect(examples).toHaveLength(35);
     for (const example of examples) {
       expect(() => parse(readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8")), example).not.toThrow();
     }
@@ -22,11 +22,44 @@ describe("parse", () => {
     expect(program.statements[1]).toMatchObject({
       kind: "frameRate", value: { kind: "literal", value: 60 },
     });
-
     expect(program.statements[3]).toMatchObject({
       kind: "animate", duration: { kind: "frame", value: 24 },
     });
+  });
 
+  it("parses video scenes, trims, audio tracks, transitions, and timed captions", () => {
+    const program = parse([
+      "canvas preset landscape",
+      "duration 6s",
+      "scene opening for 3s",
+      '  clip shot from "media/shot.mp4" trim 1s to 4s',
+      '  text caption "Hello" at bottom center size 32 from 500ms to 2500ms',
+      "end",
+      'audio score from "media/score.wav" at 0s volume 0.3 trim 1s to 3s',
+      "scene ending for 2s",
+      "end",
+      "transition opening to ending fade over 500ms",
+    ].join("\n"));
+    expect(program.statements).toMatchObject([
+      { kind: "canvas" },
+      { kind: "duration", value: { kind: "time", value: 6000 } },
+      {
+        kind: "scene",
+        name: "opening",
+        duration: { kind: "time", value: 3000 },
+        body: [
+          { kind: "clip", name: "shot", source: "media/shot.mp4",
+            trimStart: { kind: "time", value: 1000 }, trimEnd: { kind: "time", value: 4000 } },
+          { kind: "text", name: "caption", from: { kind: "time", value: 500 },
+            to: { kind: "time", value: 2500 } },
+        ],
+      },
+      { kind: "audio", name: "score", source: "media/score.wav",
+        at: { kind: "time", value: 0 }, volume: { kind: "literal", value: 0.3 },
+        trimStart: { kind: "time", value: 1000 }, trimEnd: { kind: "time", value: 3000 } },
+      { kind: "scene", name: "ending" },
+      { kind: "transition", from: "opening", to: "ending", duration: { kind: "time", value: 500 } },
+    ]);
   });
 
   it("parses local raster image statements", () => {

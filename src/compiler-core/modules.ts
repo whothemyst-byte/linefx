@@ -52,6 +52,7 @@ const gatherNames = (statements: Statement[]): Set<string> => {
     if (statement.kind === "let" || statement.kind === "for" ||
         statement.kind === "function" || statement.kind === "component" ||
         statement.kind === "group" || statement.kind === "place" || statement.kind === "gradient" ||
+        statement.kind === "scene" || statement.kind === "clip" || statement.kind === "audio" ||
         ["circle", "rect", "line", "polygon", "text", "image"].includes(statement.kind)) {
       if ("name" in statement && typeof statement.name === "string") names.add(statement.name);
     }
@@ -102,7 +103,8 @@ const namespaceProgram = (
       return transformExpression(value as Expression);
     }
     if (allowStatement && typeof record.kind === "string" && [
-      "canvas", "gradient", "background", "seed", "let", "set", "setIndex", "setField", "add",
+      "canvas", "gradient", "duration", "scene", "clip", "audio", "transition",
+      "background", "seed", "let", "set", "setIndex", "setField", "add",
       "circle", "rect", "line", "polygon", "text", "image", "move", "rotate", "scale", "animate",
       "sequence", "parallel", "loop", "group", "if", "repeat", "for", "function", "call",
       "return", "component", "place", "import", "export",
@@ -122,6 +124,10 @@ const namespaceProgram = (
       clone.parameters = clone.parameters.map((name) => `${prefix}${name}`);
     }
     if (clone.kind === "place") clone.component = mapName(clone.component);
+    if (clone.kind === "transition") {
+      clone.from = mapName(clone.from);
+      clone.to = mapName(clone.to);
+    }
     if ("body" in clone && Array.isArray(clone.body)) {
       clone.body = clone.body.map(transformStatement);
     }

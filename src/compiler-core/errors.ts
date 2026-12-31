@@ -60,6 +60,12 @@ export const diagnosticCodes = {
   unsupportedFont: "LINEFX-S051",
   missingFontAsset: "LINEFX-S052",
   invalidFontDeclaration: "LINEFX-S053",
+  invalidTimeline: "LINEFX-S054",
+  duplicateScene: "LINEFX-S055",
+  unknownScene: "LINEFX-S056",
+  invalidTransition: "LINEFX-S057",
+  invalidMedia: "LINEFX-S058",
+  missingMedia: "LINEFX-S059",
   runtimeInstructionBudget: "LINEFX-R001",
   runtimeNumberType: "LINEFX-R002",
   runtimeNonFinite: "LINEFX-R003",
@@ -88,6 +94,7 @@ export const diagnosticCodes = {
   lintTextOverlap: "LINEFX-W003",
   lintTextOffCanvas: "LINEFX-W004",
   lintStaticOutput: "LINEFX-W005",
+  lintMissingMedia: "LINEFX-W006",
   cliInput: "LINEFX-T001",
 } as const;
 

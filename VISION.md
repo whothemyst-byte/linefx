@@ -1,8 +1,8 @@
 # LineFX vision and unified language design
 
-**Status: Direction accepted; poster and overlay features are implemented in
-Phase 4.** The current normative language is in [`SPEC.md`](SPEC.md). Video
-editing remains a future phase.
+**Status: Direction accepted; poster and transparent overlay features are in
+Phase 4, and the v1 video timeline is in Phase 5.** The current normative
+language is in [`SPEC.md`](SPEC.md).
 
 ## Product direction
 
@@ -154,11 +154,10 @@ audio score from "media/score.wav" at 0s volume 0.3
 transition opening to endcard fade over 500ms
 ```
 
-The eventual timeline model must define clip trim bounds, source-to-timeline
-time mapping, scene ordering, transition overlap, audio gain/fades, caption
-timing, and deterministic behavior when seeking directly to a frame. Export
-must preserve frame accuracy and test audio sync. This proposal does not
-authorize the feature implementation; video editing is a later stage.
+The v1 timeline model defines trim bounds, sequential scene/clip timing,
+adjacent-scene fade overlap, linear audio gain, absolute caption ranges, and
+deterministic seeking. Clips are silent, cover-cropped, and composed by the
+CLI with FFmpeg. The normative syntax and limits are in [`SPEC.md`](SPEC.md).
 
 ## Compatibility and deliberate limits
 
@@ -176,8 +175,7 @@ authorize the feature implementation; video editing is a later stage.
 
 ## Stage boundaries
 
-Phase 3 delivered agent-oriented CLI tooling. Phase 4 implements presets,
-layout regions, numeric font weights, local font assets, poster examples, and
-transparent PNG/WebM export. Video clips, audio, scenes, transitions, and
-timed captions remain a separate future phase and must receive their own
-specification, tests, examples, and documentation before implementation.
+Phase 3 delivered agent-oriented CLI tooling. Phase 4 added presets, layout
+regions, numeric font weights, local font assets, poster examples, and
+transparent PNG/WebM export. Phase 5 adds local clips/audio, scenes, fades,
+and timed captions using the same composition model.

@@ -98,4 +98,5 @@ by the compatibility helper.
 | `LINEFX-W003` | Lint warning | Estimated text bounds overlap another text block. |
 | `LINEFX-W004` | Lint warning | Estimated text bounds extend beyond the canvas. |
 | `LINEFX-W005` | Lint warning | No animation or time-based expression was found; output is static. |
+| `LINEFX-W006` | Lint warning | A referenced video/audio file is missing or resolves outside the project root. |
 | `LINEFX-T001` | CLI | The requested source file could not be read or is outside the project root. |

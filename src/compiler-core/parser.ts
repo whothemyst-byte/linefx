@@ -1,6 +1,9 @@
 import type {
   AnimateStatement,
+  AudioStatement,
+  ClipStatement,
   ComponentStatement,
+  DurationStatement,
   Expression,
   FontStatement,
   FunctionStatement,
@@ -9,9 +12,11 @@ import type {
   Position,
   Program,
   PathStatement,
+  SceneStatement,
   ShapePosition,
   ShapeStyle,
   Statement,
+  TransitionStatement,
 } from "./ast.js";
 import { diagnosticCodes, LineFXError, type Diagnostic } from "./errors.js";
 import { lex, type Token } from "./lexer.js";
@@ -127,6 +132,17 @@ export class Parser {
         this.advance();
         this.requireWord("rate");
         return { kind: "frameRate", ...this.location(start), value: this.expression() };
+      case "duration":
+        this.advance();
+        return { kind: "duration", ...this.location(start), value: this.expression() };
+      case "scene":
+        return this.parseScene(start);
+      case "clip":
+        return this.parseClip(start);
+      case "audio":
+        return this.parseAudio(start);
+      case "transition":
+        return this.parseTransition(start);
       case "background":
         this.advance();
         return { kind: "background", ...this.location(start), color: this.expression() };
@@ -411,10 +427,76 @@ export class Parser {
     const position = this.position();
     this.requireWord("size");
     const size = this.expression();
+    const style = this.style(true);
+    let from: Expression | undefined;
+    let to: Expression | undefined;
+    if (this.matchWord("from")) {
+      from = this.expression();
+      this.requireWord("to");
+      to = this.expression();
+    }
     return {
       kind: "text", ...this.location(start), name, text: text.value as string,
-      ...(layout ? { layout } : {}), position, size, style: this.style(true),
+      ...(layout ? { layout } : {}), position, size, style,
+      ...(from ? { from, to } : {}),
     };
+  }
+
+  private parseScene(start: Token): SceneStatement {
+    this.advance();
+    const name = this.identifier().value as string;
+    this.requireWord("for");
+    const duration = this.expression();
+    const body = this.parseBlock(["end"]);
+    this.requireWord("end");
+    return { kind: "scene", ...this.location(start), name, duration, body };
+  }
+
+  private parseClip(start: Token): ClipStatement {
+    this.advance();
+    const name = this.identifier().value as string;
+    this.requireWord("from");
+    const source = this.consumeKind("string", "Expected a quoted local video path.",
+      'Use clip shot from "media/shot.mp4" trim 1s to 4s.');
+    this.requireWord("trim");
+    const trimStart = this.expression();
+    this.requireWord("to");
+    const trimEnd = this.expression();
+    return { kind: "clip", ...this.location(start), name, source: source.value as string, trimStart, trimEnd };
+  }
+
+  private parseAudio(start: Token): AudioStatement {
+    this.advance();
+    const name = this.identifier().value as string;
+    this.requireWord("from");
+    const source = this.consumeKind("string", "Expected a quoted local audio path.",
+      'Use audio score from "media/score.wav" at 0s volume 0.3.');
+    this.requireWord("at");
+    const at = this.expression();
+    this.requireWord("volume");
+    const volume = this.expression();
+    let trimStart: Expression | undefined;
+    let trimEnd: Expression | undefined;
+    if (this.matchWord("trim")) {
+      trimStart = this.expression();
+      this.requireWord("to");
+      trimEnd = this.expression();
+    }
+    return {
+      kind: "audio", ...this.location(start), name, source: source.value as string,
+      at, volume, ...(trimStart ? { trimStart, trimEnd } : {}),
+    };
+  }
+
+  private parseTransition(start: Token): TransitionStatement {
+    this.advance();
+    const from = this.identifier().value as string;
+    this.requireWord("to");
+    const to = this.identifier().value as string;
+    this.requireWord("fade");
+    this.requireWord("over");
+    const duration = this.expression();
+    return { kind: "transition", ...this.location(start), from, to, type: "fade", duration };
   }
 
   private parseImage(start: Token): Statement {
@@ -607,22 +689,32 @@ export class Parser {
   }
 
   private position(): ShapePosition {
-    if (this.matchWord("center")) return { kind: "anchor", x: "center", y: "center" };
+    const vertical = (): "top" | "center" | "bottom" => {
+      if (this.matchWord("top")) return "top";
+      if (this.matchWord("bottom")) return "bottom";
+      this.matchWord("center");
+      return "center";
+    };
+    const horizontal = (): "left" | "center" | "right" => {
+      if (this.matchWord("left")) return "left";
+      if (this.matchWord("right")) return "right";
+      this.matchWord("center");
+      return "center";
+    };
+    if (this.matchWord("center")) {
+      return { kind: "anchor", x: "center", y: vertical() };
+    }
     if (this.matchWord("left")) {
-      const y = this.matchWord("top") ? "top" : this.matchWord("bottom") ? "bottom" : "center";
-      return { kind: "anchor", x: "left", y };
+      return { kind: "anchor", x: "left", y: vertical() };
     }
     if (this.matchWord("right")) {
-      const y = this.matchWord("top") ? "top" : this.matchWord("bottom") ? "bottom" : "center";
-      return { kind: "anchor", x: "right", y };
+      return { kind: "anchor", x: "right", y: vertical() };
     }
     if (this.matchWord("top")) {
-      const x = this.matchWord("left") ? "left" : this.matchWord("right") ? "right" : "center";
-      return { kind: "anchor", x, y: "top" };
+      return { kind: "anchor", x: horizontal(), y: "top" };
     }
     if (this.matchWord("bottom")) {
-      const x = this.matchWord("left") ? "left" : this.matchWord("right") ? "right" : "center";
-      return { kind: "anchor", x, y: "bottom" };
+      return { kind: "anchor", x: horizontal(), y: "bottom" };
     }
     return { kind: "coordinates", x: this.expression(0, true), y: this.expression() };
   }
@@ -635,6 +727,7 @@ export class Parser {
   private style(allowTypography = false): ShapeStyle {
     const style: ShapeStyle = {};
     while (!this.checkKind("newline") && !this.isAtEnd()) {
+      if (allowTypography && this.isWord("from")) break;
       if (this.matchWord("color") || this.matchWord("fill")) {
         style.color = this.expression();
       } else if (this.matchWord("stroke")) {

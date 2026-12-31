@@ -13,6 +13,12 @@ Source
 - Transforms: move, rotate, scale. Animation: animate <shape> <property> to <value> over <duration>.
 - Durations use ms or s. Expressions support variables, arithmetic, conditionals, bounded loops, functions, seeded random, and noise.
 - Timeline blocks are sequence, parallel, and loop; group related shapes with group ... end.
+- Video edits use duration <time>, ordered scene <name> for <time> ... end blocks, and local clips trimmed as clip <name> from "media/shot.mp4" trim <in> to <out>.
+- Fade adjacent scenes with transition <from> to <to> fade over <time>. Audio tracks use audio <name> from "media/score.wav" at <time> volume <0..1> [trim <in> to <out>].
+- Scene backgrounds follow their scene fades; transparent video compositing omits them so source footage remains visible.
+- Text can use absolute visibility bounds: text caption "Words" at bottom center size 32 from 1s to 2s.
+- Video clips are muted, cover-cropped, sequential within scenes, and padded by holding the last frame when needed. Audio tracks mix additively; captions use composition time.
+- Video/audio paths must exist beneath the project root. Export full timelines as WebM/MP4; HTML and SVG cannot package source video/audio. Video-timeline snapshots use PNG and need Chrome plus FFmpeg.
 - See linefx docs for the compact syntax overview and SPEC.md for the full v1 grammar.
 
 Example
@@ -28,6 +34,7 @@ Workflow
 - linefx snapshot artwork.lfx --time 2s [--output frame.svg]
 - linefx build artwork.lfx [output.html]
 - linefx export overlay.lfx --format webm --duration 5s --transparent
+- linefx export edit.lfx --format mp4
 
 Diagnostics
 - check --json prints { ok, diagnostics }; each diagnostic has severity, code, line, column, message, and suggestion.

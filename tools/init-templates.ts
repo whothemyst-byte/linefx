@@ -5,13 +5,17 @@ export const projectAgents = `# LineFX project guidance
 - Use \`linefx snapshot <file.lfx> --time 0s\` to inspect a frame, then adjust the time to inspect motion.
 - Use \`linefx build <file.lfx>\` for a standalone HTML preview.
 - Use \`canvas preset story\` and named \`layout\` regions for common poster/video sizes.
+- For full edits, declare ordered \`scene\` blocks with local trimmed \`clip\` files, then use top-level \`audio\` tracks and adjacent-scene fade transitions.
+- Timed text captions use absolute \`from\`/\`to\` times. Clips are silent and cover-cropped; audio tracks use linear volume.
+- Run \`linefx lint <file.lfx>\` to find missing media files. Export a full timeline with \`linefx export <file.lfx> --format mp4\` or \`--format webm\`.
+- \`linefx snapshot\` uses PNG for video timelines; the snapshot needs Chrome/Chromium/Edge and FFmpeg.
 - For transparent PNG/WebM elements, omit \`background\` and export with \`--transparent\`.
 - Treat lint geometry warnings as estimates; verify the composition in a rendered preview.
 `;
 
 export const linefxSkill = `---
 name: linefx
-description: Create and edit LineFX compositions in .lfx for posters, motion graphics, and video elements.
+description: Create and edit LineFX compositions in .lfx for posters, motion graphics, video elements, and complete video timelines.
 ---
 
 # LineFX
@@ -25,6 +29,7 @@ Use LineFX source files (\`.lfx\`) to create graphics. Read \`linefx docs\` for 
 3. Run \`linefx check <file.lfx> --json\` and resolve errors using each diagnostic's suggestion.
 4. Run \`linefx lint <file.lfx>\`; review contrast and text-geometry warnings.
 5. Render a frame with \`linefx snapshot <file.lfx> --time 0s\` (or another time for animation), then refine.
+6. For video timelines, ensure referenced media files exist, then export with \`linefx export <file.lfx> --format mp4\` or \`--format webm\`.
 
 ## Language rules
 
@@ -35,5 +40,8 @@ Use LineFX source files (\`.lfx\`) to create graphics. Read \`linefx docs\` for 
 - Provide \`--duration\` when exporting a program with \`loop forever\`.
 - Keep loops bounded and use \`seed\` when reproducible randomness is needed.
 - Local image assets must stay inside the project. Prefer relative paths.
+- Video edits use \`duration\`, ordered \`scene name for 3s ... end\` blocks, and trimmed local clips. Keep audio in top-level \`audio\` statements; video clip audio is ignored.
+- Captions use ordinary text with absolute \`from\`/\`to\` times. Scene transitions are adjacent-scene fades and overlap their scenes.
+- Standalone HTML cannot package video/audio. Use CLI WebM/MP4 for full edits; video snapshots use PNG and require Chrome and FFmpeg.
 - \`.motif\` is compatibility-only and emits a deprecation warning; write new programs as \`.lfx\`.
 `;

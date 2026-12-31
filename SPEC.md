@@ -17,7 +17,8 @@ program       = { statement, newline } ;
 newline       = physical-newline | continuation, physical-newline ;
 continuation  = "\" ; (* trailing outside strings/comments *)
 block         = newline, { statement, newline } ;
-statement     = canvas | layout | font | gradient | background | seed | let | set | add | shape | transform
+statement     = canvas | layout | font | gradient | background | seed | duration | scene | clip
+              | audio | transition | let | set | add | shape | transform
               | frame-rate | animate | sequence | parallel | loop | group | if
               | repeat | for | function | call | return | component | place
               | import | export ;
@@ -55,7 +56,14 @@ path-command  = ("move" | "line"), expression, expression
                 expression, expression, expression
               | "close" ;
 text          = "text", [name], string, [layout-clause], "at", position,
-                "size", expression, style, { text-style } ;
+                "size", expression, style, { text-style },
+                ["from", expression, "to", expression] ;
+duration      = "duration", expression ;
+scene         = "scene", name, "for", expression, block, "end" ;
+clip          = "clip", name, "from", string, "trim", expression, "to", expression ;
+audio         = "audio", name, "from", string, "at", expression, "volume",
+                expression, ["trim", expression, "to", expression] ;
+transition    = "transition", name, "to", name, "fade", "over", expression ;
 image         = "image", [name], string, [layout-clause], "at", position, "width", expression,
                 "height", expression ;
 layout-clause = "in", name ;
@@ -64,8 +72,8 @@ fill-style    = ("color" | "fill"), color ;
 stroke-style  = "stroke", color, [expression] ;
 opacity-style = "opacity", expression ;
 text-style    = ("font", string) | ("weight", expression) ;
-position      = "center" | ("left" | "right"), ["top" | "bottom"]
-              | ("top" | "bottom"), ["left" | "right"]
+position      = ("center" | "left" | "right"), ["top" | "center" | "bottom"]
+              | ("top" | "center" | "bottom"), ["left" | "center" | "right"]
               | expression, expression ;
 transform     = ("move", name, "by", expression, expression)
               | ("rotate", name, "by", expression)
@@ -216,6 +224,51 @@ animation can target that identity (`move hero by ...`, `rotate hero by ...`,
 `scale hero by ...`, or `animate hero ...`). Component body shape names are
 local and are prefixed per placement, so two placements can use the same local
 shape name without sharing target identity.
+
+## Video timelines
+
+Projects may add one positive `duration`, ordered `scene` blocks, and local
+video `clip` statements inside scenes. Clip trims use source-media times;
+clips play sequentially, are muted, and fill the canvas with a centered
+aspect-preserving cover crop. Short scenes trim the clip sequence; unused
+scene time holds the last frame. A `transition` fades adjacent scenes by
+overlapping them. The output duration must contain the complete scene
+timeline; extra time holds the final frame.
+A `background` inside a scene is scoped to that scene and follows its fades;
+transparent video compositing omits scene backgrounds so the source clip
+remains visible beneath the scene's artwork.
+
+Top-level `audio` tracks use a timeline start, a linear volume from 0 to 1,
+and an optional source trim. Tracks mix additively; video-clip audio is
+ignored. Timed text remains ordinary text: `from` and `to` are absolute
+composition times, must be static time values, and the end must be later than
+the start. Video and audio sources must be local project-root-relative files.
+The CLI checks real paths remain inside the project root and reports missing
+files; standalone HTML and SVG cannot package source video/audio. PNG
+snapshots include a source-video frame when Chrome and FFmpeg are available.
+Use `linefx export --format webm|mp4` for a full edit. WebM/MP4 export needs
+Chrome/Chromium/Edge and FFmpeg; WebM audio uses Opus and MP4 audio uses AAC.
+
+```linefx
+canvas preset landscape
+frame rate 30
+duration 5s
+
+scene opening for 3s
+  clip shot from "media/shot.mp4" trim 1s to 4s
+  text caption "A clear first line." at bottom center size 32 color ivory from 500ms to 2500ms
+end
+
+scene endcard for 2s
+  text endTitle "LINEFX" at center size 72 color ivory weight 700
+end
+
+audio score from "media/score.wav" at 0s volume 0.3 trim 1s to 4s
+transition opening to endcard fade over 500ms
+```
+
+The sample requires local files at `media/shot.mp4` and `media/score.wav`;
+it can be parsed and checked without them, but exporting needs them.
 
 An explicit export list makes names available to relative `.lfx` imports:
 

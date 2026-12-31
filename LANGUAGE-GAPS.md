@@ -1,12 +1,17 @@
 # LineFX language gaps
 
-## Text font weight
+## Typography
 
-LineFX v1 text supports quoted text, position, size, color, stroke, and
-opacity. It does not currently support a font-weight or bold/normal style.
+The Phase 4 typography gap is closed: text supports numeric weights from 100
+through 900 in increments of 100, and custom local WOFF2, TTF, and OTF fonts.
 
-The Antigravity poster uses a larger title size (`108`) for a stronger visual
-presence, but actual bold text is not available. The Stage 2 proposal in
-[`VISION.md`](VISION.md) adds one numeric `weight` clause (default 400) and
-local custom font files, without changing existing text syntax. This remains
-proposed and is not accepted grammar until reviewed and implemented.
+## Video timeline boundaries
+
+Phase 5 supports local video clips, trims, ordered scenes, adjacent-scene fades,
+linear-gain audio tracks, and time-bounded text captions. Full source-media
+composition and export are CLI workflows; the browser playground and standalone
+HTML render the visual layer but do not load or play source video/audio.
+
+Deliberate v1 limits: clip audio is muted; transitions are fades only; there
+are no per-track effects, audio automation, or non-linear editing controls.
+These limits keep timeline output deterministic and make mixing explicit.

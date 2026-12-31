@@ -19,3 +19,4 @@ export { lowerToIR, type IRNode, type IRProgram } from "./ir.js";
 export { lex, lexRecovering, type Token, type TokenKind } from "./lexer.js";
 export { parse, parseTokensRecovering, Parser } from "./parser.js";
 export { check, validate } from "./semantic.js";
+export { buildTimeline, type MediaTimeline, type TimedAudio, type TimedClip, type TimedScene } from "./timeline.js";

@@ -2,6 +2,7 @@ import type { Expression, Program, ShapePosition, ShapeStyle, Statement } from "
 import type { IRProgram } from "../compiler-core/ir.js";
 import type { AssetMap } from "../compiler-core/assets.js";
 import type { Canvas2DContext, CanvasSurface, InputSnapshot } from "./canvas-types.js";
+import type { MediaTimeline, TimedScene } from "../compiler-core/timeline.js";
 
 const emptyIterator = <T>(): IterableIterator<T> =>
   ([] as T[])[Symbol.iterator]();
@@ -83,6 +84,13 @@ interface DrawShape {
   fontWeight?: number;
   rotation: number;
   scale: number;
+  visibleFrom?: number;
+  visibleTo?: number;
+  scene?: Pick<TimedScene, "start" | "duration" | "fadeIn" | "fadeOut">;
+}
+
+export interface RenderOptions {
+  transparentBackground?: boolean;
 }
 
 type PathCommand =
@@ -111,6 +119,8 @@ export function execute(
   time = 0,
   input?: InputSnapshot,
   assets?: AssetMap,
+  timeline?: MediaTimeline,
+  options: RenderOptions = {},
 ): number {
   const inputSnapshot = input ?? NEUTRAL_INPUT_SNAPSHOT;
   const program = "format" in source ? source.ast : source;
@@ -128,6 +138,7 @@ export function execute(
   let seed = 1;
   let randomState = 1;
   let background: string | null = null;
+  const sceneBackgrounds: Array<{ scene: TimedScene; color: string }> = [];
   let totalDuration = 0;
   interface LineFXRecord {
     [field: string]: Value;
@@ -146,6 +157,7 @@ export function execute(
   const returnFrames: Array<{ returned: boolean; value?: Value }> = [];
   let componentOrigin: { x: number; y: number } | undefined;
   let placementCounter = 0;
+  let activeScene: TimedScene | undefined;
 
   const fail = (
     node: { line: number; column: number },
@@ -533,6 +545,12 @@ export function execute(
     fontWeight: value.fontWeight ? number(expression(value.fontWeight), value.fontWeight, "Font weight") : 400,
   });
   const addShape = (shape: DrawShape): void => {
+    if (activeScene) {
+      shape.visibleFrom = Math.max(shape.visibleFrom ?? activeScene.start, activeScene.start);
+      shape.visibleTo = Math.min(shape.visibleTo ?? activeScene.start + activeScene.duration,
+        activeScene.start + activeScene.duration);
+      shape.scene = activeScene;
+    }
     const named = shapes.get(shape.name) ?? [];
     named.push(shape);
     shapes.set(shape.name, named);
@@ -628,8 +646,29 @@ export function execute(
       case "frameRate":
         return 0;
       case "background":
-        background = String(expression(statement.color, depth));
+        if (activeScene) {
+          sceneBackgrounds.push({ scene: activeScene, color: String(expression(statement.color, depth)) });
+        } else {
+          background = String(expression(statement.color, depth));
+        }
         return 0;
+      case "duration":
+      case "clip":
+      case "audio":
+      case "transition":
+        return 0;
+      case "scene": {
+        const scene = timeline?.scenes.find((item) => item.name === statement.name);
+        if (!scene) return 0;
+        const previousScene = activeScene;
+        activeScene = scene;
+        try {
+          runStatements(statement.body, depth, scene.start, "parallel", repeating);
+        } finally {
+          activeScene = previousScene;
+        }
+        return scene.duration;
+      }
       case "seed":
         seed = number(expression(statement.value, depth), statement, "Seed");
         randomState = seed | 0;
@@ -734,6 +773,8 @@ export function execute(
         const [x, y] = position(statement.position, statement.layout);
         addShape({ kind: "text", name: statement.name, x, y, text: statement.text,
           size: number(expression(statement.size, depth), statement.size, "Text size"),
+          ...(statement.from ? { visibleFrom: number(expression(statement.from, depth), statement.from, "Caption start") } : {}),
+          ...(statement.to ? { visibleTo: number(expression(statement.to, depth), statement.to, "Caption end") } : {}),
           ...style(statement.style, "text"), rotation: 0, scale: 1 });
         return 0;
       }
@@ -918,6 +959,7 @@ export function execute(
   hoistComponents(program.statements);
   const runResult = runStatements(program.statements, 0, 0, "parallel");
   totalDuration = Math.max(totalDuration, runResult.duration);
+  if (timeline) totalDuration = Math.max(totalDuration, timeline.duration);
 
   for (const transform of transforms) {
     for (const shape of valuesFor(transform.name)) {
@@ -952,12 +994,42 @@ export function execute(
   }
 
   context.clearRect(0, 0, actualWidth, actualHeight);
-  if (background !== null) {
+  if (background !== null && !options.transparentBackground) {
     context.fillStyle = background;
     context.fillRect(0, 0, actualWidth, actualHeight);
   }
+  if (!options.transparentBackground) {
+    for (const item of sceneBackgrounds) {
+      if (time < item.scene.start || time >= item.scene.start + item.scene.duration) continue;
+      let opacity = 1;
+      if (item.scene.fadeIn && time < item.scene.start + item.scene.fadeIn) {
+        opacity = Math.max(0, (time - item.scene.start) / item.scene.fadeIn);
+      }
+      const sceneEnd = item.scene.start + item.scene.duration;
+      if (item.scene.fadeOut && time >= sceneEnd - item.scene.fadeOut) {
+        opacity = Math.min(opacity, Math.max(0, (sceneEnd - time) / item.scene.fadeOut));
+      }
+      context.save();
+      context.globalAlpha = opacity;
+      context.fillStyle = item.color;
+      context.fillRect(0, 0, actualWidth, actualHeight);
+      context.restore();
+    }
+  }
   for (const shapeList of shapes.values()) {
-    for (const shape of shapeList) draw(context, shape);
+    for (const shape of shapeList) {
+      if ((shape.visibleFrom !== undefined && time < shape.visibleFrom) ||
+          (shape.visibleTo !== undefined && time >= shape.visibleTo)) continue;
+      let sceneOpacity = 1;
+      if (shape.scene?.fadeIn && time < shape.scene.start + shape.scene.fadeIn) {
+        sceneOpacity = Math.min(sceneOpacity, Math.max(0, (time - shape.scene.start) / shape.scene.fadeIn));
+      }
+      const sceneEnd = shape.scene ? shape.scene.start + shape.scene.duration : 0;
+      if (shape.scene?.fadeOut && time >= sceneEnd - shape.scene.fadeOut) {
+        sceneOpacity = Math.min(sceneOpacity, Math.max(0, (sceneEnd - time) / shape.scene.fadeOut));
+      }
+      draw(context, shape, sceneOpacity);
+    }
   }
   return totalDuration;
 
@@ -993,9 +1065,9 @@ export function execute(
     }
   }
 
-  function draw(ctx: Canvas2DContext, shape: DrawShape): void {
+  function draw(ctx: Canvas2DContext, shape: DrawShape, opacityFactor = 1): void {
     ctx.save();
-    ctx.globalAlpha = Math.max(0, Math.min(1, shape.opacity));
+    ctx.globalAlpha = Math.max(0, Math.min(1, shape.opacity * opacityFactor));
     ctx.translate(shape.x, shape.y);
     ctx.rotate(shape.rotation * Math.PI / 180);
     ctx.scale(shape.scale, shape.scale);

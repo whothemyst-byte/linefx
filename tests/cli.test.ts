@@ -20,7 +20,7 @@ describe("standalone HTML output", () => {
     const { javascript } = compile("canvas 200 200\ncircle mark at center size 40");
     const html = standaloneHtml("Study", javascript);
     expect(html).toContain("<canvas aria-label=\"Study\"></canvas>");
-    expect(html).toContain("function renderLineFX(canvas, time = 0, input = NEUTRAL_INPUT_SNAPSHOT)");
+    expect(html).toContain("function renderLineFX(canvas, time = 0, input = NEUTRAL_INPUT_SNAPSHOT, options = {})");
     expect(html).toContain("requestAnimationFrame(frame)");
     expect(html).not.toContain("<script src=");
     expect(html).not.toContain("https://");

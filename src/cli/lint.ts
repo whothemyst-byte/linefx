@@ -1,5 +1,7 @@
 import type { CompiledLineFX } from "../compiler-api.js";
 import type { Statement, TextStatement } from "../compiler-core/ast.js";
+import { realpathSync, statSync } from "node:fs";
+import path from "node:path";
 import { diagnosticCodes, type Diagnostic } from "../compiler-core/errors.js";
 import { cssNamedRgb } from "../runtime/canvas.js";
 import { getLineFXInfo, renderSvg } from "./svg.js";
@@ -75,7 +77,9 @@ function hasTimeDependence(value: unknown): boolean {
   if (!value || typeof value !== "object") return false;
   if (Array.isArray(value)) return value.some(hasTimeDependence);
   const record = value as Record<string, unknown>;
-  if (record.kind === "animate" || record.kind === "time" || record.kind === "frame") return true;
+  if (record.kind === "animate" || record.kind === "time" || record.kind === "frame" ||
+      record.kind === "clip" || record.kind === "transition" ||
+      (record.kind === "text" && (record.from !== undefined || record.to !== undefined))) return true;
   return Object.values(record).some(hasTimeDependence);
 }
 
@@ -137,12 +141,63 @@ function diagnostic(
   return { code, line, column: 1, message, suggestion, severity: "warning", sourceName };
 }
 
-export function lintLineFX(compiled: CompiledLineFX, sourceName: string): Diagnostic[] {
+function mediaStatements(statements: Statement[]): Array<Extract<Statement, { kind: "clip" | "audio" }>> {
+  const media: Array<Extract<Statement, { kind: "clip" | "audio" }>> = [];
+  for (const statement of statements) {
+    if (statement.kind === "clip" || statement.kind === "audio") media.push(statement);
+    if ("body" in statement) media.push(...mediaStatements(statement.body));
+    if (statement.kind === "if") {
+      media.push(...mediaStatements(statement.consequent), ...mediaStatements(statement.alternate));
+    }
+  }
+  return media;
+}
+
+function mediaPathDiagnostic(
+  media: Extract<Statement, { kind: "clip" | "audio" }>,
+  projectRoot: string,
+  sourceName: string,
+): Diagnostic | undefined {
+  const root = realpathSync(projectRoot);
+  const resolved = path.resolve(root, ...media.source.split("/"));
+  const relative = path.relative(root, resolved);
+  if (relative.startsWith("..") || path.isAbsolute(relative)) {
+    return diagnostic(diagnosticCodes.lintMissingMedia, media.line,
+      `Media path "${media.source}" escapes the project root.`,
+      "Use an existing local video or audio file beneath the project root.", sourceName);
+  }
+  try {
+    const realPath = realpathSync(resolved);
+    const realRelative = path.relative(root, realPath);
+    if (realRelative.startsWith("..") || path.isAbsolute(realRelative) || !statSync(realPath).isFile()) {
+      return diagnostic(diagnosticCodes.lintMissingMedia, media.line,
+        `Media path "${media.source}" doesn't resolve to a file inside the project root.`,
+        "Use an existing local video or audio file beneath the project root.", sourceName);
+    }
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== "ENOENT" && code !== "ENOTDIR") throw error;
+    return diagnostic(diagnosticCodes.lintMissingMedia, media.line,
+      `Media file "${media.source}" doesn't exist.`,
+      "Add the referenced file beneath the project root or correct its relative path.", sourceName);
+  }
+  return undefined;
+}
+
+export function lintLineFX(
+  compiled: CompiledLineFX,
+  sourceName: string,
+  projectRoot = process.cwd(),
+): Diagnostic[] {
   const info = getLineFXInfo(compiled.javascript);
   const svg = renderSvg(compiled.javascript, 0);
   const statements = textStatements(compiled.program.statements);
   const boxes = textBoxes(svg, info.width, info.height, statements);
   const diagnostics: Diagnostic[] = [];
+  for (const media of mediaStatements(compiled.program.statements)) {
+    const warning = mediaPathDiagnostic(media, projectRoot, sourceName);
+    if (warning) diagnostics.push(warning);
+  }
 
   const background = backgroundColor(svg, info.width, info.height);
   if (background) {

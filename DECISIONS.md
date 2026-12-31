@@ -409,6 +409,49 @@
 - Video clips, scenes, audio, transitions, and timed captions remain future
   work; require deterministic frame seeking and audio-sync tests when designed.
 
+## Phase 5 video-editing decisions
+
+- Keep all timeline times in milliseconds. Scene durations, clip trims, audio
+  placement, caption ranges, transitions, and output duration use the existing
+  `ms`/`s` literals; no second frame clock is introduced.
+- Scenes are declared in order and play sequentially. A scene has one explicit
+  duration and may contain several full-canvas video clips; its clips play
+  sequentially in declaration order. Clip audio is muted so the audio mix is
+  explicit and reproducible.
+- Video clips are trimmed with source in/out times. Each clip fills the canvas
+  with a centered aspect-preserving cover crop. A scene shorter than its clip
+  sequence trims the sequence; a longer scene holds its final frame.
+- The only v1 scene transition is a fade between adjacent named scenes. Its
+  duration overlaps the two scenes and cannot exceed either scene's duration.
+  Total duration is the scene durations minus transition overlaps.
+- Audio statements create independent local tracks with a timeline start,
+  optional source trim, and linear gain from 0 to 1. Tracks are mixed
+  additively and clipped to the output duration; clip audio, automatic
+  ducking, and per-track effects are excluded.
+- Timed text ranges use absolute composition time and remain ordinary text
+  layers; existing styles, layouts, and animation semantics are reused.
+- A `background` inside a scene is a scene-scoped backdrop and follows the
+  scene's fade opacity. Transparent video compositing omits that backdrop so
+  source footage remains visible beneath the scene artwork.
+- Video/audio assets are local project-root-relative files only. The CLI keeps
+  paths as files for FFmpeg instead of embedding large media into generated
+  JavaScript; `lint` checks existence and symlink containment, while export
+  reports missing or unsupported media explicitly.
+- MP4/WebM video editing is performed by FFmpeg. A transparent canvas renderer
+  supplies deterministic timed overlays; FFmpeg handles video transitions,
+  audio mixing, and final muxing. Animated frame capture reuses one headless
+  browser through a temporary loopback-only frame-transfer server instead of
+  launching one browser per frame.
+- Full source-video edits export to GIF, WebM, or MP4. GIF cannot include audio;
+  WebM uses VP9/Opus and MP4 uses H.264/AAC. Source video/audio is not embedded
+  into standalone HTML. SVG cannot represent source video; `snapshot` defaults
+  to PNG for video timelines and uses FFmpeg to composite the requested frame.
+  Transparent export is not allowed when opaque source video is present.
+- Still poster/overlay behavior stays as-is. The `render` API and standalone
+  HTML can render the visual overlay timeline, but cannot play local source
+  video/audio; use CLI export for complete playback. Web export support is not
+  part of this phase.
+
 ## Phase 3 AI tooling decisions
 
 - `linefx docs` prints an embedded, compact reference so the command works

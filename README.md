@@ -64,7 +64,7 @@ Open the local URL printed by Vite. The playground includes:
 - live canvas preview
 - play/pause controls
 - compiler diagnostics
-- 33 example programs, including posters and transparent video overlays
+- 33 numbered gallery examples, including posters and transparent overlays
 - PNG and WebM export
 - shareable URL links
 - local autosave
@@ -87,6 +87,8 @@ linefx fmt --check hello.lfx
 linefx dev hello.lfx
 linefx export hello.lfx --format svg --time 1250
 linefx export lower-third.lfx --format webm --duration 5s --transparent
+linefx check examples/video-editing.lfx
+linefx export examples/video-editing.lfx --format mp4
 linefx export --check-tools --format mp4
 ```
 
@@ -97,6 +99,18 @@ Pass `--transparent` with PNG or WebM to preserve a clear canvas; explicit
 LineFX backgrounds remain opaque. MP4 cannot preserve alpha. Animated exports
 use the program's duration; a program containing `loop forever` needs an
 explicit `--duration`, for example `--duration 5s`.
+
+Video projects use ordered `scene` blocks, trimmed local `clip` sources,
+optional adjacent-scene fades, absolute caption ranges, and top-level `audio`
+tracks. Clips are muted, centered cover-cropped, and concatenated within each
+scene; a scene pads its final frame if it outlasts its clip sequence. Audio
+tracks use linear gain and are mixed additively. Video/audio paths resolve
+beneath the project root, including symlink checks. `build`/standalone HTML
+and SVG cannot package source video or audio. `linefx snapshot` automatically
+uses PNG for a video timeline and composites the requested source frame; this
+needs Chrome/Chromium/Edge and FFmpeg. Use WebM/MP4 for full video exports.
+The [`examples/video-editing.lfx`](examples/video-editing.lfx) sample requires
+local `media/shot.mp4` and `media/score.wav` files.
 
 `check --json` returns stable diagnostics with source locations and suggested
 fixes. `lint` checks solid-background text contrast, estimated text overlap and
