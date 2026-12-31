@@ -198,6 +198,17 @@ In an unparenthesized coordinate pair, an attached minus starts a negative
 second coordinate (`10 -20`); put spaces around subtraction (`10 - 2`) or use
 parentheses when a coordinate expression would otherwise be ambiguous.
 
+All shape positions anchor the shape center. Text is centered horizontally
+and vertically on its position; v1 has no text-alignment style. Keep a text
+line's full width inside the canvas or opt it into a named layout with `in
+name` before `at`. For example:
+
+```linefx
+canvas preset story
+layout safe at 64 96 width 952 height 1728
+text headline "CREATE BEYOND" in safe at center size 72 color ivory
+```
+
 Hex colors can be bare (`#f08`) or quoted (`"#ff0088"`); quoted values must be
 valid three- or six-digit hex colors. Shapes are drawn in declaration order.
 Circle size is its diameter; rectangle

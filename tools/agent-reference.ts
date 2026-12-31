@@ -2,17 +2,20 @@ export const agentReference = `LineFX agent reference
 
 Source
 - Use UTF-8 .lfx files. One statement per line; comments start with //.
+- Identifiers use letters, digits, and underscores; hyphens are not allowed.
 - Begin with canvas <width> <height>; optional background <color>.
 - Presets: square 1080x1080, portrait 1080x1350, story 1080x1920, landscape 1920x1080.
-- Declare layouts before shapes: layout safe at 64 96 width 952 height 1728; opt in with in safe.
+- Declare layouts before shapes: layout safe at 64 96 width 952 height 1728; opt a shape in with \`in safe\` before \`at\`.
 - Text weights are 100..900 by 100. Built-in fonts: sans, serif, mono.
 - Custom font files are local WOFF2/TTF/OTF: font "Brand Sans" weight 700 from "fonts/brand.woff2".
 - Shapes: circle, rect, line, polygon, path, text, image.
-- Positions accept at center, at top left, or at <x> <y>.
-- Colors accept CSS names and hex; add color, stroke, opacity to shapes.
-- Transforms: move, rotate, scale. Animation: animate <shape> <property> to <value> over <duration>.
+- Positions accept \`at center\`, \`at top left\`, \`at bottom center\`, or \`at <x> <y>\`. Positions anchor the shape's center; text is always centered there (no text-align option).
+- Colors accept CSS names and hex; styles include \`color\`, \`opacity\`, and \`stroke <color> [width]\` (example: \`stroke ivory 3\`).
+- Lines use \`line slash from <x> <y> to <x> <y>\`; polygons need three or more comma-separated point pairs: \`points 0 -20, 20 0, 0 20\`.
+- Transforms are statements after shapes: \`move mark by 10 0\`, \`rotate mark by 45\`, \`scale mark by 1.2\`. Animation: \`animate mark rotation to 360 over 4s easing linear\`.
 - Durations use ms or s. Expressions support variables, arithmetic, conditionals, bounded loops, functions, seeded random, and noise.
-- Timeline blocks are sequence, parallel, and loop; group related shapes with group ... end.
+- Easing names: \`linear\`, \`ease in\`, \`ease out\`, \`ease in out\`, \`back\`, \`bounce\`.
+- Timeline blocks are sequence, parallel, and \`loop forever\` or \`loop <count> times\`; loops do not take a duration.
 - Video edits use duration <time>, ordered scene <name> for <time> ... end blocks, and local clips trimmed as clip <name> from "media/shot.mp4" trim <in> to <out>.
 - Fade adjacent scenes with transition <from> to <to> fade over <time>. Audio tracks use audio <name> from "media/score.wav" at <time> volume <0..1> [trim <in> to <out>].
 - Scene backgrounds follow their scene fades; transparent video compositing omits them so source footage remains visible.
@@ -29,12 +32,14 @@ text title "LINEFX" at center size 36 color ivory
 animate mark rotation to 360 over 4s easing linear
 
 Workflow
+- Use \`linefx --help\` for CLI usage and \`linefx docs\` for this offline reference; subcommands do not accept \`--help\`.
 - linefx check artwork.lfx --json
 - linefx lint artwork.lfx
 - linefx snapshot artwork.lfx --time 2s [--output frame.svg]
 - linefx build artwork.lfx [output.html]
 - linefx export overlay.lfx --format webm --duration 5s --transparent
 - linefx export edit.lfx --format mp4
+- \`snapshot --time\` accepts \`2s\` or \`250ms\`; \`export --time\` takes integer milliseconds, e.g. \`1500\`.
 
 Diagnostics
 - check --json prints { ok, diagnostics }; each diagnostic has severity, code, line, column, message, and suggestion.

@@ -128,7 +128,11 @@ describe("standalone HTML output", () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
       expect(await runCli(["docs"])).toBe(0);
-      expect(String(output.mock.calls[0]?.[0])).toContain("check artwork.lfx --json");
+      const docs = String(output.mock.calls[0]?.[0]);
+      expect(docs).toContain("check artwork.lfx --json");
+      expect(docs).toContain("text is always centered");
+      expect(docs).toContain("loop <count> times");
+      expect(docs).toContain("export --time` takes integer milliseconds");
       expect(await runCli(["init", directory])).toBe(0);
       const agents = path.join(directory, "AGENTS.md");
       const skill = path.join(directory, ".agents", "skills", "linefx", "SKILL.md");

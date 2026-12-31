@@ -4,6 +4,9 @@
 
 The Phase 4 typography gap is closed: text supports numeric weights from 100
 through 900 in increments of 100, and custom local WOFF2, TTF, and OTF fonts.
+Text alignment remains a v1 gap: text is always centered around its position
+and there is no left/right alignment style. Use centered coordinates and named
+layouts to keep the full line within the canvas.
 
 ## Video timeline boundaries
 

@@ -634,7 +634,7 @@ describe("canvas runtime and compiler", () => {
   it("compiles and renders the documented programs embedded in SPEC.md", () => {
     const spec = readFileSync(new URL("../SPEC.md", import.meta.url), "utf8");
     const programs = [...spec.matchAll(/```linefx\r?\n([\s\S]*?)\r?\n```/g)].map((match) => match[1]!);
-    expect(programs).toHaveLength(24);
+    expect(programs).toHaveLength(25);
     const posterDataUrl = `data:image/webp;base64,${readFileSync(new URL("../assets/poster.webp", import.meta.url)).toString("base64")}`;
     const fontAssets = {
       "fonts/brand-regular.woff2": "data:font/woff2;base64,d09GMg==",

@@ -477,3 +477,22 @@
   `.agents/skills/linefx/SKILL.md` only when both targets are absent. It never
   merges or overwrites existing guidance, including the repository's own
   contributor `AGENTS.md`.
+
+## Phase 6 fresh-agent validation decisions
+
+- Record concrete syntax traps in the offline reference and project-init
+  templates: identifiers do not contain hyphens; line endpoints use `from` /
+  `to`; polygon points are comma-separated pairs; stroke width follows its
+  color; transforms are separate statements; and loops take `forever` or a
+  count followed by `times`, never a duration.
+- Text is centered horizontally and vertically at its position in v1; there is
+  no text alignment clause. State this as a language gap rather than implying
+  that a left-alignment option exists.
+- Shape coordinates are center anchors. Layout clauses go between an optional
+  shape name and `at`; the examples must show the exact placement syntax.
+- CLI subcommands do not support `--help`; direct users to `linefx --help` and
+  `linefx docs`. Document the distinct time formats: snapshot accepts time
+  literals, export `--time` accepts integer milliseconds.
+- The fresh-agent acceptance record is maintained in
+  `PHASE-6-AGENT-TEST.md`; automated checks and lint are not a substitute for
+  opening rendered frames and reviewing text fit.
