@@ -4,6 +4,8 @@ LineFX is a small, line-oriented language for drawing reproducible 2D motion
 graphics. A `.lfx` file is a program; running it creates a canvas scene.
 Keywords are case-insensitive, names are case-sensitive, and each statement
 starts on a new line. Indentation is optional. `//` begins a comment.
+This is the normative current v1 grammar. The future unified creative-language
+design in [`VISION.md`](VISION.md) is a proposal, not supported syntax.
 
 ## Grammar
 

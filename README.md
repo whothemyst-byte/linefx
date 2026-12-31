@@ -122,6 +122,7 @@ See [`SPEC.md`](SPEC.md) for grammar and examples.
 ## Documentation
 
 - [`SPEC.md`](SPEC.md) — language grammar and examples
+- [`VISION.md`](VISION.md) — proposed unified creative-language direction
 - [`README.md`](README.md) — install and tutorial
 - [`ERROR-CODES.md`](ERROR-CODES.md) — stable diagnostic codes
 - [`BENCHMARKS.md`](BENCHMARKS.md) — performance budgets

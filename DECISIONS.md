@@ -379,3 +379,25 @@
 - Missing assets are compile failures. A direct runtime IR with missing assets
   reports `MOTIF-R020`. Image loading is asynchronous in browsers; loaded
   rasters are cached per canvas and redraw on load.
+
+## LineFX roadmap Stage 2: unified creative document
+
+- **Proposal for review:** use one `.lfx` composition model for still graphics,
+  animated posters, transparent elements, and full edits. Canvas layers and
+  time remain shared; the exporter, not a language mode, selects PNG/SVG/HTML/
+  GIF/WebM/MP4 output.
+- Keep `canvas width height` and add fixed `square`, `portrait`, `story`, and
+  `landscape` presets. Presets are pixel-size aliases; exports never silently
+  crop or alter aspect ratio.
+- Add named rectangular layout regions as local coordinate frames, not a
+  responsive CSS/constraint system. Elements opt in with `in region` and keep
+  the existing `at` position model.
+- Add numeric text `weight` (default 400; proposed 100–900 by hundreds) and
+  local font-face declarations keyed by family and weight. Proposed local
+  formats are WOFF2, TTF, and OTF; remote font loading is excluded.
+- Treat clips, scenes, audio, transitions, and timed captions as layers/tracks
+  in the same timeline; require deterministic seeking and frame/audio-sync
+  tests before video-editing implementation.
+- These are design proposals, not current LineFX grammar. Existing v1
+  behavior stays normative in `SPEC.md`; no feature is implemented in this
+  stage. Full examples and explicit exclusions are in `VISION.md`.
