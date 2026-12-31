@@ -1,4 +1,4 @@
-# Motif release checklist
+# LineFX release checklist
 
 Use this checklist for a local artifact-only release preparation run.
 Publication, push, deploy, and public repository changes require separate
@@ -15,8 +15,8 @@ authorization.
 ## Alpha evidence
 
 - [ ] Core language tests pass.
-- [ ] `motif check` valid/invalid behavior verified.
-- [ ] `motif build` produces standalone HTML.
+- [ ] `linefx check` valid/invalid behavior verified.
+- [ ] `linefx build` produces standalone HTML.
 - [ ] Playground load/edit/diagnostic/canvas/export smoke test passed.
 - [ ] 30 numbered examples check/build successfully.
 - [ ] `npm test` passed.
@@ -43,7 +43,7 @@ authorization.
 
 - [ ] Every beta criterion remains passed.
 - [ ] Package name availability/approval recorded.
-- [ ] Clean-machine public npm install and `motif --help/check/build`
+- [ ] Clean-machine public npm install and `linefx --help/check/build`
       transcript passed.
 - [ ] New-user tutorial transcript passed.
 - [ ] Browser/CLI export matrix passed.

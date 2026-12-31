@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
-import { getMotifInfo, renderSvg } from "./svg.js";
+import { getLineFXInfo, renderSvg } from "./svg.js";
 import { standaloneHtml } from "./standalone.js";
 
 export type ExportFormat = "png" | "svg" | "gif" | "webm" | "mp4" | "html";
@@ -45,7 +45,7 @@ export function findBrowser(): string | undefined {
 function captureHtml(javascript: string, time: number, width: number, height: number): string {
   return `<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box}html,body{margin:0;width:${width}px;height:${height}px;overflow:hidden;background:#101820}canvas{display:block;width:${width}px;height:${height}px}</style><canvas></canvas><script>${javascript}
 const canvas=document.querySelector("canvas");
-renderMotif(canvas,${time});
+renderLineFX(canvas,${time});
 </script>`;
 }
 
@@ -142,7 +142,7 @@ export async function checkExportTools(format: ExportFormat): Promise<{ ok: bool
   return { ok, lines };
 }
 
-export async function exportMotif(
+export async function exportLineFX(
   javascript: string,
   format: ExportFormat,
   output: string,
@@ -162,8 +162,8 @@ export async function exportMotif(
   if (!browser) {
     throw new Error("PNG/GIF/WebM/MP4 export requires a system Chrome/Chromium/Edge executable.");
   }
-  const info = getMotifInfo(javascript);
-  const temp = await mkdtemp(path.join(process.cwd(), ".tmp-motif-export-"));
+  const info = getLineFXInfo(javascript);
+  const temp = await mkdtemp(path.join(process.cwd(), ".tmp-linefx-export-"));
   try {
     if (format === "png") {
       const html = path.join(temp, "capture.html");
@@ -171,6 +171,7 @@ export async function exportMotif(
       await runChrome(browser, html, output, info.width, info.height);
       return;
     }
+
     const ffmpeg = executable("ffmpeg");
     if (!ffmpeg) {
       throw new Error("GIF/WebM/MP4 export requires a system ffmpeg executable.");
@@ -208,3 +209,5 @@ export async function exportMotif(
     await rm(temp, { recursive: true, force: true });
   }
 }
+
+export const exportMotif = exportLineFX;

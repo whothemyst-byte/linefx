@@ -204,7 +204,7 @@ describe("canvas runtime and compiler", () => {
       invalid.render(invalidCanvas.canvas);
       throw new Error("Expected invalid list index to fail");
     } catch (error) {
-      expect(error).toMatchObject({ code: "MOTIF-R013" });
+      expect(error).toMatchObject({ code: "LINEFX-R013" });
     }
 
     const values = Array.from({ length: 10001 }, (_, index) => String(index)).join(", ");
@@ -214,7 +214,7 @@ describe("canvas runtime and compiler", () => {
       budget.render(budgetCanvas.canvas);
       throw new Error("Expected list budget to fail");
     } catch (error) {
-      expect(error).toMatchObject({ code: "MOTIF-R014" });
+      expect(error).toMatchObject({ code: "LINEFX-R014" });
     }
 
     const fields = Array.from({ length: 10001 }, (_, index) => `f${index}: ${index}`).join(", ");
@@ -224,20 +224,20 @@ describe("canvas runtime and compiler", () => {
       recordBudget.render(recordCanvas.canvas);
       throw new Error("Expected record budget to fail");
     } catch (error) {
-      expect(error).toMatchObject({ code: "MOTIF-R014" });
+      expect(error).toMatchObject({ code: "LINEFX-R014" });
     }
   }, 15000);
 
   it("reads and updates records with nested lists and missing-field diagnostics", () => {
     const source = [
       "canvas 100 100",
-      'let card be { title: "MOTIF", tint: coral, sizes: [10, 20] }',
+      'let card be { title: "LINEFX", tint: coral, sizes: [10, 20] }',
       "let cards be [{ tint: coral }]",
       "let cardTint be cards at 0.tint",
       "let title be card.title",
       "set card.tint to gold",
       "set card.sizes to [99, 20]",
-      "if card.title == \"MOTIF\" and card.tint == \"gold\" and card.sizes at 0 == 99 and cardTint == \"coral\"",
+      "if card.title == \"LINEFX\" and card.tint == \"gold\" and card.sizes at 0 == 99 and cardTint == \"coral\"",
       "  background coral",
       "end",
       "circle dot at center size card.sizes at 0 color ivory",
@@ -254,15 +254,15 @@ describe("canvas runtime and compiler", () => {
       missing.render(missingCanvas.canvas);
       throw new Error("Expected missing field to fail");
     } catch (error) {
-      expect(error).toMatchObject({ code: "MOTIF-R015" });
+      expect(error).toMatchObject({ code: "LINEFX-R015" });
     }
   });
 
   it("generates a self-contained JavaScript renderer and draws a named shape", () => {
     const compiled = compile("canvas 200 100\nbackground ivory\ncircle sun at center size 40 color coral");
     const { canvas, calls } = createCanvas();
-    expect(compiled.javascript).toContain("function renderMotif(canvas, time = 0, input = NEUTRAL_INPUT_SNAPSHOT)");
-    const renderer = new Function(`${compiled.javascript}\nreturn renderMotif;`)() as
+    expect(compiled.javascript).toContain("function renderLineFX(canvas, time = 0, input = NEUTRAL_INPUT_SNAPSHOT)");
+    const renderer = new Function(`${compiled.javascript}\nreturn renderLineFX;`)() as
       (target: HTMLCanvasElement, time?: number) => number;
     expect(renderer(canvas, 0)).toBe(0);
     expect(canvas.width).toBe(200);
@@ -519,13 +519,13 @@ describe("canvas runtime and compiler", () => {
   });
 
   it("compiles and renders each documented example", () => {
-    const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
+    const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".lfx"));
     expect(examples).toHaveLength(31);
     for (const example of examples) {
-      if (example === "brand.motif" || example === "14-modules.motif") continue;
+      if (example === "brand.lfx" || example === "14-modules.lfx") continue;
       const source = readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8");
       const { canvas } = createCanvas();
-      const compiled = example === "18-images.motif"
+      const compiled = example === "18-images.lfx"
         ? compile(source, "<input>", {
             "assets/poster.webp": `data:image/webp;base64,${readFileSync(new URL("../assets/poster.webp", import.meta.url)).toString("base64")}`,
           })
@@ -536,7 +536,7 @@ describe("canvas runtime and compiler", () => {
 
   it("compiles and renders the documented programs embedded in SPEC.md", () => {
     const spec = readFileSync(new URL("../SPEC.md", import.meta.url), "utf8");
-    const programs = [...spec.matchAll(/```motif\r?\n([\s\S]*?)\r?\n```/g)].map((match) => match[1]!);
+    const programs = [...spec.matchAll(/```linefx\r?\n([\s\S]*?)\r?\n```/g)].map((match) => match[1]!);
     expect(programs).toHaveLength(19);
     const posterDataUrl = `data:image/webp;base64,${readFileSync(new URL("../assets/poster.webp", import.meta.url)).toString("base64")}`;
     programs.forEach((source, index) => {

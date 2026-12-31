@@ -40,7 +40,7 @@ function escapeXml(value: string): string {
   })[character]!);
 }
 
-function evaluateMotif(javascript: string): (canvas: {
+function evaluateLineFX(javascript: string): (canvas: {
   width: number;
   height: number;
   getContext(type: "2d"): unknown;
@@ -60,24 +60,28 @@ function evaluateMotif(javascript: string): (canvas: {
     }
   }
   context.Image = Image;
-  const render = vm.runInNewContext(`${javascript}\n;renderMotif`, context) as
+  const render = vm.runInNewContext(`${javascript}\n;renderLineFX`, context) as
     (canvas: { width: number; height: number; getContext(type: "2d"): unknown }, time?: number) => number;
   return render;
 }
 
-export interface MotifInfo {
+export interface LineFXInfo {
   duration: number;
   width: number;
   height: number;
 }
 
-export function getMotifInfo(javascript: string): MotifInfo {
-  const render = evaluateMotif(javascript);
+export type MotifInfo = LineFXInfo;
+
+export function getLineFXInfo(javascript: string): LineFXInfo {
+  const render = evaluateLineFX(javascript);
   const context = createSvgContext();
   const canvas = { width: 0, height: 0, getContext: () => context.context };
   const duration = render(canvas, 0);
   return { duration, width: canvas.width, height: canvas.height };
 }
+
+export const getMotifInfo = getLineFXInfo;
 
 function createSvgContext(): {
   context: Record<string, unknown>;
@@ -179,12 +183,12 @@ function createSvgContext(): {
       if (image.src) body.push(`<image href="${escapeXml(image.src)}" x="${x}" y="${y}" width="${width}" height="${height}" opacity="${state.alpha}" transform="${matrixText(state.matrix)}"/>`);
     },
     createLinearGradient: (x0: number, y0: number, x1: number, y1: number): Gradient => {
-      const gradient: Gradient = { kind: "linear", id: `motif-gradient-${gradientIndex++}`, values: [x0, y0, x1, y1], stops: [] };
+      const gradient: Gradient = { kind: "linear", id: `linefx-gradient-${gradientIndex++}`, values: [x0, y0, x1, y1], stops: [] };
       defs.push(`<linearGradient id="${gradient.id}" gradientUnits="userSpaceOnUse" x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" gradientTransform="${matrixText(state.matrix)}"/>`);
       return gradient;
     },
     createRadialGradient: (x0: number, y0: number, r0: number, x1: number, y1: number, r1: number): Gradient => {
-      const gradient: Gradient = { kind: "radial", id: `motif-gradient-${gradientIndex++}`, values: [x0, y0, r0, x1, y1, r1], stops: [] };
+      const gradient: Gradient = { kind: "radial", id: `linefx-gradient-${gradientIndex++}`, values: [x0, y0, r0, x1, y1, r1], stops: [] };
       defs.push(`<radialGradient id="${gradient.id}" gradientUnits="userSpaceOnUse" cx="${x1}" cy="${y1}" r="${r1}" gradientTransform="${matrixText(state.matrix)}"/>`);
       return gradient;
     },
@@ -219,7 +223,7 @@ function createSvgContext(): {
 }
 
 export function renderSvg(javascript: string, time = 0): string {
-  const render = evaluateMotif(javascript);
+  const render = evaluateLineFX(javascript);
   const recorder = createSvgContext();
   const canvas = { width: 0, height: 0, getContext: () => recorder.context };
   render(canvas, time);

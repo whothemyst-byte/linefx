@@ -24,5 +24,5 @@ export function lowerToIR(program, sourceText, sourceName = "<input>") {
             visit(child, childParentId);
     };
     visit(program);
-    return { format: "motif-ir", version: 1, sourceName, sourceText, ast: program, nodes };
+    return { format: "linefx-ir", version: 1, sourceName, sourceText, ast: program, nodes };
 }

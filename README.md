@@ -1,32 +1,36 @@
-# Motif
+# LineFX
 
-Motif is a readable, deterministic programming language for motion graphics and
-generative design. Write `.motif` source, render it to a canvas, animate it,
+LineFX is a readable, deterministic programming language for motion graphics and
+generative design. Write `.lfx` source, render it to a canvas, animate it,
 and export standalone HTML, PNG, SVG, GIF, WebM, or MP4.
 
-[![npm](https://img.shields.io/npm/v/motif-language.svg)](https://www.npmjs.com/package/motif-language)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-## Install the public package
+## Install after the approved release
+
+The `linefx` package is prepared but has not been published. Do not expect
+these install commands to work until publication is explicitly approved.
 
 ```sh
-npm install -g motif-language
-motif --help
+npm install -g linefx
+linefx --help
 ```
 
 Or use it without a global install:
 
 ```sh
-npx motif-language --help
+npx linefx --help
 ```
 
-The npm package name is `motif-language`; the CLI command is `motif`.
+The npm package name is `linefx`; the CLI command is `linefx`.
+Existing `.motif` sources and imports remain readable and display a
+deprecation warning; use `.lfx` for new files.
 
 ## Your first animation
 
-Create `hello.motif`:
+Create `hello.lfx`:
 
-```motif
+```linefx
 canvas 640 640
 background "#101820"
 circle mark at center size 120 color coral
@@ -36,8 +40,8 @@ animate mark x to 500 over 2s easing ease in out
 Check and build it:
 
 ```sh
-motif check hello.motif
-motif build hello.motif
+linefx check hello.lfx
+linefx build hello.lfx
 ```
 
 Open `hello.html`. It contains its own renderer and works without a network
@@ -48,8 +52,8 @@ connection.
 Requirements: Node.js 20.19+ or 22.12+, npm.
 
 ```sh
-git clone https://github.com/whothemyst-byte/motif.git
-cd motif
+git clone https://github.com/whothemyst-byte/motif.git linefx
+cd linefx
 npm install
 npm run dev
 ```
@@ -69,26 +73,26 @@ Open the local URL printed by Vite. The playground includes:
 ## CLI
 
 ```sh
-motif new hello.motif
-motif check hello.motif
-motif build hello.motif
-motif fmt hello.motif
-motif fmt --check hello.motif
-motif dev hello.motif
-motif export hello.motif --format svg --time 1250
-motif export --check-tools --format mp4
+linefx new hello.lfx
+linefx check hello.lfx
+linefx build hello.lfx
+linefx fmt hello.lfx
+linefx fmt --check hello.lfx
+linefx dev hello.lfx
+linefx export hello.lfx --format svg --time 1250
+linefx export --check-tools --format mp4
 ```
 
 `export` supports `png`, `svg`, `gif`, `webm`, `mp4`, and `html`.
 PNG/GIF/WebM/MP4 CLI export uses optional system Chrome/Chromium/Edge and
-ffmpeg executables. Run `motif export --check-tools` to probe them.
+ffmpeg executables. Run `linefx export --check-tools` to probe them.
 
 ## Language at a glance
 
-```motif
+```linefx
 canvas 640 640
 let palette be [coral, ivory, gold]
-let card be { title: "MOTIF", tint: coral }
+let card be { title: "LINEFX", tint: coral }
 
 for index from 0 to 7
   circle dot at 80 + index * 70 320 size 24 color palette at index % 3
@@ -98,7 +102,7 @@ circle badge at center size 120 color card.tint
 animate badge rotation to 360 over 2s easing ease in out
 ```
 
-Motif includes:
+LineFX includes:
 
 - canvas, background, named and hex colors
 - circle, rect, line, polygon, text, path, and image
@@ -122,6 +126,8 @@ See [`SPEC.md`](SPEC.md) for grammar and examples.
 - [`ERROR-CODES.md`](ERROR-CODES.md) — stable diagnostic codes
 - [`BENCHMARKS.md`](BENCHMARKS.md) — performance budgets
 - [`DECISIONS.md`](DECISIONS.md) — technical decisions
+- [`NAME-CHECK.md`](NAME-CHECK.md) — name check and known conflicts
+- [`RENAME-PLAN.md`](RENAME-PLAN.md) — approval-gated repository/package migration
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — contributor workflow
 - [`SECURITY.md`](SECURITY.md) — vulnerability reporting
 - [`CHANGELOG.md`](CHANGELOG.md) — release history

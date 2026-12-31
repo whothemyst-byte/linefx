@@ -11,7 +11,7 @@ export function standaloneHtml(title: string, javascript: string): string {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${safeTitle} — Motif</title>
+  <title>${safeTitle} — LineFX</title>
   <style>
     :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101820; color: #f3eee4; }
     * { box-sizing: border-box; }
@@ -24,12 +24,12 @@ export function standaloneHtml(title: string, javascript: string): string {
   <script>
 ${javascript}
     const canvas = document.querySelector("canvas");
-    const duration = renderMotif(canvas, 0);
+    const duration = renderLineFX(canvas, 0);
     if (duration > 0) {
       const started = performance.now();
       const frame = (now) => {
         const elapsed = now - started;
-        renderMotif(canvas, Number.isFinite(duration) ? Math.min(elapsed, duration) : elapsed);
+        renderLineFX(canvas, Number.isFinite(duration) ? Math.min(elapsed, duration) : elapsed);
         if (!Number.isFinite(duration) || elapsed < duration) requestAnimationFrame(frame);
       };
       requestAnimationFrame(frame);

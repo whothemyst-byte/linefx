@@ -81,5 +81,5 @@ test("example list buttons have accessible names and current state", async ({ pa
 
 test("live diagnostic is polite and canvas has an accessible label", async ({ page }) => {
   await expect(page.locator(".diagnostic-panel")).toHaveAttribute("aria-live", "polite");
-  await expect(page.locator("#preview")).toHaveAttribute("aria-label", "Motif program preview");
+  await expect(page.locator("#preview")).toHaveAttribute("aria-label", "LineFX program preview");
 });

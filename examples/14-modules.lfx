@@ -1,4 +1,4 @@
 canvas 640 640
-import { palette, drawMark } from "./brand.motif"
+import { palette, drawMark } from "./brand.lfx"
 call drawMark(palette at 0)
 circle accent at 440 320 size 40 color palette at 1

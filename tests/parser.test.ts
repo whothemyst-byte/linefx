@@ -1,11 +1,11 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "../src/compiler-core/parser.js";
-import { MotifError } from "../src/compiler-core/errors.js";
+import { LineFXError } from "../src/compiler-core/errors.js";
 
 describe("parse", () => {
   it("parses all documented programs", () => {
-    const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
+    const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".lfx"));
     expect(examples).toHaveLength(31);
     for (const example of examples) {
       expect(() => parse(readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8")), example).not.toThrow();
@@ -196,11 +196,11 @@ describe("parse", () => {
   it("parses explicit exports and relative module imports", () => {
     const program = parse([
       "canvas 100 100",
-      'import { palette, drawMark } from "./brand.motif"',
+      'import { palette, drawMark } from "./brand.lfx"',
       "call drawMark(palette)",
     ].join("\n"));
     expect(program.statements[1]).toMatchObject({
-      kind: "import", names: ["palette", "drawMark"], source: "./brand.motif",
+      kind: "import", names: ["palette", "drawMark"], source: "./brand.lfx",
     });
     const brand = parse('let palette be [coral]\nfunction drawMark(tint)\nend\nexport { palette, drawMark }');
     expect(brand.statements[2]).toMatchObject({
@@ -211,7 +211,7 @@ describe("parse", () => {
   it("parses record literals, field reads, field writes, and list fields", () => {
     const program = parse([
       "canvas 100 100",
-      'let card be { title: "MOTIF", tint: coral, sizes: [10, 20] }',
+      'let card be { title: "LINEFX", tint: coral, sizes: [10, 20] }',
       "let title be card.title",
       "set card.tint to gold",
       "let first be card.sizes at 0",
@@ -219,7 +219,7 @@ describe("parse", () => {
     expect(program.statements[1]).toMatchObject({
       kind: "let",
       value: { kind: "record", fields: [
-        { name: "title", value: { value: "MOTIF" } },
+        { name: "title", value: { value: "LINEFX" } },
         { name: "tint", value: { name: "coral" } },
         { name: "sizes", value: { kind: "list" } },
       ] },
@@ -286,14 +286,14 @@ describe("parse", () => {
       parse("circle moon size 20");
       throw new Error("Expected parsing to fail");
     } catch (error) {
-      expect(error).toBeInstanceOf(MotifError);
+      expect(error).toBeInstanceOf(LineFXError);
       expect(error).toMatchObject({ line: 1, column: 13 });
-      expect((error as MotifError).suggestion).toContain("at");
+      expect((error as LineFXError).suggestion).toContain("at");
     }
   });
 
   it("rejects unmatched blocks and unsupported animation properties", () => {
-    expect(() => parse("end")).toThrow(MotifError);
+    expect(() => parse("end")).toThrow(LineFXError);
     expect(() => parse("animate sun color to coral over 1s")).toThrow(/can't animate/);
   });
 });

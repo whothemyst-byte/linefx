@@ -1,0 +1,14 @@
+{
+  "scopeName": "source.lfx",
+  "patterns": [
+    { "name": "comment.line.double-slash.lfx", "match": "//.*$" },
+    { "name": "string.quoted.double.lfx", "begin": "\"", "end": "\"", "patterns": [
+      { "name": "constant.character.escape.lfx", "match": "\\\\." }
+    ]},
+    { "name": "constant.numeric.lfx", "match": "\\b(?:\\d+(?:\\.\\d*)?|\\.\\d+)\\b" },
+    { "name": "keyword.control.lfx", "match": "\\b(?:if|else|for|repeat|sequence|parallel|loop|function|component|return|call|place|import|export|end)\\b" },
+    { "name": "keyword.other.lfx", "match": "\\b(?:canvas|background|seed|let|set|add|circle|rect|line|polygon|path|text|image|move|rotate|scale|animate|group|gradient|frame|rate)\\b" },
+    { "name": "support.function.lfx", "match": "\\b(?:sin|cos|tan|sqrt|abs|floor|ceil|round|min|max|random|noise|clamp|lerp|map|length|push|pop)\\b" },
+    { "name": "constant.language.lfx", "match": "\\b(?:true|false|time|frame|mouse|key|center|left|right|top|bottom|forever|times)\\b" }
+  ]
+}

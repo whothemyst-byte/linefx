@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Renamed the active product, CLI, package metadata, documentation, examples,
+  playground, and VS Code support to LineFX (`linefx`, `.lfx`).
+- Kept `.motif` source and module loading with non-fatal `LINEFX-W001`
+  deprecation warnings, plus compatibility aliases for legacy CLI/API names.
+- No package was published, no npm package was deprecated, and the GitHub
+  repository was not renamed.
+
 ## 0.1-alpha release preparation - 2026-12-30
 
 - Defined alpha exit criteria for the core language, CLI check/build,

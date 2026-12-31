@@ -6,10 +6,14 @@ export { generateProgram, type GeneratedProgram, type SourceMapV3 } from "./code
 export {
   diagnosticCodes,
   isDiagnosticCode,
+  legacyDiagnosticCode,
+  legacyExtensionWarning,
+  LineFXError,
   MotifError,
   errorFromDiagnostics,
   type Diagnostic,
   type DiagnosticCode,
+  type LegacyDiagnosticCode,
 } from "./errors.js";
 export { lowerToIR, type IRNode, type IRProgram } from "./ir.js";
 export { lex, lexRecovering, type Token, type TokenKind } from "./lexer.js";

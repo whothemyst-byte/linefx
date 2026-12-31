@@ -1,4 +1,4 @@
-import { diagnosticCodes, MotifError, type Diagnostic } from "./errors.js";
+import { diagnosticCodes, LineFXError, type Diagnostic } from "./errors.js";
 
 export type TokenKind =
   | "identifier"
@@ -101,7 +101,7 @@ export function lex(source: string): Token[] {
       }
       const numericValue = Number(raw);
       if (!Number.isFinite(numericValue)) {
-        throw new MotifError("This number is outside the supported range.", tokenLine, tokenColumn, "Use a finite number.", diagnosticCodes.lexNumberRange);
+        throw new LineFXError("This number is outside the supported range.", tokenLine, tokenColumn, "Use a finite number.", diagnosticCodes.lexNumberRange);
       }
       const unitStart = offset;
       let unit = "";
@@ -111,7 +111,7 @@ export function lex(source: string): Token[] {
       } else if (unit === "frames") {
         add("frame", numericValue, tokenLine, tokenColumn);
       } else if (unit) {
-        throw new MotifError(`Unknown number suffix "${unit}".`, tokenLine, tokenColumn, 'Use "s" or "ms" for time, "frames" for frame duration, or remove the suffix.', diagnosticCodes.lexSuffix);
+        throw new LineFXError(`Unknown number suffix "${unit}".`, tokenLine, tokenColumn, 'Use "s" or "ms" for time, "frames" for frame duration, or remove the suffix.', diagnosticCodes.lexSuffix);
       } else if (/^[\t ]+frames\b/.test(source.slice(offset))) {
         while (current() === " " || current() === "\t") advance();
         while (/[A-Za-z]/.test(current() ?? "")) advance();
@@ -132,7 +132,7 @@ export function lex(source: string): Token[] {
       let value = advance();
       while (/[A-Fa-f0-9]/.test(current() ?? "")) value += advance();
       if (!/^#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{6})$/.test(value)) {
-        throw new MotifError("This hex color is incomplete or invalid.", tokenLine, tokenColumn, "Use a 3- or 6-digit hex color, such as #f08 or #ff0088.", diagnosticCodes.lexColor);
+        throw new LineFXError("This hex color is incomplete or invalid.", tokenLine, tokenColumn, "Use a 3- or 6-digit hex color, such as #f08 or #ff0088.", diagnosticCodes.lexColor);
       }
       add("color", value, tokenLine, tokenColumn);
       continue;
@@ -145,7 +145,7 @@ export function lex(source: string): Token[] {
           advance();
           const escape = current();
           if (escape === undefined || !['"', "\\", "n", "t"].includes(escape)) {
-            throw new MotifError("This string has an unsupported escape.", line, column, 'Use \\" for a quote, \\\\ for a backslash, \\n for a new line, or \\t for a tab.', diagnosticCodes.lexEscape);
+            throw new LineFXError("This string has an unsupported escape.", line, column, 'Use \\" for a quote, \\\\ for a backslash, \\n for a new line, or \\t for a tab.', diagnosticCodes.lexEscape);
           }
           advance();
           value += escape === "n" ? "\n" : escape === "t" ? "\t" : escape;
@@ -154,7 +154,7 @@ export function lex(source: string): Token[] {
         }
       }
       if (current() !== '"') {
-        throw new MotifError("This string is missing its closing quote.", tokenLine, tokenColumn, "Add a closing double quote before the end of the line.", diagnosticCodes.lexString);
+        throw new LineFXError("This string is missing its closing quote.", tokenLine, tokenColumn, "Add a closing double quote before the end of the line.", diagnosticCodes.lexString);
       }
       advance();
       add("string", value, tokenLine, tokenColumn);
@@ -166,7 +166,7 @@ export function lex(source: string): Token[] {
         value += advance();
       }
       if (value === "!") {
-        throw new MotifError('Use "not" for boolean negation.', tokenLine, tokenColumn, 'Write "not" instead of "!".', diagnosticCodes.lexOperator);
+        throw new LineFXError('Use "not" for boolean negation.', tokenLine, tokenColumn, 'Write "not" instead of "!".', diagnosticCodes.lexOperator);
       }
       add("operator", value, tokenLine, tokenColumn);
       continue;
@@ -176,7 +176,7 @@ export function lex(source: string): Token[] {
       continue;
     }
 
-    throw new MotifError(`Unexpected character "${char}".`, tokenLine, tokenColumn, "Remove it or replace it with a Motif keyword.", diagnosticCodes.lexCharacter);
+    throw new LineFXError(`Unexpected character "${char}".`, tokenLine, tokenColumn, "Remove it or replace it with a LineFX keyword.", diagnosticCodes.lexCharacter);
   }
 
   add("eof", "", line, column);
@@ -207,7 +207,7 @@ export function lexRecovering(source: string): { tokens: Token[]; diagnostics: D
       tokens.push(...lex(line).filter((token) => token.kind !== "eof")
         .map((token) => ({ ...token, line: lineNumber })));
     } catch (error) {
-      if (!(error instanceof MotifError)) throw error;
+      if (!(error instanceof LineFXError)) throw error;
       diagnostics.push({
         code: error.code,
         line: lineNumber - 1 + error.line,

@@ -1,7 +1,7 @@
-# Motif language v1
+# LineFX language v1
 
-Motif is a small, line-oriented language for drawing reproducible 2D motion
-graphics. A `.motif` file is a program; running it creates a canvas scene.
+LineFX is a small, line-oriented language for drawing reproducible 2D motion
+graphics. A `.lfx` file is a program; running it creates a canvas scene.
 Keywords are case-insensitive, names are case-sensitive, and each statement
 starts on a new line. Indentation is optional. `//` begins a comment.
 
@@ -141,7 +141,7 @@ and endpoint `x y`, `cubic` takes two control points and an endpoint, and
 the canvas nonzero rule; fill, stroke, opacity, and transforms reuse shape
 behavior. A program may contain at most 1,000 path segments.
 
-```motif
+```linefx
 canvas 640 640
 path ribbon at center fill coral stroke ivory 3
   move 0 0
@@ -185,21 +185,23 @@ A component definition declares a reusable group with named parameters:
 `component badge(label, tint) ... end`. `place badge(120, coral) as hero at
 320 320` creates a placement. Component body coordinates are relative to the
 placement origin; `center` is the placement origin. Parameters are ordinary
-Motif values. Each placement has a unique identity, and a transform or
+LineFX values. Each placement has a unique identity, and a transform or
 animation can target that identity (`move hero by ...`, `rotate hero by ...`,
 `scale hero by ...`, or `animate hero ...`). Component body shape names are
 local and are prefixed per placement, so two placements can use the same local
 shape name without sharing target identity.
 
-An explicit export list makes names available to relative `.motif` imports:
+An explicit export list makes names available to relative `.lfx` imports:
 
-```motif
+```linefx
 export { palette, drawMark }
 ```
 
-`import { palette, drawMark } from "./brand.motif"` imports only those
+`import { palette, drawMark } from "./brand.lfx"` imports only those
 explicitly exported names. Imports are relative to the importing file and
-must end in `.motif`. A project source loader resolves files; the CLI resolves
+must end in `.lfx`. Legacy `.motif` files and imports remain readable and
+produce the non-fatal `LINEFX-W001` deprecation warning; use `.lfx` for new
+files. A project source loader resolves files; the CLI resolves
 relative files beneath the current project root, while browsers receive an
 explicit virtual-file map. Remote URLs, root escapes, duplicate exports,
 missing exports, and import cycles are diagnostics. Standalone HTML embeds
@@ -242,7 +244,7 @@ locals, not caller or outer variables. Function return values may have any of
 the three value types.
 
 Arithmetic other than `+`, as well as coordinates, sizes, animation values,
-loop bounds, and other numeric inputs, requires numbers; Motif does not
+loop bounds, and other numeric inputs, requires numbers; LineFX does not
 coerce strings or booleans into numbers. `+` adds two numbers or concatenates
 if either operand is a string. Equality compares both type and value.
 Ordering compares two numbers numerically or two strings lexically; mixing
@@ -253,11 +255,11 @@ the source line and column and a suggested correction.
 
 ## Example programs
 
-Every example is also available as a `.motif` file in [`examples/`](examples/).
+Every example is also available as a `.lfx` file in [`examples/`](examples/).
 
 ### 1. Coral orbit
 
-```motif
+```linefx
 canvas 640 640
 background midnightblue
 circle sun at center size 180 color coral
@@ -267,7 +269,7 @@ animate moon x to 200 over 2s easing ease in out
 
 ### 2. Stacked rectangles
 
-```motif
+```linefx
 canvas 640 640
 background "#f3eee4"
 rect card at center width 280 height 360 color ivory stroke "#253247" 3
@@ -276,7 +278,7 @@ rect inset at 320 320 width 190 height 250 color coral opacity 0.8
 
 ### 3. Crossing lines
 
-```motif
+```linefx
 canvas 640 640
 background "#101820"
 line slash from 120 160 to 520 480 stroke coral 8
@@ -285,7 +287,7 @@ line backslash from 520 160 to 120 480 stroke ivory 3
 
 ### 4. Polygon flower
 
-```motif
+```linefx
 canvas 640 640
 background midnightblue
 polygon petal at 320 320 points 0 -140, 50 -30, 140 0, 50 30, 0 140, -50 30, -140 0, -50 -30 color coral
@@ -293,15 +295,15 @@ polygon petal at 320 320 points 0 -140, 50 -30, 140 0, 50 30, 0 140, -50 30, -14
 
 ### 5. Centered title
 
-```motif
+```linefx
 canvas 640 640
 background "#16232b"
-text title "MOTIF" at center size 64 color ivory
+text title "LINEFX" at center size 64 color ivory
 ```
 
 ### 6. Repeated dots
 
-```motif
+```linefx
 canvas 640 640
 background "#f3eee4"
 let x be 100
@@ -313,7 +315,7 @@ end
 
 ### 7. A numbered grid
 
-```motif
+```linefx
 canvas 640 640
 background "#101820"
 for row from 0 to 3
@@ -325,7 +327,7 @@ end
 
 ### 8. Conditional color
 
-```motif
+```linefx
 canvas 640 640
 let temperature be 0.7
 if temperature > 0.5
@@ -338,7 +340,7 @@ circle sun at center size 160 color ivory
 
 ### 9. A reusable function
 
-```motif
+```linefx
 canvas 640 640
 function doubled(value)
   return value * 2
@@ -349,7 +351,7 @@ circle button at center size diameter color coral
 
 ### 10. Seeded variation
 
-```motif
+```linefx
 canvas 640 640
 seed 42
 background "#101820"
@@ -360,7 +362,7 @@ end
 
 ### 11. A palette list
 
-```motif
+```linefx
 canvas 640 640
 let palette be [coral, ivory, gold]
 set palette at 1 to midnightblue
@@ -372,19 +374,19 @@ end
 
 ### 12. A reusable card record
 
-```motif
+```linefx
 canvas 640 640
-let card be { title: "MOTIF", tint: coral, sizes: [80, 120] }
+let card be { title: "LINEFX", tint: coral, sizes: [80, 120] }
 let title be card.title
 set card.tint to gold
 set card.sizes to [99, 120]
 circle badge at center size card.sizes at 0 color card.tint
-text label "MOTIF" at 320 430 size 28 color ivory
+text label "LINEFX" at 320 430 size 28 color ivory
 ```
 
 ### 13. Reusable components
 
-```motif
+```linefx
 canvas 640 640
 component badge(label, tint)
   circle back at center size label color tint
@@ -397,7 +399,7 @@ rotate second by 15
 
 ### 14. Time and frames
 
-```motif
+```linefx
 canvas 640 640
 frame rate 60
 circle moon at 320 320 size 40 color ivory
@@ -410,7 +412,7 @@ frame rate; omission defaults to 60 fps.
 
 ### 15. Mouse and keyboard input
 
-```motif
+```linefx
 canvas 640 640
 circle cursor at mouse x mouse y size 24 color coral
 if key "Space" is down
@@ -427,7 +429,7 @@ register listeners or read arbitrary window state.
 
 ### 16. Named gradients
 
-```motif
+```linefx
 canvas 640 640
 gradient sunset linear from 0 0 to 1 1 stop 0 coral stop 1 gold end
 gradient glow radial at 0.5 0.5 radius 0.5 stop 0 ivory stop 1 coral end
@@ -446,7 +448,7 @@ from 0 to 1. Invalid offsets and stop colors produce diagnostics.
 
 ### 17. Local raster images
 
-```motif
+```linefx
 canvas 640 640
 background "#101820"
 image poster "assets/poster.webp" at center width 480 height 640

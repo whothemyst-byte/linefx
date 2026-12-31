@@ -1,7 +1,7 @@
 import "./style.css";
-import { compile, compileProject, type CompiledMotif } from "./compiler-api.js";
+import { compile, compileProject, type CompiledLineFX } from "./compiler-api.js";
 import type { InputSnapshot } from "./runtime/canvas-types.js";
-import { isDiagnosticCode, MotifError, type Diagnostic } from "./compiler-core/errors.js";
+import { isDiagnosticCode, LineFXError, type Diagnostic } from "./compiler-core/errors.js";
 import {
   createStorageFailureNotifier,
   loadAutosave,
@@ -9,38 +9,38 @@ import {
   saveAutosave,
   shareUrl,
 } from "./playground-helpers.js";
-import orbit from "../examples/01-coral-orbit.motif?raw";
-import rectangles from "../examples/02-stacked-rectangles.motif?raw";
-import lines from "../examples/03-crossing-lines.motif?raw";
-import flower from "../examples/04-polygon-flower.motif?raw";
-import titleCard from "../examples/05-centered-title.motif?raw";
-import dots from "../examples/06-repeated-dots.motif?raw";
-import grid from "../examples/07-numbered-grid.motif?raw";
-import conditional from "../examples/08-conditional-color.motif?raw";
-import functionExample from "../examples/09-reusable-function.motif?raw";
-import random from "../examples/10-seeded-variation.motif?raw";
-import listPalette from "../examples/11-palette-list.motif?raw";
-import cardRecord from "../examples/12-card-record.motif?raw";
-import componentExample from "../examples/13-components.motif?raw";
-import moduleExample from "../examples/14-modules.motif?raw";
-import timeFrameExample from "../examples/15-time-frame.motif?raw";
-import inputExample from "../examples/16-input.motif?raw";
-import gradientExample from "../examples/17-gradients.motif?raw";
-import imageExample from "../examples/18-images.motif?raw";
-import pathExample from "../examples/19-paths.motif?raw";
-import stdlibExample from "../examples/20-stdlib.motif?raw";
-import sunrise from "../examples/21-sunrise.motif?raw";
-import ripple from "../examples/22-ripple.motif?raw";
-import orbitMouse from "../examples/23-mouse-orbit.motif?raw";
-import keyboardColor from "../examples/24-keyboard-color.motif?raw";
-import recordPalette from "../examples/25-record-palette.motif?raw";
-import componentBadge from "../examples/26-component-badge.motif?raw";
-import listGrid from "../examples/27-list-grid.motif?raw";
-import frameClock from "../examples/28-frame-clock.motif?raw";
-import pathWave from "../examples/29-path-wave.motif?raw";
-import colorMix from "../examples/30-color-mix.motif?raw";
+import orbit from "../examples/01-coral-orbit.lfx?raw";
+import rectangles from "../examples/02-stacked-rectangles.lfx?raw";
+import lines from "../examples/03-crossing-lines.lfx?raw";
+import flower from "../examples/04-polygon-flower.lfx?raw";
+import titleCard from "../examples/05-centered-title.lfx?raw";
+import dots from "../examples/06-repeated-dots.lfx?raw";
+import grid from "../examples/07-numbered-grid.lfx?raw";
+import conditional from "../examples/08-conditional-color.lfx?raw";
+import functionExample from "../examples/09-reusable-function.lfx?raw";
+import random from "../examples/10-seeded-variation.lfx?raw";
+import listPalette from "../examples/11-palette-list.lfx?raw";
+import cardRecord from "../examples/12-card-record.lfx?raw";
+import componentExample from "../examples/13-components.lfx?raw";
+import moduleExample from "../examples/14-modules.lfx?raw";
+import timeFrameExample from "../examples/15-time-frame.lfx?raw";
+import inputExample from "../examples/16-input.lfx?raw";
+import gradientExample from "../examples/17-gradients.lfx?raw";
+import imageExample from "../examples/18-images.lfx?raw";
+import pathExample from "../examples/19-paths.lfx?raw";
+import stdlibExample from "../examples/20-stdlib.lfx?raw";
+import sunrise from "../examples/21-sunrise.lfx?raw";
+import ripple from "../examples/22-ripple.lfx?raw";
+import orbitMouse from "../examples/23-mouse-orbit.lfx?raw";
+import keyboardColor from "../examples/24-keyboard-color.lfx?raw";
+import recordPalette from "../examples/25-record-palette.lfx?raw";
+import componentBadge from "../examples/26-component-badge.lfx?raw";
+import listGrid from "../examples/27-list-grid.lfx?raw";
+import frameClock from "../examples/28-frame-clock.lfx?raw";
+import pathWave from "../examples/29-path-wave.lfx?raw";
+import colorMix from "../examples/30-color-mix.lfx?raw";
 import posterDataUrl from "../assets/poster.webp?inline";
-import brandModule from "../examples/brand.motif?raw";
+import brandModule from "../examples/brand.lfx?raw";
 
 const examples = [
   { title: "Coral orbit", tag: "ANIMATION", source: orbit },
@@ -78,7 +78,7 @@ const examples = [
 const app = document.querySelector<HTMLDivElement>("#app")!;
 app.innerHTML = `
   <header class="topbar">
-    <a class="wordmark" href="#" aria-label="Motif home">motif<span class="wordmark-dot">.</span></a>
+    <a class="wordmark" href="#" aria-label="LineFX home">linefx<span class="wordmark-dot">.</span></a>
     <div class="topbar-center"><span class="live-pip"></span><span>THE MOTION LANGUAGE</span><i></i><span>V 1.0</span></div>
     <div class="topbar-actions"><span class="local-badge">LOCAL BY DESIGN</span><button id="share" class="asset-button" type="button">SHARE</button><button id="load-assets" class="asset-button" type="button">LOAD ASSETS</button><input id="asset-files" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" hidden></div>
   </header>
@@ -90,16 +90,16 @@ app.innerHTML = `
       <div class="library-note"><span class="note-mark">↳</span><span>Every shape starts<br>as a few good lines.</span></div>
       <div class="library-foot"><span>NO SETUP REQUIRED</span><span class="tiny-orbit">✳</span></div>
     </aside>
-    <section class="editor-panel" aria-label="Motif editor">
+    <section class="editor-panel" aria-label="LineFX editor">
       <div class="panel-top">
-        <div class="file-tab"><span class="file-glyph">M</span><span id="filename">coral-orbit.motif</span><span class="dirty-dot"></span></div>
-        <span class="editor-language">MOTIF <b>·</b> UTF-8</span>
+        <div class="file-tab"><span class="file-glyph">M</span><span id="filename">coral-orbit.lfx</span><span class="dirty-dot"></span></div>
+        <span class="editor-language">LINEFX <b>·</b> UTF-8</span>
       </div>
       <div class="editor-wrap">
         <div class="line-numbers" aria-hidden="true"></div>
         <div class="code-stage">
           <pre class="highlight-layer" aria-hidden="true"><code id="highlight"></code></pre>
-          <textarea id="source" aria-label="Motif source code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea>
+          <textarea id="source" aria-label="LineFX source code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea>
         </div>
       </div>
       <section class="diagnostic-panel" aria-live="polite">
@@ -116,7 +116,7 @@ app.innerHTML = `
       </div>
       <div class="stage-wrap">
         <div class="stage-grid" aria-hidden="true"></div>
-        <canvas id="preview" aria-label="Motif program preview"></canvas>
+        <canvas id="preview" aria-label="LineFX program preview"></canvas>
         <div class="stage-corner top-left"></div><div class="stage-corner bottom-right"></div>
         <div class="stage-coordinates">X <span id="coordinate-x">320</span><i></i> Y <span id="coordinate-y">320</span></div>
       </div>
@@ -161,7 +161,7 @@ const assetFiles = document.querySelector<HTMLInputElement>("#asset-files")!;
 const loadAssets = document.querySelector<HTMLButtonElement>("#load-assets")!;
 const shareButton = document.querySelector<HTMLButtonElement>("#share")!;
 
-let compiled: CompiledMotif | undefined;
+let compiled: CompiledLineFX | undefined;
 let duration = 0;
 let activeExample = 0;
 let isPlaying = true;
@@ -271,21 +271,24 @@ function updateEditorChrome(): void {
 }
 
 function showDiagnostic(error?: unknown): void {
+  const panel = document.querySelector<HTMLElement>(".diagnostic-panel")!;
   if (!error) {
     diagnosticLabel.textContent = "ALL CLEAR";
     diagnosticLocation.textContent = "";
     diagnosticMessage.textContent = "Write something. See it move.";
     diagnosticFix.textContent = "";
-    document.querySelector<HTMLElement>(".diagnostic-panel")!.classList.remove("has-error");
+    panel.classList.remove("has-error", "has-warning");
     return;
   }
-  const diagnostics: Array<Pick<Diagnostic, "code" | "line" | "column" | "message" | "suggestion">> =
-    error instanceof MotifError && error.diagnostics?.length
+  const diagnostics: Array<Pick<Diagnostic, "code" | "line" | "column" | "message" | "suggestion" | "severity">> =
+    Array.isArray(error)
+      ? error as Diagnostic[]
+      : error instanceof LineFXError && error.diagnostics?.length
       ? error.diagnostics
       : [{
-          code: error instanceof MotifError ? error.code
+          code: error instanceof LineFXError ? error.code
             : typeof error === "object" && error !== null && "code" in error && isDiagnosticCode(error.code)
-              ? error.code : "MOTIF-R010",
+              ? error.code : "LINEFX-R010",
           line: typeof error === "object" && error !== null && "line" in error
             ? Number(error.line)
             : 1,
@@ -297,7 +300,12 @@ function showDiagnostic(error?: unknown): void {
             ? String(error.suggestion)
             : "Review the source and try again.",
         }];
-  diagnosticLabel.textContent = diagnostics.length > 1 ? `${diagnostics.length} ISSUES` : "NEEDS A LOOK";
+  const warningsOnly = diagnostics.length > 0 && diagnostics.every((item) => item.severity === "warning");
+  panel.classList.toggle("has-error", !warningsOnly);
+  panel.classList.toggle("has-warning", warningsOnly);
+  diagnosticLabel.textContent = warningsOnly
+    ? diagnostics.length > 1 ? `${diagnostics.length} DEPRECATIONS` : "DEPRECATED"
+    : diagnostics.length > 1 ? `${diagnostics.length} ISSUES` : "NEEDS A LOOK";
   diagnosticLocation.textContent = diagnostics.length > 1
     ? "MULTIPLE DIAGNOSTICS"
     : `LINE ${diagnostics[0]!.line} · COL ${diagnostics[0]!.column} · ${diagnostics[0]!.code}`;
@@ -305,7 +313,6 @@ function showDiagnostic(error?: unknown): void {
     `${diagnostic.code} · ${diagnostic.message}`).join("\n");
   diagnosticFix.textContent = diagnostics.map((diagnostic) =>
     `${diagnostic.line}:${diagnostic.column} · Fix: ${diagnostic.suggestion}`).join("\n");
-  document.querySelector<HTMLElement>(".diagnostic-panel")!.classList.add("has-error");
   diagnosticMessage.style.whiteSpace = "pre-line";
   diagnosticFix.style.whiteSpace = "pre-line";
 }
@@ -348,15 +355,16 @@ function frame(now: number): void {
 
 function compileAndRender(): void {
   try {
-    compiled = activeExample === 13 || textarea.value.includes('from "./brand.motif"')
-      ? compileProject(textarea.value, "examples/14-modules.motif", {
+    compiled = activeExample === 13 || /from "\.\/brand\.(?:lfx|motif)"/i.test(textarea.value)
+      ? compileProject(textarea.value, "examples/14-modules.lfx", {
+          "examples/brand.lfx": brandModule,
           "examples/brand.motif": brandModule,
         }, assetMap)
       : compile(textarea.value, "<input>", assetMap);
     duration = compiled.render(canvas, 0, inputSnapshot);
     pausedAt = 0;
     startedAt = performance.now();
-    showDiagnostic();
+    showDiagnostic(compiled.warnings.length > 0 ? compiled.warnings : undefined);
     sizeReadout.innerHTML = `${canvas.width} × ${canvas.height} <span>PX</span>`;
     document.querySelector<HTMLElement>("#coordinate-x")!.textContent = String(Math.round(canvas.width / 2));
     document.querySelector<HTMLElement>("#coordinate-y")!.textContent = String(Math.round(canvas.height / 2));
@@ -406,7 +414,7 @@ function loadExample(index: number): void {
   const example = examples[index]!;
   textarea.value = example.source.trimEnd();
   document.querySelector<HTMLElement>("#filename")!.textContent =
-    `${example.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.motif`;
+    `${example.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.lfx`;
   document.querySelector<HTMLElement>("#footer-position")!.innerHTML =
     `${String(index + 1).padStart(2, "0")} <i>/</i> ${examples.length}`;
   exampleList.querySelectorAll<HTMLButtonElement>(".example-item").forEach((item, itemIndex) => {
@@ -436,7 +444,7 @@ function loadCustomSource(source: string): void {
   activeExample = source.trimEnd() === moduleExample.trimEnd() ? 13 : -1;
   textarea.value = source;
   document.querySelector<HTMLElement>("#filename")!.textContent =
-    activeExample === 13 ? "modules-and-imports.motif" : "shared.motif";
+    activeExample === 13 ? "modules-and-imports.lfx" : "shared.lfx";
   document.querySelector<HTMLElement>("#footer-position")!.innerHTML =
     `SHARED <i>/</i> ${examples.length}`;
   exampleList.querySelectorAll<HTMLButtonElement>(".example-item").forEach((item) => {

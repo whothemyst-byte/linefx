@@ -3,8 +3,13 @@ import { parseTokensRecovering } from "./parser.js";
 import { lexRecovering } from "./lexer.js";
 import { lowerToIR } from "./ir.js";
 import { generateProgram } from "./codegen.js";
+import { legacyDiagnosticCode } from "./errors.js";
+const preserveLegacyDiagnosticIds = (diagnostics) => diagnostics.map((diagnostic) => {
+    const legacyCode = legacyDiagnosticCode(diagnostic.code);
+    return legacyCode ? { ...diagnostic, legacyCode } : diagnostic;
+});
 export function compileProgram(program, sourceText, sourceName = "<input>") {
-    const diagnostics = check(program).sort((left, right) => left.line - right.line || left.column - right.column);
+    const diagnostics = preserveLegacyDiagnosticIds(check(program)).sort((left, right) => left.line - right.line || left.column - right.column);
     if (diagnostics.length > 0)
         return { ok: false, diagnostics };
     const ir = lowerToIR(program, sourceText, sourceName);
@@ -19,7 +24,9 @@ export function compileProgram(program, sourceText, sourceName = "<input>") {
 export function compileSource(source, sourceName = "<input>") {
     const lexed = lexRecovering(source);
     const parsed = parseTokensRecovering(lexed.tokens);
-    const diagnostics = [...lexed.diagnostics, ...parsed.diagnostics, ...check(parsed.program)]
+    const diagnostics = preserveLegacyDiagnosticIds([
+        ...lexed.diagnostics, ...parsed.diagnostics, ...check(parsed.program),
+    ])
         .sort((left, right) => left.line - right.line || left.column - right.column);
     if (diagnostics.length > 0)
         return { ok: false, diagnostics };

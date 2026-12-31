@@ -1,5 +1,5 @@
 {
-  "name": "motif-language",
+  "name": "linefx",
   "version": "1.0.1",
   "publishConfig": {
     "access": "public"
@@ -16,6 +16,7 @@
     "CHANGELOG.md",
     "DECISIONS.md",
     "NAME-CHECK.md",
+    "RENAME-PLAN.md",
     "DEPENDENCY-LICENSES.md",
     "SECRET-SCAN.md",
     "PHASE-1-PROPOSALS.md",
@@ -30,6 +31,7 @@
   "license": "MIT",
   "type": "module",
   "bin": {
+    "linefx": "dist-cli/tools/cli.js",
     "motif": "dist-cli/tools/cli.js"
   },
   "scripts": {
@@ -44,6 +46,7 @@
     "build:website": "vite build --config website/vite.config.ts",
     "build:core": "tsc --noEmit -p tsconfig.core.json",
     "build:cli": "tsc -p tsconfig.cli.json",
+    "linefx": "node dist-cli/tools/cli.js",
     "motif": "node dist-cli/tools/cli.js",
     "dev": "vite",
     "licenses": "node tools/license-check.mjs"

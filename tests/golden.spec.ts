@@ -45,13 +45,13 @@ const cases = [
 
 for (const golden of cases) {
   test(golden.name, async ({ page }) => {
-    const compiled = compile(golden.source, `${golden.name}.motif`);
+    const compiled = compile(golden.source, `${golden.name}.lfx`);
     await page.setContent("<!doctype html><canvas></canvas>");
     await page.addScriptTag({ content: compiled.javascript });
     await page.evaluate((time) => {
       const canvas = document.querySelector("canvas") as HTMLCanvasElement;
-      (window as unknown as { renderMotif: (canvas: HTMLCanvasElement, time: number) => number })
-        .renderMotif(canvas, time);
+      (window as unknown as { renderLineFX: (canvas: HTMLCanvasElement, time: number) => number })
+        .renderLineFX(canvas, time);
     }, FIXED_TIME);
     await expect(page.locator("canvas")).toHaveScreenshot(`${golden.name}.png`, {
       maxDiffPixelRatio: 0.01,

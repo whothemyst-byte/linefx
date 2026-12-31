@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for contributing to Motif. Use focused changes, tests, and clear
+Thank you for contributing to LineFX. Use focused changes, tests, and clear
 commit messages.
 
 ## Setup

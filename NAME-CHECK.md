@@ -1,4 +1,21 @@
-# Motif name check
+# LineFX name check
+
+## Selected name: LineFX
+
+The user selected **LineFX** after the preliminary Rendrel/LineFX naming
+review. The npm package and CLI are `linefx`; source files use `.lfx`.
+
+- No exact `linefx` package on npm or exact `LineFX` GitHub repository was
+  surfaced in the preliminary searches.
+- `linefx.com` is registered, and an exact "Line FX" Figma design-effects
+  plugin exists. Search/discovery confusion is an accepted conflict.
+- No legal trademark clearance has been completed. This report is not legal
+  advice or permission to publish under the name.
+- The GitHub repository is still `whothemyst-byte/motif`. Renaming it and
+  deprecating the old npm package require separate user approval.
+
+The Motif and alternative-name research below is retained as historical
+context; it no longer recommends a product name.
 
 **Status:** preliminary name check. A federal trademark clearance search
 requires an official USPTO interactive search or counsel. Automated access to
@@ -6,7 +23,7 @@ the USPTO trademark search application was blocked by its dynamic challenge,
 and Justia's search endpoint returned 403. This report does not claim a
 trademark clearance.
 
-## Current name: Motif
+## Historical Motif research
 
 ### Existing software
 
@@ -20,8 +37,9 @@ trademark clearance.
 - GitHub search for `motif-language` did not show an exact
   `motif-language` repository in the top results; `ilbilgeulukoy/motif-language-app`
   is a separate mobile language-learning app.
-- The current project repository is `whothemyst-byte/Quan-Voice`, not a
-  `motif` GitHub repository.
+- The initial local workspace was inside `whothemyst-byte/Quan-Voice`. The
+  user later identified `whothemyst-byte/motif` as the correct repository,
+  which is the source of this LineFX checkout.
 
 ### npm
 
@@ -107,7 +125,7 @@ availability could not be confirmed reliably.
 - Strength: explicit canvas scripting, but npm/domain/software collisions
   are substantial.
 
-## Recommendation
+## Historical recommendation before LineFX selection
 
 1. Prefer **MoteScript** for a fresh, distinctive product name, subject to a
    federal trademark clearance and a direct `motescript.com` registration

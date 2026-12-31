@@ -21,4 +21,5 @@ for (const file of fs.readdirSync(path.join(source, "src", "compiler-core"))) {
   if (file.endsWith(".js"))
     fs.copyFileSync(path.join(source, "src", "compiler-core", file), path.join(coreTarget, file));
 }
-console.log(`Copied Motif LSP server to ${target}`);
+fs.writeFileSync(path.join(target, "package.json"), `${JSON.stringify({ type: "module" }, null, 2)}\n`);
+console.log(`Copied LineFX LSP server to ${target}`);

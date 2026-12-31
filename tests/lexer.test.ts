@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { lex, lexRecovering } from "../src/compiler-core/lexer.js";
-import { MotifError } from "../src/compiler-core/errors.js";
+import { LineFXError } from "../src/compiler-core/errors.js";
 
 describe("lex", () => {
   it("recognizes words, numbers, punctuation, and operators with locations", () => {
@@ -48,7 +48,7 @@ describe("lex", () => {
       .map((token) => token.value)).toEqual(["canvas", 10, 20]);
     const string = lexRecovering('let text be "trailing \\');
     expect(string.diagnostics).toHaveLength(1);
-    expect(string.diagnostics[0]?.code).toBe("MOTIF-L004");
+    expect(string.diagnostics[0]?.code).toBe("LINEFX-L004");
   });
 
   it("converts time literals to milliseconds", () => {
@@ -64,8 +64,8 @@ describe("lex", () => {
   });
 
   it("reads hex colors and escaped strings", () => {
-    expect(lex('#f08 "#hello \\"Motif\\"\\\\!"').slice(0, 2).map((token) => token.value)).toEqual([
-      "#f08", '#hello "Motif"\\!',
+    expect(lex('#f08 "#hello \\"LineFX\\"\\\\!"').slice(0, 2).map((token) => token.value)).toEqual([
+      "#f08", '#hello "LineFX"\\!',
     ]);
   });
 
@@ -92,9 +92,9 @@ describe("lex", () => {
         lex(source);
         throw new Error("Expected lexing to fail");
       } catch (error) {
-        expect(error).toBeInstanceOf(MotifError);
+        expect(error).toBeInstanceOf(LineFXError);
         expect(error).toMatchObject({ line, column });
-        expect((error as MotifError).suggestion.length).toBeGreaterThan(0);
+        expect((error as LineFXError).suggestion.length).toBeGreaterThan(0);
       }
     }
   });

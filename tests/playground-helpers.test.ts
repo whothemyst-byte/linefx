@@ -24,7 +24,7 @@ class MemoryStorage implements StorageLike {
 
 describe("playground helpers", () => {
   it("round-trips Unicode source through gzip share encoding", async () => {
-    const source = 'canvas 100 100\ntext label "MOTIF — ☀" at center';
+    const source = 'canvas 100 100\ntext label "LINEFX — ☀" at center';
     const payload = await encodeShare(source);
     expect(payload.startsWith("gz1.")).toBe(true);
     expect(await decodeShare(payload)).toBe(source);

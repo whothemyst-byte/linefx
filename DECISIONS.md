@@ -1,4 +1,23 @@
-# Motif v1 decisions
+# LineFX decisions
+
+## Rename from Motif
+
+- The product, CLI, and npm package are named **LineFX**; new source files use
+  `.lfx`. The GitHub repository remains `whothemyst-byte/motif` until the user
+  separately approves a repository rename.
+- The name check found no exact `linefx` npm package or GitHub repository in
+  the preliminary searches, but `linefx.com` is registered and an exact
+  "Line FX" Figma effects plugin exists. These are accepted discovery conflicts,
+  not trademark clearance; see `NAME-CHECK.md`.
+- Existing `.motif` files and relative `.motif` imports remain loadable and
+  emit `LINEFX-W001` warnings. New files default to `.lfx`.
+- Existing `motif` CLI and renderer/API names remain compatibility aliases
+  where applicable. Canonical diagnostics use `LINEFX-*`; callers may still
+  recognize the old `MOTIF-*` identifiers.
+- Historical sections below describe the original Motif v1 design and release.
+  Their old names and diagnostic identifiers are retained as a decision record.
+
+## Original Motif v1 design decisions
 
 ## Language
 

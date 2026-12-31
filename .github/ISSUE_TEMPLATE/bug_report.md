@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Report a reproducible Motif defect
+about: Report a reproducible LineFX defect
 title: "[Bug]: "
 labels: bug
 assignees: ""
@@ -22,4 +22,4 @@ assignees: ""
 
 - OS:
 - Node.js:
-- Motif version/commit:
+- LineFX version/commit:

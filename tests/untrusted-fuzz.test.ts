@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compileSource, diagnosticCodes, MotifError } from "../src/compiler-core/index.js";
+import { compileSource, diagnosticCodes, LineFXError } from "../src/compiler-core/index.js";
 import { compileProject } from "../src/compiler-api.js";
 import { execute } from "../src/runtime/canvas.js";
 import type { Canvas2DContext, CanvasSurface } from "../src/runtime/canvas-types.js";
@@ -42,7 +42,7 @@ describe("untrusted-file safety and bounded fuzz", () => {
       const source = randomSource(index + 1, index % 180);
       let result;
       try {
-        result = compileSource(source, `fuzz-${index}.motif`);
+        result = compileSource(source, `fuzz-${index}.lfx`);
       } catch (error) {
         throw new Error(`compileSource threw on fuzz case ${index}: ${error instanceof Error ? error.message : String(error)}`);
       }
@@ -51,21 +51,21 @@ describe("untrusted-file safety and bounded fuzz", () => {
         try {
           execute(mockCanvas(), result.ir, 0);
         } catch (error) {
-          expect(error).toBeInstanceOf(MotifError);
+          expect(error).toBeInstanceOf(LineFXError);
         }
       }
     }
   }, 15000);
 
   it("rejects traversal and remote module/asset paths", () => {
-    const remoteModule = 'canvas 20 20\nimport { x } from "https://example.test/x.motif"';
-    expect(() => compileProject(remoteModule, "entry.motif", {})).toThrow(/Remote module URLs/);
-    const escapeModule = 'canvas 20 20\nimport { x } from "../x.motif"';
-    expect(() => compileProject(escapeModule, "entry.motif", {})).toThrow(/escapes the project root/);
+    const remoteModule = 'canvas 20 20\nimport { x } from "https://example.test/x.lfx"';
+    expect(() => compileProject(remoteModule, "entry.lfx", {})).toThrow(/Remote module URLs/);
+    const escapeModule = 'canvas 20 20\nimport { x } from "../x.lfx"';
+    expect(() => compileProject(escapeModule, "entry.lfx", {})).toThrow(/escapes the project root/);
     const remoteAsset = 'canvas 20 20\nimage poster "https://example.test/x.png" at center width 10 height 10';
-    expect(() => compileProject(remoteAsset, "entry.motif", {}, {})).toThrow(/Remote image URLs/);
+    expect(() => compileProject(remoteAsset, "entry.lfx", {}, {})).toThrow(/Remote image URLs/);
     const escapeAsset = 'canvas 20 20\nimage poster "../x.png" at center width 10 height 10';
-    expect(() => compileProject(escapeAsset, "entry.motif", {}, {})).toThrow(/escapes the project root/);
+    expect(() => compileProject(escapeAsset, "entry.lfx", {}, {})).toThrow(/escapes the project root/);
   });
 
   it("escapes source text in generated JavaScript and HTML titles", () => {
@@ -82,25 +82,25 @@ describe("untrusted-file safety and bounded fuzz", () => {
 
   it("terminates adversarial loops at the instruction budget", () => {
     const source = "canvas 20 20\nrepeat 10000 times\n  repeat 10000 times\n  end\nend";
-    const compiled = compileProject(source, "budget.motif", {});
+    const compiled = compileProject(source, "budget.lfx", {});
     try {
       compiled.render(mockCanvas());
       throw new Error("Expected the instruction budget to stop execution");
     } catch (error) {
-      expect(error).toMatchObject({ name: "MotifError", code: diagnosticCodes.runtimeInstructionBudget });
+      expect(error).toMatchObject({ name: "LineFXError", code: diagnosticCodes.runtimeInstructionBudget });
     }
   });
 
   it("rejects list/record data beyond the 10,000-value budget", () => {
-    const list = compileProject("canvas 20 20\nlet data be [1, 2, 3]", "list.motif", {});
+    const list = compileProject("canvas 20 20\nlet data be [1, 2, 3]", "list.lfx", {});
     expect(list.program.statements).toHaveLength(2);
     const values = Array.from({ length: 10001 }, (_, index) => String(index)).join(", ");
-    const budget = compileProject(`canvas 20 20\nlet data be [${values}]`, "budget.motif", {});
+    const budget = compileProject(`canvas 20 20\nlet data be [${values}]`, "budget.lfx", {});
     try {
       budget.render(mockCanvas());
       throw new Error("Expected list budget to stop execution");
     } catch (error) {
-      expect(error).toMatchObject({ name: "MotifError", code: diagnosticCodes.runtimeDataBudget });
+      expect(error).toMatchObject({ name: "LineFXError", code: diagnosticCodes.runtimeDataBudget });
     }
   });
 });

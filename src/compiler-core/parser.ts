@@ -11,7 +11,7 @@ import type {
   ShapeStyle,
   Statement,
 } from "./ast.js";
-import { diagnosticCodes, MotifError, type Diagnostic } from "./errors.js";
+import { diagnosticCodes, LineFXError, type Diagnostic } from "./errors.js";
 import { lex, type Token } from "./lexer.js";
 
 const binaryPrecedence: Record<string, number> = {
@@ -68,7 +68,7 @@ export class Parser {
           this.fail(this.peek(), "Only one statement is allowed on each line.", "Move this statement to a new line.");
         }
       } catch (error) {
-        if (!this.recovering || !(error instanceof MotifError)) throw error;
+        if (!this.recovering || !(error instanceof LineFXError)) throw error;
         this.diagnostics.push({
           code: error.code,
           line: error.line,
@@ -163,7 +163,7 @@ export class Parser {
       case "export":
         return this.parseExport(start);
       default:
-        this.fail(start, `I don't recognize "${String(start.value)}" as a statement.`, "Start with a Motif keyword such as circle, canvas, let, or animate.");
+        this.fail(start, `I don't recognize "${String(start.value)}" as a statement.`, "Start with a LineFX keyword such as circle, canvas, let, or animate.");
     }
   }
 
@@ -521,7 +521,7 @@ export class Parser {
     }
     this.requireValue("}");
     this.requireWord("from");
-    const source = this.consumeKind("string", "Expected a relative .motif file path.", 'Write from "./brand.motif".');
+    const source = this.consumeKind("string", "Expected a relative .lfx file path.", 'Write from "./brand.lfx".');
     return { kind: "import", ...this.location(start), names, source: source.value as string };
   }
 
@@ -787,7 +787,7 @@ export class Parser {
   }
 
   private fail(token: Token, message: string, suggestion: string): never {
-    throw new MotifError(message, token.line, token.column, suggestion, diagnosticCodes.parseSyntax);
+    throw new LineFXError(message, token.line, token.column, suggestion, diagnosticCodes.parseSyntax);
   }
 }
 

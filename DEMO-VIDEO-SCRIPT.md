@@ -1,17 +1,17 @@
-# Motif demo video script — 60–90 seconds
+# LineFX demo video script — 60–90 seconds
 
 ## 0–8s — hook
 
-**On screen:** dark canvas, title "Motif: motion graphics in readable code."
+**On screen:** dark canvas, title "LineFX: motion graphics in readable code."
 **Voice:** "Motion graphics usually mean wrestling with a timeline or a
-large animation framework. Motif lets you write a small, readable program
+large animation framework. LineFX lets you write a small, readable program
 and see it move."
 
 ## 8–22s — create
 
 **On screen:** playground, new source, add a canvas, background, circle,
 and title.
-**Voice:** "Start with a canvas and a few shapes. Motif uses plain,
+**Voice:** "Start with a canvas and a few shapes. LineFX uses plain,
 newline-separated statements, named shapes, and familiar colors."
 
 ## 22–38s — animate
@@ -29,7 +29,7 @@ in a URL hash, without a backend."
 
 ## 52–66s — CLI/export
 
-**On screen:** terminal `motif check`, `motif build`, and generated HTML.
+**On screen:** terminal `linefx check`, `linefx build`, and generated HTML.
 **Voice:** "The CLI checks a program and builds a standalone HTML page.
 You can also export PNG or WebM from the browser, with CLI export formats
 and system tools documented."
@@ -43,9 +43,9 @@ installation, tutorial, reference, errors, and cookbook."
 
 ## 78–90s — close
 
-**On screen:** Motif title, `npm` install placeholder, docs link placeholder,
+**On screen:** LineFX title, `npm` install placeholder, docs link placeholder,
 GitHub issue/report placeholder.
-**Voice:** "Motif is preparing alpha, beta, and 1.0 gates with reproducible
+**Voice:** "LineFX is preparing alpha, beta, and 1.0 gates with reproducible
 tests, quality checks, and release evidence. Visit the docs, try the
 playground, and report bugs through the public issue path when it opens."
 

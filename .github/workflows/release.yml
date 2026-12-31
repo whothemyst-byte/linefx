@@ -24,7 +24,7 @@ jobs:
       - run: npm run build:website
       - uses: actions/upload-artifact@v4
         with:
-          name: motif-${{ matrix.os }}
+          name: linefx-${{ matrix.os }}
           path: |
             dist/
             dist-cli/

@@ -1,10 +1,10 @@
 {
-  "name": "motif-vscode",
-  "displayName": "Motif",
-  "description": "Motif language support with diagnostics, hover, completion, symbols, and formatting.",
+  "name": "linefx-vscode",
+  "displayName": "LineFX",
+  "description": "LineFX language support with diagnostics, hover, completion, symbols, and formatting.",
   "version": "1.0.0",
   "private": true,
-  "publisher": "motif",
+  "publisher": "linefx",
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -12,18 +12,19 @@
     "Programming Languages"
   ],
   "activationEvents": [
-    "onLanguage:motif"
+    "onLanguage:linefx"
   ],
   "main": "./extension.js",
   "contributes": {
     "languages": [
       {
-        "id": "motif",
+        "id": "linefx",
         "aliases": [
-          "Motif",
-          "motif"
+          "LineFX",
+          "linefx"
         ],
         "extensions": [
+          ".lfx",
           ".motif"
         ],
         "configuration": "./language-configuration.json"
@@ -31,15 +32,15 @@
     ],
     "grammars": [
       {
-        "language": "motif",
-        "scopeName": "source.motif",
-        "path": "./syntaxes/motif.tmLanguage.json"
+        "language": "linefx",
+        "scopeName": "source.lfx",
+        "path": "./syntaxes/linefx.tmLanguage.json"
       }
     ],
     "snippets": [
       {
-        "language": "motif",
-        "path": "./snippets/motif.json"
+        "language": "linefx",
+        "path": "./snippets/linefx.json"
       }
     ]
   },

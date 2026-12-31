@@ -5,29 +5,31 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { realpathSync } from "node:fs";
-import { compileWithLoader } from "../src/compiler-api.js";
-import { MotifError } from "../src/compiler-core/errors.js";
+import { compileWithLoader, legacyExtensionWarning } from "../src/compiler-api.js";
+import { LineFXError, type Diagnostic } from "../src/compiler-core/errors.js";
 import { standaloneHtml } from "../src/cli/standalone.js";
-import { formatMotif } from "../src/cli/formatter.js";
-import { checkExportTools, exportMotif, type ExportFormat } from "../src/cli/export.js";
+import { formatLineFX } from "../src/cli/formatter.js";
+import { checkExportTools, exportLineFX, type ExportFormat } from "../src/cli/export.js";
 
-const usage = `Motif v1
+const usage = `LineFX v1
 
 Usage:
-  motif new <name.motif>
-  motif check <file.motif>
-  motif build <file.motif> [output.html]
-  motif export <file.motif> --format <png|svg|gif|webm|mp4|html> [--output <path>] [--time <milliseconds>]
-  motif export --check-tools --format <png|svg|gif|webm|mp4|html>
-  motif fmt <file.motif> [--check]
-  motif dev <file.motif> [--port <number>]
+  linefx new <name.lfx>
+  linefx check <file.lfx|file.motif>
+  linefx build <file.lfx|file.motif> [output.html]
+  linefx export <file.lfx|file.motif> --format <png|svg|gif|webm|mp4|html> [--output <path>] [--time <milliseconds>]
+  linefx export --check-tools --format <png|svg|gif|webm|mp4|html>
+  linefx fmt <file.lfx|file.motif> [--check]
+  linefx dev <file.lfx|file.motif> [--port <number>]
+
+Legacy .motif files remain readable and produce a deprecation warning.
 
 Commands:
-  new    Create a starter Motif program.
+  new    Create a starter LineFX program.
   check  Parse and validate a program.
   build  Write a standalone animated HTML file.
   export Write a PNG, SVG, GIF, WebM, MP4, or standalone HTML file.
-  fmt    Format a Motif source file.
+  fmt    Format a LineFX source file.
   dev    Serve a live-reloading standalone preview.`;
 
 export async function runCli(args: string[]): Promise<number> {
@@ -53,7 +55,7 @@ export async function runCli(args: string[]): Promise<number> {
       if (argument === "--format" || argument === "--output" || argument === "--time") {
         const value = commandArgs[index + 1];
         if (!value) {
-          console.error(`Usage: motif export <file.motif> --format <png|svg|gif|webm|mp4|html> [--output <path>] [--time <milliseconds>]`);
+          console.error(`Usage: linefx export <file.lfx> --format <png|svg|gif|webm|mp4|html> [--output <path>] [--time <milliseconds>]`);
           return 1;
         }
         if (argument === "--format") exportFormat = value as ExportFormat;
@@ -84,7 +86,7 @@ export async function runCli(args: string[]): Promise<number> {
       }
     }
     if (positional.length > 2 || (positional.length > 1 && outputPath)) {
-      console.error(`Usage: motif export <file.motif> --format <png|svg|gif|webm|mp4|html> [--output <path>] [--time <milliseconds>]`);
+      console.error(`Usage: linefx export <file.lfx> --format <png|svg|gif|webm|mp4|html> [--output <path>] [--time <milliseconds>]`);
       return 1;
     }
     inputPath = positional[0];
@@ -100,9 +102,19 @@ export async function runCli(args: string[]): Promise<number> {
       argument !== inputPath && index > 0 && !argument.startsWith("--")) : undefined;
   }
   const check = command === "fmt" && commandArgs.includes("--check");
+  const warnedSources = new Set<string>();
+  const printWarnings = (warnings: Diagnostic[]): void => {
+    for (const warning of warnings) {
+      const key = `${warning.code}:${warning.sourceName ?? inputPath}`;
+      if (warnedSources.has(key)) continue;
+      warnedSources.add(key);
+      console.warn(`${warning.sourceName ?? inputPath}:${warning.line}:${warning.column} [${warning.code}]: ${warning.message}`);
+      console.warn(`  Fix: ${warning.suggestion}`);
+    }
+  };
   if (command === "export" && checkTools) {
     if (!exportFormat || !["png", "svg", "gif", "webm", "mp4", "html"].includes(exportFormat)) {
-      console.error("Usage: motif export --check-tools --format <png|svg|gif|webm|mp4|html>");
+      console.error("Usage: linefx export --check-tools --format <png|svg|gif|webm|mp4|html>");
       return 1;
     }
     const result = await checkExportTools(exportFormat);
@@ -117,13 +129,13 @@ export async function runCli(args: string[]): Promise<number> {
         argument !== inputPath && argument !== "--port" && commandArgs[index - 1] !== "--port" &&
         !/^--port=\d+$/.test(argument)))) {
     console.error(command === "export"
-      ? `Usage: motif export <file.motif> --format <png|svg|gif|webm|mp4|html> [--output <path>] [--time <milliseconds>]`
-      : `Usage: motif ${command} <file.motif>${command === "build" ? " [output.html]" : command === "fmt" ? " [--check]" : command === "dev" ? " [--port <number>]" : ""}`);
+      ? `Usage: linefx export <file.lfx> --format <png|svg|gif|webm|mp4|html> [--output <path>] [--time <milliseconds>]`
+      : `Usage: linefx ${command} <file.lfx>${command === "build" ? " [output.html]" : command === "fmt" ? " [--check]" : command === "dev" ? " [--port <number>]" : ""}`);
     return 1;
   }
 
   if (command === "new") {
-    const requested = inputPath.toLowerCase().endsWith(".motif") ? inputPath : `${inputPath}.motif`;
+    const requested = /\.(?:lfx|motif)$/i.test(inputPath) ? inputPath : `${inputPath}.lfx`;
     const target = path.resolve(requested);
     const projectRoot = path.resolve(process.cwd());
     const relativeTarget = path.relative(projectRoot, target);
@@ -139,6 +151,8 @@ animate mark x to 500 over 2s easing ease in out
     try {
       await mkdir(path.dirname(target), { recursive: true });
       await writeFile(target, starter, { encoding: "utf8", flag: "wx" });
+      const warning = legacyExtensionWarning(requested);
+      if (warning) printWarnings([warning]);
       console.log(`Created ${path.relative(process.cwd(), target) || path.basename(target)}`);
       return 0;
     } catch (error) {
@@ -162,9 +176,11 @@ animate mark x to 500 over 2s easing ease in out
     console.error(`Cannot read "${input}": ${error instanceof Error ? error.message : String(error)}`);
     return 1;
   }
+  const sourceName = relativeInput.replace(/\\/g, "/");
+  printWarnings([legacyExtensionWarning(sourceName)].filter((warning): warning is Diagnostic => warning !== undefined));
 
   if (command === "fmt") {
-    const formatted = formatMotif(source);
+    const formatted = formatLineFX(source);
     if (check) {
       if (formatted !== source) {
         console.error(`${path.relative(process.cwd(), input) || path.basename(input)} isn't formatted.`);
@@ -186,8 +202,9 @@ animate mark x to 500 over 2s easing ease in out
       console.error("The port must be an integer from 1 to 65535.");
       return 1;
     }
-    const sourceName = relativeInput.replace(/\\/g, "/");
     const loader = (name: string): string | undefined => {
+      const warning = legacyExtensionWarning(name);
+      if (warning) printWarnings([warning]);
       const resolved = path.resolve(projectRoot, ...name.split("/"));
       const relative = path.relative(projectRoot, resolved);
       if (relative.startsWith("..") || path.isAbsolute(relative)) return undefined;
@@ -213,23 +230,24 @@ animate mark x to 500 over 2s easing ease in out
       try {
         const current = readFileSync(input, "utf8");
         const compiled = compileWithLoader(current, sourceName, loader, assetLoader);
+        printWarnings(compiled.warnings.filter((warning) => warning.sourceName !== sourceName));
         html = standaloneHtml(path.basename(input, path.extname(input)), compiled.javascript)
           .replace("</body>", `  <script>
-    const source = new EventSource("/__motif_reload");
+    const source = new EventSource("/__linefx_reload");
     source.onmessage = () => location.reload();
   </script>
 </body>`);
         console.log(`Rebuilt ${path.relative(process.cwd(), input) || path.basename(input)}`);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        html = `<!doctype html><meta charset="utf-8"><title>Motif build error</title><pre>${message.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!)}</pre>`;
-        console.error(`Motif dev rebuild failed: ${message}`);
+        html = `<!doctype html><meta charset="utf-8"><title>LineFX build error</title><pre>${message.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!)}</pre>`;
+        console.error(`LineFX dev rebuild failed: ${message}`);
       }
       for (const response of clients) response.write("data: reload\n\n");
     };
     rebuild();
     const server = createServer((request, response) => {
-      if (request.url === "/__motif_reload") {
+      if (request.url === "/__linefx_reload") {
         response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
         response.write(": connected\n\n");
         clients.add(response);
@@ -241,20 +259,21 @@ animate mark x to 500 over 2s easing ease in out
     });
     let watcher: ReturnType<typeof watch> | undefined;
     server.on("error", (error) => {
-      console.error(`Cannot start Motif dev server: ${error.message}`);
+      console.error(`Cannot start LineFX dev server: ${error.message}`);
       watcher?.close();
       process.exit(1);
     });
     watcher = watch(projectRoot, { recursive: true }, (_event, filename) => {
       if (!filename) return;
       const extension = path.extname(filename.toString()).toLowerCase();
-      if (extension !== ".motif" && ![".png", ".jpg", ".jpeg", ".webp"].includes(extension)) return;
+      if (extension !== ".lfx" && extension !== ".motif" &&
+          ![".png", ".jpg", ".jpeg", ".webp"].includes(extension)) return;
       if (rebuildTimer) clearTimeout(rebuildTimer);
       rebuildTimer = setTimeout(rebuild, 80);
     });
     server.listen(port, "127.0.0.1", () => {
-      console.log(`Motif dev preview: http://127.0.0.1:${port}/`);
-      console.log("Watching .motif and supported raster assets. Press Ctrl+C to stop.");
+      console.log(`LineFX dev preview: http://127.0.0.1:${port}/`);
+      console.log("Watching .lfx and supported raster assets. Press Ctrl+C to stop.");
     });
     const stop = (): void => {
       watcher?.close();
@@ -267,8 +286,9 @@ animate mark x to 500 over 2s easing ease in out
   }
 
   try {
-    const sourceName = relativeInput.replace(/\\/g, "/");
     const compiled = compileWithLoader(source, sourceName, (name) => {
+      const warning = legacyExtensionWarning(name);
+      if (warning) printWarnings([warning]);
       const resolved = path.resolve(projectRoot, ...name.split("/"));
       const relative = path.relative(projectRoot, resolved);
       if (relative.startsWith("..") || path.isAbsolute(relative)) return undefined;
@@ -292,6 +312,7 @@ animate mark x to 500 over 2s easing ease in out
         return undefined;
       }
     });
+    printWarnings(compiled.warnings.filter((warning) => warning.sourceName !== sourceName));
     if (command === "check") {
       console.log(`OK ${path.relative(process.cwd(), input) || path.basename(input)}`);
       return 0;
@@ -308,7 +329,7 @@ animate mark x to 500 over 2s easing ease in out
       return 1;
     }
     if (command === "export") {
-      await exportMotif(compiled.javascript, exportFormat!, output, path.basename(output, path.extname(output)), exportTime);
+      await exportLineFX(compiled.javascript, exportFormat!, output, path.basename(output, path.extname(output)), exportTime);
       console.log(`Exported ${output}`);
       return 0;
     }
@@ -316,14 +337,14 @@ animate mark x to 500 over 2s easing ease in out
     console.log(`Built ${output}`);
     return 0;
   } catch (error) {
-    if (error instanceof MotifError) {
+    if (error instanceof LineFXError) {
       const diagnostics = error.diagnostics ?? [error];
       for (const diagnostic of diagnostics) {
         console.error(`${input}:${diagnostic.line}:${diagnostic.column} [${diagnostic.code}]: ${diagnostic.message}`);
         console.error(`  Fix: ${diagnostic.suggestion}`);
       }
     } else {
-      console.error(`Motif ${command} failed: ${error instanceof Error ? error.message : String(error)}`);
+      console.error(`LineFX ${command} failed: ${error instanceof Error ? error.message : String(error)}`);
     }
     return 1;
   }

@@ -2,13 +2,13 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "../src/compiler-core/parser.js";
 import { check, validate } from "../src/compiler-core/semantic.js";
-import { MotifError } from "../src/compiler-core/errors.js";
+import { LineFXError } from "../src/compiler-core/errors.js";
 
 describe("semantic checks", () => {
   it("accepts every documented program", () => {
-    const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
+    const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".lfx"));
     for (const example of examples) {
-      if (example === "14-modules.motif" || example === "brand.motif") continue;
+      if (example === "14-modules.lfx" || example === "brand.lfx") continue;
       expect(check(parse(readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8"))), example).toEqual([]);
     }
   });
@@ -49,12 +49,12 @@ describe("semantic checks", () => {
 
   it("validates frame rate order, uniqueness, values, and read-only time/frame names", () => {
     expect(check(parse("canvas 100 100\nframe rate 60\ncircle dot at center size 10"))).toEqual([]);
-    expect(check(parse("canvas 100 100\nlet x be 2s\nframe rate 60"))[0]?.code).toBe("MOTIF-S030");
-    expect(check(parse("canvas 100 100\nframe rate 60\nframe rate 24"))[0]?.code).toBe("MOTIF-S031");
-    expect(check(parse("canvas 100 100\nframe rate 0"))[0]?.code).toBe("MOTIF-S032");
-    expect(check(parse("canvas 100 100\nlet time be 2"))[0]?.code).toBe("MOTIF-S033");
-    expect(check(parse("canvas 100 100\nset frame to 2"))[0]?.code).toBe("MOTIF-S033");
-    expect(check(parse("canvas 100 100\nlet x be time + frame"))[0]?.code).toBe("MOTIF-S009");
+    expect(check(parse("canvas 100 100\nlet x be 2s\nframe rate 60"))[0]?.code).toBe("LINEFX-S030");
+    expect(check(parse("canvas 100 100\nframe rate 60\nframe rate 24"))[0]?.code).toBe("LINEFX-S031");
+    expect(check(parse("canvas 100 100\nframe rate 0"))[0]?.code).toBe("LINEFX-S032");
+    expect(check(parse("canvas 100 100\nlet time be 2"))[0]?.code).toBe("LINEFX-S033");
+    expect(check(parse("canvas 100 100\nset frame to 2"))[0]?.code).toBe("LINEFX-S033");
+    expect(check(parse("canvas 100 100\nlet x be time + frame"))[0]?.code).toBe("LINEFX-S009");
     expect(check(parse("canvas 100 100\ncircle moon at center size 10\nanimate moon x to time + frame over 24 frames"))).toEqual([]);
   });
 
@@ -98,7 +98,7 @@ describe("semantic checks", () => {
       "I can't find a shape or group named \"ghost\".",
       "I can't find a function named \"doubled\".",
     ]);
-    expect(() => validate(parse("canvas 40 40\nset count to 2"))).toThrow(MotifError);
+    expect(() => validate(parse("canvas 40 40\nset count to 2"))).toThrow(LineFXError);
   });
 
   it("accepts quoted hex colors but rejects arbitrary quoted strings as colors", () => {
@@ -113,15 +113,15 @@ describe("semantic checks", () => {
       "circle sun at center size 20 fill sunset",
     ].join("\n");
     expect(check(parse(source))).toEqual([]);
-    expect(check(parse(source.replace("stop 1 gold", "stop 2 gold")))[0]?.code).toBe("MOTIF-S036");
-    expect(check(parse(source.replace("stop 1 gold", 'stop 1 "nothex"')))[0]?.code).toBe("MOTIF-S037");
-    expect(check(parse(source.replace("to 1 1", "to 2 1")))[0]?.code).toBe("MOTIF-S038");
+    expect(check(parse(source.replace("stop 1 gold", "stop 2 gold")))[0]?.code).toBe("LINEFX-S036");
+    expect(check(parse(source.replace("stop 1 gold", 'stop 1 "nothex"')))[0]?.code).toBe("LINEFX-S037");
+    expect(check(parse(source.replace("to 1 1", "to 2 1")))[0]?.code).toBe("LINEFX-S038");
     const duplicate = [
       "canvas 100 100",
       "gradient sunset linear from 0 0 to 1 1 stop 0 coral stop 1 gold end",
       "gradient sunset radial at 0.5 0.5 radius 0.5 stop 0 ivory stop 1 coral end",
     ].join("\n");
-    expect(check(parse(duplicate))[0]?.code).toBe("MOTIF-S034");
+    expect(check(parse(duplicate))[0]?.code).toBe("LINEFX-S034");
   });
 
   it("keeps block variables local and does not capture globals in functions", () => {
@@ -174,14 +174,14 @@ describe("semantic checks", () => {
 
   it("checks standard-library arity and literal ranges", () => {
     expect(check(parse("canvas 100 100\nlet x be abs(-2)"))).toEqual([]);
-    expect(check(parse("canvas 100 100\nlet x be abs()"))[0]?.code).toBe("MOTIF-S011");
-    expect(check(parse("canvas 100 100\nlet x be sqrt(-1)"))[0]?.code).toBe("MOTIF-S016");
-    expect(check(parse("canvas 100 100\nlet x be rgb(300, 0, 0)"))[0]?.code).toBe("MOTIF-S016");
-    expect(check(parse("canvas 100 100\nlet x be hsl(0, 101, 50)"))[0]?.code).toBe("MOTIF-S016");
-    expect(check(parse("canvas 100 100\nlet x be mix(coral, gold, 2)"))[0]?.code).toBe("MOTIF-S016");
-    expect(check(parse("canvas 100 100\nlet x be lighten(coral, 2)"))[0]?.code).toBe("MOTIF-S016");
-    expect(check(parse("canvas 100 100\nlet x be clamp(5, 10, 0)"))[0]?.code).toBe("MOTIF-S016");
-    expect(check(parse("canvas 100 100\nlet x be lerp(0, 1, 2)"))[0]?.code).toBe("MOTIF-S016");
+    expect(check(parse("canvas 100 100\nlet x be abs()"))[0]?.code).toBe("LINEFX-S011");
+    expect(check(parse("canvas 100 100\nlet x be sqrt(-1)"))[0]?.code).toBe("LINEFX-S016");
+    expect(check(parse("canvas 100 100\nlet x be rgb(300, 0, 0)"))[0]?.code).toBe("LINEFX-S016");
+    expect(check(parse("canvas 100 100\nlet x be hsl(0, 101, 50)"))[0]?.code).toBe("LINEFX-S016");
+    expect(check(parse("canvas 100 100\nlet x be mix(coral, gold, 2)"))[0]?.code).toBe("LINEFX-S016");
+    expect(check(parse("canvas 100 100\nlet x be lighten(coral, 2)"))[0]?.code).toBe("LINEFX-S016");
+    expect(check(parse("canvas 100 100\nlet x be clamp(5, 10, 0)"))[0]?.code).toBe("LINEFX-S016");
+    expect(check(parse("canvas 100 100\nlet x be lerp(0, 1, 2)"))[0]?.code).toBe("LINEFX-S016");
     expect(check(parse("canvas 100 100\nlet c be coral\nlet x be mix(c, gold, 0.5)"))).toEqual([]);
   });
 });
