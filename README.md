@@ -75,6 +75,11 @@ Open the local URL printed by Vite. The playground includes:
 ```sh
 linefx new hello.lfx
 linefx check hello.lfx
+linefx check hello.lfx --json
+linefx lint hello.lfx
+linefx snapshot hello.lfx --time 2s
+linefx docs
+linefx init
 linefx build hello.lfx
 linefx fmt hello.lfx
 linefx fmt --check hello.lfx
@@ -86,6 +91,15 @@ linefx export --check-tools --format mp4
 `export` supports `png`, `svg`, `gif`, `webm`, `mp4`, and `html`.
 PNG/GIF/WebM/MP4 CLI export uses optional system Chrome/Chromium/Edge and
 ffmpeg executables. Run `linefx export --check-tools` to probe them.
+
+`check --json` returns stable diagnostics with source locations and suggested
+fixes. `lint` checks solid-background text contrast, estimated text overlap and
+canvas bounds, missing assets, and compositions without motion. Text geometry
+and the static-output finding are heuristics; static artwork is valid. `snapshot`
+writes an SVG frame without requiring a browser; `--time` accepts values such as
+`250ms` or `2s`. `docs` prints a compact offline reference for agents. `init`
+creates project-local `AGENTS.md` and `.agents/skills/linefx/SKILL.md` files and
+refuses to overwrite either existing file.
 
 ## Language at a glance
 

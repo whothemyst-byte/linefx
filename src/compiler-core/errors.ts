@@ -74,6 +74,11 @@ export const diagnosticCodes = {
   runtimeBuiltinRange: "LINEFX-R021",
   runtimeInvalidColor: "LINEFX-R022",
   deprecatedExtension: "LINEFX-W001",
+  lintLowContrast: "LINEFX-W002",
+  lintTextOverlap: "LINEFX-W003",
+  lintTextOffCanvas: "LINEFX-W004",
+  lintStaticOutput: "LINEFX-W005",
+  cliInput: "LINEFX-T001",
 } as const;
 
 export type LegacyDiagnosticCode = `MOTIF-${"L" | "P" | "S" | "R"}${number}`;
@@ -81,7 +86,7 @@ export type DiagnosticCode = typeof diagnosticCodes[keyof typeof diagnosticCodes
 
 const knownDiagnosticCodes = new Set<string>(Object.values(diagnosticCodes));
 for (const code of Object.values(diagnosticCodes)) {
-  if (code !== diagnosticCodes.deprecatedExtension) {
+  if (/^LINEFX-[LPSR]\d+$/.test(code)) {
     knownDiagnosticCodes.add(code.replace(/^LINEFX-/, "MOTIF-"));
   }
 }
@@ -91,7 +96,7 @@ export function isDiagnosticCode(value: unknown): value is DiagnosticCode {
 }
 
 export function legacyDiagnosticCode(code: DiagnosticCode): LegacyDiagnosticCode | undefined {
-  if (!code.startsWith("LINEFX-") || code === diagnosticCodes.deprecatedExtension) return undefined;
+  if (!/^LINEFX-[LPSR]\d+$/.test(code)) return undefined;
   return code.replace(/^LINEFX-/, "MOTIF-") as LegacyDiagnosticCode;
 }
 

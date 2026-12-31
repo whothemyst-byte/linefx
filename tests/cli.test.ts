@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { compile } from "../src/compiler-api.js";
 import { standaloneHtml } from "../src/cli/standalone.js";
@@ -50,6 +50,112 @@ describe("standalone HTML output", () => {
     it("checks the local image example through relative project asset loading", async () => {
       expect(await runCli(["check", "examples/18-images.lfx"])).toBe(0);
     });
+  });
+
+  it("prints machine-readable check diagnostics including fixes", async () => {
+    const directory = mkdtempSync(path.join(process.cwd(), ".tmp-linefx-"));
+    const valid = path.join(directory, "valid.lfx");
+    const invalid = path.join(directory, "invalid.lfx");
+    const output = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const warnings = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      writeFileSync(valid, "canvas 100 100");
+      writeFileSync(invalid, "canvas 100 100\ncircle mark at center size");
+      expect(await runCli(["check", valid, "--json"])).toBe(0);
+      const success = JSON.parse(String(output.mock.calls.at(-1)?.[0]));
+      expect(success).toEqual({ ok: true, diagnostics: [] });
+      expect(await runCli(["check", "--json", invalid])).toBe(1);
+      const failure = JSON.parse(String(output.mock.calls.at(-1)?.[0]));
+      expect(failure.ok).toBe(false);
+      expect(failure.diagnostics[0]).toMatchObject({
+        severity: "error",
+        line: 2,
+        code: expect.stringMatching(/^LINEFX-[A-Z]\d{3}$/),
+        suggestion: expect.any(String),
+      });
+      const legacy = path.join(directory, "legacy.motif");
+      writeFileSync(legacy, "canvas 100 100");
+      expect(await runCli(["check", legacy, "--json"])).toBe(0);
+      const withWarning = JSON.parse(String(output.mock.calls.at(-1)?.[0]));
+      expect(withWarning.diagnostics[0]).toMatchObject({ severity: "warning", code: "LINEFX-W001", line: 1 });
+      expect(warnings).not.toHaveBeenCalled();
+    } finally {
+      output.mockRestore();
+      warnings.mockRestore();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("lints contrast, off-canvas and overlapping text, and static output", async () => {
+    const directory = mkdtempSync(path.join(process.cwd(), ".tmp-linefx-"));
+    const source = path.join(directory, "poster.lfx");
+    const output = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      writeFileSync(source, [
+        "canvas 100 100",
+        'background "#ffffff"',
+        'text first "Low contrast" at 98 50 size 20 color "#eeeeee"',
+        'text second "Overlapping" at 98 50 size 20 color black',
+      ].join("\n"));
+      expect(await runCli(["lint", source])).toBe(0);
+      const report = output.mock.calls.map(([line]) => String(line)).join("\n");
+      expect(report).toContain("LINEFX-W002");
+      expect(report).toContain("LINEFX-W003");
+      expect(report).toContain("LINEFX-W004");
+      expect(report).toContain("LINEFX-W005");
+      const missing = path.join(directory, "missing-asset.lfx");
+      writeFileSync(missing, 'canvas 100 100\nimage logo "assets/missing.png" at center width 40 height 40');
+      expect(await runCli(["lint", missing])).toBe(1);
+      expect(errors.mock.calls.flat().join("\n")).toContain("LINEFX-S044");
+    } finally {
+      output.mockRestore();
+      errors.mockRestore();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("prints the offline agent reference and safely initializes project guidance", async () => {
+    const directory = mkdtempSync(path.join(process.cwd(), ".tmp-linefx-"));
+    const output = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      expect(await runCli(["docs"])).toBe(0);
+      expect(String(output.mock.calls[0]?.[0])).toContain("check artwork.lfx --json");
+      expect(await runCli(["init", directory])).toBe(0);
+      const agents = path.join(directory, "AGENTS.md");
+      const skill = path.join(directory, ".agents", "skills", "linefx", "SKILL.md");
+      expect(readFileSync(agents, "utf8")).toContain("LineFX project guidance");
+      expect(readFileSync(skill, "utf8")).toContain("name: linefx");
+      const originalAgents = readFileSync(agents, "utf8");
+      expect(await runCli(["init", directory])).toBe(1);
+      expect(readFileSync(agents, "utf8")).toBe(originalAgents);
+      const existing = path.join(directory, "with-agents");
+      mkdirSync(existing);
+      const existingAgents = path.join(existing, "AGENTS.md");
+      writeFileSync(existingAgents, "project-specific instructions\n");
+      expect(await runCli(["init", existing])).toBe(1);
+      expect(readFileSync(existingAgents, "utf8")).toBe("project-specific instructions\n");
+      expect(() => readFileSync(path.join(existing, ".agents", "skills", "linefx", "SKILL.md"), "utf8")).toThrow();
+    } finally {
+      output.mockRestore();
+      errors.mockRestore();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("renders a requested snapshot time to SVG", async () => {
+    const directory = mkdtempSync(path.join(process.cwd(), ".tmp-linefx-"));
+    const source = path.join(directory, "motion.lfx");
+    const output = path.join(directory, "frame.svg");
+    try {
+      const sourceText = "canvas 100 100\ncircle mark at center size 10\nanimate mark x to 80 over 2s";
+      writeFileSync(source, sourceText);
+      expect(await runCli(["snapshot", source, "--time", "1s", "--output", output])).toBe(0);
+      expect(readFileSync(output, "utf8")).toBe(renderSvg(compile(sourceText).javascript, 1000));
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it("escapes file titles used in HTML", () => {

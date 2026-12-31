@@ -1,21 +1,29 @@
 #!/usr/bin/env node
-import { readFileSync, watch } from "node:fs";
+import { existsSync, readFileSync, watch } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { realpathSync } from "node:fs";
 import { compileWithLoader, legacyExtensionWarning } from "../src/compiler-api.js";
-import { LineFXError, type Diagnostic } from "../src/compiler-core/errors.js";
+import { diagnosticCodes, LineFXError, type Diagnostic } from "../src/compiler-core/errors.js";
 import { standaloneHtml } from "../src/cli/standalone.js";
 import { formatLineFX } from "../src/cli/formatter.js";
 import { checkExportTools, exportLineFX, type ExportFormat } from "../src/cli/export.js";
+import { renderSvg } from "../src/cli/svg.js";
+import { lintLineFX } from "../src/cli/lint.js";
+import { agentReference } from "./agent-reference.js";
+import { linefxSkill, projectAgents } from "./init-templates.js";
 
 const usage = `LineFX v1
 
 Usage:
   linefx new <name.lfx>
-  linefx check <file.lfx|file.motif>
+  linefx check <file.lfx|file.motif> [--json]
+  linefx lint <file.lfx|file.motif>
+  linefx snapshot <file.lfx|file.motif> [--time <duration>] [--output <frame.svg>]
+  linefx docs
+  linefx init [project-directory]
   linefx build <file.lfx|file.motif> [output.html]
   linefx export <file.lfx|file.motif> --format <png|svg|gif|webm|mp4|html> [--output <path>] [--time <milliseconds>]
   linefx export --check-tools --format <png|svg|gif|webm|mp4|html>
@@ -26,11 +34,45 @@ Legacy .motif files remain readable and produce a deprecation warning.
 
 Commands:
   new    Create a starter LineFX program.
-  check  Parse and validate a program.
+  check  Parse and validate a program; print stable JSON diagnostics with --json.
+  lint   Warn about text contrast, layout, missing assets, and static output.
+  snapshot Render a frame to SVG at the requested time.
+  docs   Print the offline agent reference.
+  init   Add LineFX guidance to a project without overwriting existing files.
   build  Write a standalone animated HTML file.
   export Write a PNG, SVG, GIF, WebM, MP4, or standalone HTML file.
   fmt    Format a LineFX source file.
   dev    Serve a live-reloading standalone preview.`;
+
+function parseSnapshotTime(value: string): number | undefined {
+  const match = value.match(/^(\d+(?:\.\d+)?)(ms|s)$/i);
+  const number = match ? Number(match[1]) * (match[2]!.toLowerCase() === "s" ? 1000 : 1)
+    : /^\d+$/.test(value) ? Number(value) : Number.NaN;
+  return Number.isSafeInteger(number) && number >= 0 ? number : undefined;
+}
+
+function jsonDiagnostic(diagnostic: Diagnostic): Record<string, unknown> {
+  return {
+    severity: diagnostic.severity ?? "error",
+    code: diagnostic.code,
+    line: diagnostic.line,
+    column: diagnostic.column,
+    message: diagnostic.message,
+    suggestion: diagnostic.suggestion,
+    ...(diagnostic.sourceName ? { sourceName: diagnostic.sourceName } : {}),
+  };
+}
+
+function cliInputDiagnostic(message: string, suggestion: string, sourceName?: string): Diagnostic {
+  return {
+    code: diagnosticCodes.cliInput,
+    line: 1,
+    column: 1,
+    message,
+    suggestion,
+    ...(sourceName ? { sourceName } : {}),
+  };
+}
 
 export async function runCli(args: string[]): Promise<number> {
   const [command, ...commandArgs] = args;
@@ -38,16 +80,50 @@ export async function runCli(args: string[]): Promise<number> {
     console.log(usage);
     return command ? 0 : 1;
   }
-  if (!["new", "check", "build", "export", "fmt", "dev"].includes(command)) {
+  if (!["new", "check", "lint", "snapshot", "docs", "init", "build", "export", "fmt", "dev"].includes(command)) {
     console.error(`Unknown command "${command}".`);
     console.error(usage);
     return 1;
+  }
+  if (command === "docs") {
+    if (commandArgs.length) {
+      console.error("Usage: linefx docs");
+      return 1;
+    }
+    console.log(agentReference.trimEnd());
+    return 0;
+  }
+  if (command === "init") {
+    if (commandArgs.length > 1 || commandArgs.some((argument) => argument.startsWith("--"))) {
+      console.error("Usage: linefx init [project-directory]");
+      return 1;
+    }
+    const root = path.resolve(commandArgs[0] ?? process.cwd());
+    const agentsPath = path.join(root, "AGENTS.md");
+    const skillPath = path.join(root, ".agents", "skills", "linefx", "SKILL.md");
+    if (existsSync(agentsPath) || existsSync(skillPath)) {
+      console.error(`LineFX guidance already exists in "${root}". Existing files were not changed.`);
+      return 1;
+    }
+    try {
+      await mkdir(path.dirname(skillPath), { recursive: true });
+      await writeFile(agentsPath, projectAgents, { encoding: "utf8", flag: "wx" });
+      await writeFile(skillPath, linefxSkill, { encoding: "utf8", flag: "wx" });
+      console.log(`Created ${agentsPath}`);
+      console.log(`Created ${skillPath}`);
+      return 0;
+    } catch (error) {
+      console.error(`Cannot initialize LineFX guidance in "${root}": ${error instanceof Error ? error.message : String(error)}`);
+      return 1;
+    }
   }
   let inputPath: string | undefined;
   let outputPath: string | undefined;
   let exportFormat: ExportFormat | undefined;
   let exportTime = 0;
+  let snapshotTime = 0;
   let checkTools = false;
+  let jsonOutput = false;
   if (command === "export") {
     const positional: string[] = [];
     for (let index = 0; index < commandArgs.length; index += 1) {
@@ -95,6 +171,48 @@ export async function runCli(args: string[]): Promise<number> {
       console.error("--check-tools with input does not accept an output path.");
       return 1;
     }
+  } else if (command === "check" || command === "lint" || command === "snapshot") {
+    const positional: string[] = [];
+    for (let index = 0; index < commandArgs.length; index += 1) {
+      const argument = commandArgs[index]!;
+      if (argument === "--json" && command === "check") {
+        jsonOutput = true;
+      } else if (argument === "--time" && command === "snapshot") {
+        const value = commandArgs[index + 1];
+        if (!value) {
+          console.error("Usage: linefx snapshot <file.lfx> [--time <duration>] [--output <frame.svg>]");
+          return 1;
+        }
+        const time = parseSnapshotTime(value);
+        if (time === undefined) {
+          console.error("--time must be a non-negative number of milliseconds or seconds, such as 250ms or 2s.");
+          return 1;
+        }
+        snapshotTime = time;
+        index += 1;
+      } else if (argument === "--output" && command === "snapshot") {
+        const value = commandArgs[index + 1];
+        if (!value) {
+          console.error("Usage: linefx snapshot <file.lfx> [--time <duration>] [--output <frame.svg>]");
+          return 1;
+        }
+        outputPath = value;
+        index += 1;
+      } else if (argument.startsWith("--")) {
+        console.error(`Unknown ${command} option "${argument}".`);
+        return 1;
+      } else {
+        positional.push(argument);
+      }
+    }
+    if (positional.length !== 1) {
+      console.error(command === "snapshot"
+        ? "Usage: linefx snapshot <file.lfx> [--time <duration>] [--output <frame.svg>]"
+        : command === "check" ? "Usage: linefx check <file.lfx|file.motif> [--json]"
+          : "Usage: linefx lint <file.lfx|file.motif>");
+      return 1;
+    }
+    inputPath = positional[0];
   } else {
     inputPath = commandArgs.find((argument, index) =>
       !argument.startsWith("--") && commandArgs[index - 1] !== "--port");
@@ -103,13 +221,17 @@ export async function runCli(args: string[]): Promise<number> {
   }
   const check = command === "fmt" && commandArgs.includes("--check");
   const warnedSources = new Set<string>();
+  const collectedWarnings = new Map<string, Diagnostic>();
   const printWarnings = (warnings: Diagnostic[]): void => {
     for (const warning of warnings) {
       const key = `${warning.code}:${warning.sourceName ?? inputPath}`;
       if (warnedSources.has(key)) continue;
       warnedSources.add(key);
-      console.warn(`${warning.sourceName ?? inputPath}:${warning.line}:${warning.column} [${warning.code}]: ${warning.message}`);
-      console.warn(`  Fix: ${warning.suggestion}`);
+      collectedWarnings.set(key, warning);
+      if (!jsonOutput) {
+        console.warn(`${warning.sourceName ?? inputPath}:${warning.line}:${warning.column} [${warning.code}]: ${warning.message}`);
+        console.warn(`  Fix: ${warning.suggestion}`);
+      }
     }
   };
   if (command === "export" && checkTools) {
@@ -122,7 +244,6 @@ export async function runCli(args: string[]): Promise<number> {
     return result.ok ? 0 : 1;
   }
   if (!inputPath || (command === "export" && (!exportFormat || !["png", "svg", "gif", "webm", "mp4", "html"].includes(exportFormat))) ||
-      (command === "check" && commandArgs.length > 1) ||
       (command === "fmt" && commandArgs.some((argument) =>
         argument !== inputPath && argument !== "--check")) ||
       (command === "dev" && commandArgs.some((argument, index) =>
@@ -130,7 +251,9 @@ export async function runCli(args: string[]): Promise<number> {
         !/^--port=\d+$/.test(argument)))) {
     console.error(command === "export"
       ? `Usage: linefx export <file.lfx> --format <png|svg|gif|webm|mp4|html> [--output <path>] [--time <milliseconds>]`
-      : `Usage: linefx ${command} <file.lfx>${command === "build" ? " [output.html]" : command === "fmt" ? " [--check]" : command === "dev" ? " [--port <number>]" : ""}`);
+      : `Usage: linefx ${command} <file.lfx>${command === "build" ? " [output.html]"
+        : command === "check" ? " [--json]" : command === "fmt" ? " [--check]"
+          : command === "dev" ? " [--port <number>]" : ""}`);
     return 1;
   }
 
@@ -166,14 +289,22 @@ animate mark x to 500 over 2s easing ease in out
   const projectRoot = path.resolve(process.cwd());
   const relativeInput = path.relative(projectRoot, input);
   if (relativeInput.startsWith("..") || path.isAbsolute(relativeInput)) {
-    console.error(`The input file must be beneath the project root "${projectRoot}".`);
+    const message = `The input file must be beneath the project root "${projectRoot}".`;
+    if (jsonOutput) console.log(JSON.stringify({ ok: false, diagnostics: [jsonDiagnostic(cliInputDiagnostic(message, "Move the source file under the project root or run the command from its project directory."))] }));
+    else console.error(message);
     return 1;
   }
   let source: string;
   try {
     source = await readFile(input, "utf8");
   } catch (error) {
-    console.error(`Cannot read "${input}": ${error instanceof Error ? error.message : String(error)}`);
+    const message = `Cannot read "${input}": ${error instanceof Error ? error.message : String(error)}`;
+    if (jsonOutput) {
+      console.log(JSON.stringify({
+        ok: false,
+        diagnostics: [jsonDiagnostic(cliInputDiagnostic(message, "Check the path and make sure the file exists and is readable.", relativeInput))],
+      }));
+    } else console.error(message);
     return 1;
   }
   const sourceName = relativeInput.replace(/\\/g, "/");
@@ -313,8 +444,37 @@ animate mark x to 500 over 2s easing ease in out
       }
     });
     printWarnings(compiled.warnings.filter((warning) => warning.sourceName !== sourceName));
+    if (command === "lint") {
+      const diagnostics = lintLineFX(compiled, sourceName);
+      for (const diagnostic of diagnostics) {
+        console.log(`${diagnostic.sourceName}:${diagnostic.line}:${diagnostic.column} [${diagnostic.code}] warning: ${diagnostic.message}`);
+        console.log(`  Fix: ${diagnostic.suggestion}`);
+      }
+      if (!diagnostics.length) console.log(`OK ${path.relative(process.cwd(), input) || path.basename(input)}`);
+      return 0;
+    }
+    if (command === "snapshot") {
+      const output = outputPath
+        ? path.resolve(outputPath)
+        : path.join(path.dirname(input), `${path.basename(input, path.extname(input))}-snapshot.svg`);
+      if (path.extname(output).toLowerCase() !== ".svg") {
+        console.error("Snapshot output must use the .svg extension.");
+        return 1;
+      }
+      if (output === input) {
+        console.error("The output file can't be the same as the source file.");
+        return 1;
+      }
+      await writeFile(output, renderSvg(compiled.javascript, snapshotTime), "utf8");
+      console.log(`Snapshot at ${snapshotTime}ms: ${output}`);
+      return 0;
+    }
     if (command === "check") {
-      console.log(`OK ${path.relative(process.cwd(), input) || path.basename(input)}`);
+      if (jsonOutput) {
+        console.log(JSON.stringify({ ok: true, diagnostics: [...collectedWarnings.values()].map(jsonDiagnostic) }));
+      } else {
+        console.log(`OK ${path.relative(process.cwd(), input) || path.basename(input)}`);
+      }
       return 0;
     }
     const output = command === "export"
@@ -339,12 +499,31 @@ animate mark x to 500 over 2s easing ease in out
   } catch (error) {
     if (error instanceof LineFXError) {
       const diagnostics = error.diagnostics ?? [error];
-      for (const diagnostic of diagnostics) {
-        console.error(`${input}:${diagnostic.line}:${diagnostic.column} [${diagnostic.code}]: ${diagnostic.message}`);
-        console.error(`  Fix: ${diagnostic.suggestion}`);
+      if (command === "check" && jsonOutput) {
+        console.log(JSON.stringify({
+          ok: false,
+          diagnostics: [
+            ...diagnostics.map(jsonDiagnostic),
+            ...[...collectedWarnings.values()].map(jsonDiagnostic),
+          ],
+        }));
+      } else {
+        for (const diagnostic of diagnostics) {
+          console.error(`${input}:${diagnostic.line}:${diagnostic.column} [${diagnostic.code}]: ${diagnostic.message}`);
+          console.error(`  Fix: ${diagnostic.suggestion}`);
+        }
       }
     } else {
-      console.error(`LineFX ${command} failed: ${error instanceof Error ? error.message : String(error)}`);
+      const message = `LineFX ${command} failed: ${error instanceof Error ? error.message : String(error)}`;
+      if (command === "check" && jsonOutput) {
+        console.log(JSON.stringify({
+          ok: false,
+          diagnostics: [
+            jsonDiagnostic(cliInputDiagnostic(message, "Review the source and retry.", sourceName)),
+            ...[...collectedWarnings.values()].map(jsonDiagnostic),
+          ],
+        }));
+      } else console.error(message);
     }
     return 1;
   }

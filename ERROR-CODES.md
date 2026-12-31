@@ -84,3 +84,8 @@ by the compatibility helper.
 | `LINEFX-R021` | Runtime | Standard-library numeric value is outside its documented range. |
 | `LINEFX-R022` | Runtime | Standard-library color value is invalid. |
 | `LINEFX-W001` | Warning | A `.motif` source file or import uses the deprecated extension; rename it to `.lfx`. |
+| `LINEFX-W002` | Lint warning | Text contrast against a solid canvas background is below the WCAG text threshold. |
+| `LINEFX-W003` | Lint warning | Estimated text bounds overlap another text block. |
+| `LINEFX-W004` | Lint warning | Estimated text bounds extend beyond the canvas. |
+| `LINEFX-W005` | Lint warning | No animation or time-based expression was found; output is static. |
+| `LINEFX-T001` | CLI | The requested source file could not be read or is outside the project root. |

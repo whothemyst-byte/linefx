@@ -401,3 +401,29 @@
 - These are design proposals, not current LineFX grammar. Existing v1
   behavior stays normative in `SPEC.md`; no feature is implemented in this
   stage. Full examples and explicit exclusions are in `VISION.md`.
+
+## Phase 3 AI tooling decisions
+
+- `linefx docs` prints an embedded, compact reference so the command works
+  offline from both the source checkout and the packaged CLI.
+- `check --json` writes one JSON object to stdout with `ok` and a `diagnostics`
+  array. Diagnostics include severity, stable code, line, column, message, and
+  suggested fix. Compiler errors keep their existing codes; unreadable or
+  out-of-root entry files use `LINEFX-T001`. Warnings are included without
+  changing successful check exit status.
+- `lint` reuses compiler asset validation, then inspects a time-zero SVG render.
+  Contrast is checked only when the SVG exposes an opaque solid full-canvas
+  background and solid opaque text color; thresholds are 4.5:1 below 24px and
+  3:1 at or above 24px. Text width is estimated as 0.6em per character,
+  transformed bounds are axis-aligned, and overlaps require at least 10% of the
+  smaller estimated box. These layout findings are advisory, not font metrics.
+- The static-output warning fires when the AST contains no `animate`, `time`,
+  or `frame` construct. It explicitly treats static artwork as valid and is
+  informational; no heuristic can infer intent reliably.
+- `snapshot` defaults to an SVG file rendered by the existing Node SVG recorder,
+  avoiding Chrome/FFmpeg for frame inspection. `--time` accepts integer
+  milliseconds or seconds such as `250ms` and `2s`.
+- `init [project-directory]` creates `AGENTS.md` and
+  `.agents/skills/linefx/SKILL.md` only when both targets are absent. It never
+  merges or overwrites existing guidance, including the repository's own
+  contributor `AGENTS.md`.
