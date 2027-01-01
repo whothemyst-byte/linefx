@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { realpathSync } from "node:fs";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -46,7 +47,7 @@ describe("media timeline", () => {
       await writeFile(path.join(root, "media", "accent.wav"), "");
       const timeline = compile(source).timeline!;
       const graph = timelineFilterGraph(timeline, root, 1920, 1080, 4);
-      const realRoot = await realpath(root);
+      const realRoot = realpathSync(root);
       expect(graph.args).toEqual([
         "-i", path.join(realRoot, "media", "shot.mp4"),
         "-i", path.join(realRoot, "media", "end.mp4"),
