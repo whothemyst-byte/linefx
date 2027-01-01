@@ -503,6 +503,10 @@
   `.github/CODEOWNERS` records the same current ownership. Governance documents
   issue disposition and a five-business-day best-effort initial-response
   target, not a service-level guarantee.
+- Protect `main` with required pull requests and successful cross-platform,
+  browser, fuzz, and package-smoke checks. Disallow direct/admin bypass and
+  force-pushes; do not require a separate approval count while there is only
+  one named maintainer.
 - GitHub private vulnerability reporting is enabled. Suspected vulnerabilities
   are handled privately, prioritized, and coordinated for disclosure according
   to `SECURITY.md`.
