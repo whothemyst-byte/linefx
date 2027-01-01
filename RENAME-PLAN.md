@@ -23,9 +23,11 @@ Target package: `linefx`. Legacy package: `motif-language`.
 1. Verify ownership and current registry status for both package names. Confirm
    that the published LineFX package contains the tested `.motif` compatibility
    path and migration documentation.
-2. Obtain explicit approval to publish LineFX. Publish only after that approval,
-   then verify installation, `linefx --help`, check/build, and the compatibility
-   warning from a clean directory.
+2. The user has authorized publishing LineFX. Before publication, require an
+   authenticated npm maintainer session and complete the release gate,
+   including the documented trademark-clearance criterion. Then verify
+   installation, `linefx --help`, check/build, and the compatibility warning
+   from a clean directory.
 3. Separately obtain explicit approval to deprecate `motif-language`. Use an npm
    deprecation message directing users to `linefx`, the migration guide, and
    the compatibility window. Do not unpublish or remove existing versions.
@@ -34,5 +36,7 @@ Target package: `linefx`. Legacy package: `motif-language`.
 
 ## Current gate
 
-The GitHub repository rename is complete. Package publication and legacy npm
-package deprecation remain separate approval-gated external actions.
+The GitHub repository rename is complete. LineFX package publication is
+authorized but blocked until npm authentication and the release gate are
+complete. Deprecating `motif-language` remains a separate action and has not
+been authorized or performed.
