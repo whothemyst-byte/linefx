@@ -50,7 +50,7 @@ jobs:
       - run: npm run build
       - run: npm run build:website
       - run: npm run package-smoke
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             dist/**
