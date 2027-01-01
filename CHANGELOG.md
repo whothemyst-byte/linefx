@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Added fixed social/video canvas presets, named coordinate layouts, and
+  weighted built-in/custom text fonts with local font validation and embedding.
+- Added poster, animated-poster, and transparent-overlay playground examples;
+  PNG and WebM CLI export can preserve alpha with `--transparent`.
+- Added `--duration` for finite exports from `loop forever` programs.
+- Renamed the active product, CLI, package metadata, documentation, examples,
+  playground, and VS Code support to LineFX (`linefx`, `.lfx`).
+- Kept `.motif` source and module loading with non-fatal `LINEFX-W001`
+  deprecation warnings, plus compatibility aliases for legacy CLI/API names.
+- No package was published, no npm package was deprecated, and the GitHub
+  repository was not renamed.
+
 ## 0.1-alpha release preparation - 2026-12-30
 
 - Defined alpha exit criteria for the core language, CLI check/build,
@@ -22,7 +36,7 @@
 
 ## 1.0.0 - 2026-12-30
 
-- Initial open-source release readiness for Motif.
+- Initial open-source release readiness for LineFX.
 - MIT license and contributor governance documents.
 - Cross-platform CI verification and artifact-only release workflow.
 

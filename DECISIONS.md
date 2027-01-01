@@ -1,4 +1,22 @@
-# Motif v1 decisions
+# LineFX decisions
+
+## Rename from Motif
+
+- The product, CLI, npm package, and GitHub repository are named **LineFX**;
+  new source files use `.lfx`.
+- The name check found no exact `linefx` npm package or GitHub repository in
+  the preliminary searches, but `linefx.com` is registered and an exact
+  "Line FX" Figma effects plugin exists. These are accepted discovery conflicts,
+  not trademark clearance; see `NAME-CHECK.md`.
+- Existing `.motif` files and relative `.motif` imports remain loadable and
+  emit `LINEFX-W001` warnings. New files default to `.lfx`.
+- Existing `motif` CLI and renderer/API names remain compatibility aliases
+  where applicable. Canonical diagnostics use `LINEFX-*`; callers may still
+  recognize the old `MOTIF-*` identifiers.
+- Historical sections below describe the original Motif v1 design and release.
+  Their old names and diagnostic identifiers are retained as a decision record.
+
+## Original Motif v1 design decisions
 
 ## Language
 
@@ -360,3 +378,142 @@
 - Missing assets are compile failures. A direct runtime IR with missing assets
   reports `MOTIF-R020`. Image loading is asynchronous in browsers; loaded
   rasters are cached per canvas and redraw on load.
+
+## Phase 4 posters, layouts, fonts, and overlays
+
+- Keep one `.lfx` composition model for still graphics, animated posters,
+  transparent elements, and future video edits. Output format stays an
+  exporter choice; this phase does not add video editing.
+- Canvas presets are fixed pixel aliases: square 1080×1080, portrait
+  1080×1350, story 1080×1920, and landscape 1920×1080. Existing explicit
+  dimensions remain unchanged, and exports never crop implicitly.
+- Layout regions are top-level, named, non-rendering coordinate frames.
+  Shapes opt in with `in name`; positions and anchors are relative to the
+  region, but shape dimensions remain pixels. No clipping, flow, or responsive
+  constraint behavior is implied.
+- Text weight is a static numeric CSS weight, 100–900 by hundreds, defaulting
+  to 400. Built-in `sans`, `serif`, and `mono` families need no declaration.
+  Custom local WOFF2, TTF, and OTF font assets are registered by family and
+  weight. Duplicate registrations, missing files, bad signatures, and
+  unsupported extensions are errors; remote fonts are excluded.
+- The browser waits for custom font loading before rendering; standalone HTML
+  embeds fonts, and SVG snapshots embed font-face data. The CLI's PNG and WebM
+  exports accept `--transparent`; only those formats are allowed by this
+  option. A source `background` remains opaque. Transparent WebM uses VP9
+  alpha (`yuva420p`, `alpha_mode=1`, and alt-ref disabled); MP4 is rejected
+  because it cannot preserve alpha.
+- Tests and gallery examples cover poster layout, animated poster, font
+  declaration/rendering, and transparent lower-third output.
+
+- Video clips, scenes, audio, transitions, and timed captions remain future
+  work; require deterministic frame seeking and audio-sync tests when designed.
+
+## Phase 5 video-editing decisions
+
+- Keep all timeline times in milliseconds. Scene durations, clip trims, audio
+  placement, caption ranges, transitions, and output duration use the existing
+  `ms`/`s` literals; no second frame clock is introduced.
+- Scenes are declared in order and play sequentially. A scene has one explicit
+  duration and may contain several full-canvas video clips; its clips play
+  sequentially in declaration order. Clip audio is muted so the audio mix is
+  explicit and reproducible.
+- Video clips are trimmed with source in/out times. Each clip fills the canvas
+  with a centered aspect-preserving cover crop. A scene shorter than its clip
+  sequence trims the sequence; a longer scene holds its final frame.
+- The only v1 scene transition is a fade between adjacent named scenes. Its
+  duration overlaps the two scenes and cannot exceed either scene's duration.
+  Total duration is the scene durations minus transition overlaps.
+- Audio statements create independent local tracks with a timeline start,
+  optional source trim, and linear gain from 0 to 1. Tracks are mixed
+  additively and clipped to the output duration; clip audio, automatic
+  ducking, and per-track effects are excluded.
+- Timed text ranges use absolute composition time and remain ordinary text
+  layers; existing styles, layouts, and animation semantics are reused.
+- A `background` inside a scene is a scene-scoped backdrop and follows the
+  scene's fade opacity. Transparent video compositing omits that backdrop so
+  source footage remains visible beneath the scene artwork.
+- Video/audio assets are local project-root-relative files only. The CLI keeps
+  paths as files for FFmpeg instead of embedding large media into generated
+  JavaScript; `lint` checks existence and symlink containment, while export
+  reports missing or unsupported media explicitly.
+- MP4/WebM video editing is performed by FFmpeg. A transparent canvas renderer
+  supplies deterministic timed overlays; FFmpeg handles video transitions,
+  audio mixing, and final muxing. Animated frame capture reuses one headless
+  browser through a temporary loopback-only frame-transfer server instead of
+  launching one browser per frame.
+- Full source-video edits export to GIF, WebM, or MP4. GIF cannot include audio;
+  WebM uses VP9/Opus and MP4 uses H.264/AAC. Source video/audio is not embedded
+  into standalone HTML. SVG cannot represent source video; `snapshot` defaults
+  to PNG for video timelines and uses FFmpeg to composite the requested frame.
+  Transparent export is not allowed when opaque source video is present.
+- Still poster/overlay behavior stays as-is. The `render` API and standalone
+  HTML can render the visual overlay timeline, but cannot play local source
+  video/audio; use CLI export for complete playback. Web export support is not
+  part of this phase.
+
+## Phase 3 AI tooling decisions
+
+- `linefx docs` prints an embedded, compact reference so the command works
+  offline from both the source checkout and the packaged CLI.
+- `check --json` writes one JSON object to stdout with `ok` and a `diagnostics`
+  array. Diagnostics include severity, stable code, line, column, message, and
+  suggested fix. Compiler errors keep their existing codes; unreadable or
+  out-of-root entry files use `LINEFX-T001`. Warnings are included without
+  changing successful check exit status.
+- `lint` reuses compiler asset validation, then inspects a time-zero SVG render.
+  Contrast is checked only when the SVG exposes an opaque solid full-canvas
+  background and solid opaque text color; thresholds are 4.5:1 below 24px and
+  3:1 at or above 24px. Text width is estimated as 0.6em per character,
+  transformed bounds are axis-aligned, and overlaps require at least 10% of the
+  smaller estimated box. These layout findings are advisory, not font metrics.
+- The static-output warning fires when the AST contains no `animate`, `time`,
+  or `frame` construct. It explicitly treats static artwork as valid and is
+  informational; no heuristic can infer intent reliably.
+- `snapshot` defaults to an SVG file rendered by the existing Node SVG recorder,
+  avoiding Chrome/FFmpeg for frame inspection. `--time` accepts integer
+  milliseconds or seconds such as `250ms` and `2s`.
+- `init [project-directory]` creates `AGENTS.md` and
+  `.agents/skills/linefx/SKILL.md` only when both targets are absent. It never
+  merges or overwrites existing guidance, including the repository's own
+  contributor `AGENTS.md`.
+
+## Phase 6 fresh-agent validation decisions
+
+- Record concrete syntax traps in the offline reference and project-init
+  templates: identifiers do not contain hyphens; line endpoints use `from` /
+  `to`; polygon points are comma-separated pairs; stroke width follows its
+  color; transforms are separate statements; and loops take `forever` or a
+  count followed by `times`, never a duration.
+- Text is centered horizontally and vertically at its position in v1; there is
+  no text alignment clause. State this as a language gap rather than implying
+  that a left-alignment option exists.
+- Shape coordinates are center anchors. Layout clauses go between an optional
+  shape name and `at`; the examples must show the exact placement syntax.
+- CLI subcommands do not support `--help`; direct users to `linefx --help` and
+  `linefx docs`. Document the distinct time formats: snapshot accepts time
+  literals, export `--time` accepts integer milliseconds.
+- The fresh-agent acceptance record is maintained in
+  `PHASE-6-AGENT-TEST.md`; automated checks and lint are not a substitute for
+  opening rendered frames and reviewing text fit.
+
+## Public operations
+
+- GitHub Issues stay enabled for public bug and feature reports. The bug
+  template assigns the current repository owner, `@whothemyst-byte`, and
+  `.github/CODEOWNERS` records the same current ownership. Governance documents
+  issue disposition and a five-business-day best-effort initial-response
+  target, not a service-level guarantee.
+- GitHub private vulnerability reporting is enabled. Suspected vulnerabilities
+  are handled privately, prioritized, and coordinated for disclosure according
+  to `SECURITY.md`.
+- Dependabot checks npm and GitHub Actions weekly; GitHub vulnerability alerts
+  and Dependabot security updates are enabled. Automated updates still require
+  maintainer review of CI, license impact, and compatibility.
+- Release artifacts require an annotated, signed version tag, a passing
+  release workflow, and GitHub build-provenance attestations. Version approval
+  and artifact evidence belong in the release record. Publishing and npm
+  deprecation remain separate explicit approvals.
+- Publish the static documentation site at the repository GitHub Pages URL and
+  the playground beneath its `/playground/` path. Vite's `BASE_URL` keeps the
+  website's playground links correct for both local root hosting and the
+  repository's `/linefx/` Pages path.

@@ -4,7 +4,13 @@ import { lexRecovering } from "./lexer.js";
 import { lowerToIR, type IRProgram } from "./ir.js";
 import { generateProgram, type GeneratedProgram } from "./codegen.js";
 import type { Program } from "./ast.js";
-import type { Diagnostic } from "./errors.js";
+import { legacyDiagnosticCode, type Diagnostic } from "./errors.js";
+
+const preserveLegacyDiagnosticIds = (diagnostics: Diagnostic[]): Diagnostic[] =>
+  diagnostics.map((diagnostic) => {
+    const legacyCode = legacyDiagnosticCode(diagnostic.code);
+    return legacyCode ? { ...diagnostic, legacyCode } : diagnostic;
+  });
 
 export interface CompileSuccess {
   ok: true;
@@ -22,7 +28,7 @@ export interface CompileFailure {
 export type CompileResult = CompileSuccess | CompileFailure;
 
 export function compileProgram(program: Program, sourceText: string, sourceName = "<input>"): CompileResult {
-  const diagnostics = check(program).sort((left, right) =>
+  const diagnostics = preserveLegacyDiagnosticIds(check(program)).sort((left, right) =>
     left.line - right.line || left.column - right.column);
   if (diagnostics.length > 0) return { ok: false, diagnostics };
   const ir = lowerToIR(program, sourceText, sourceName);
@@ -38,7 +44,9 @@ export function compileProgram(program: Program, sourceText: string, sourceName 
 export function compileSource(source: string, sourceName = "<input>"): CompileResult {
   const lexed = lexRecovering(source);
   const parsed = parseTokensRecovering(lexed.tokens);
-  const diagnostics = [...lexed.diagnostics, ...parsed.diagnostics, ...check(parsed.program)]
+  const diagnostics = preserveLegacyDiagnosticIds([
+    ...lexed.diagnostics, ...parsed.diagnostics, ...check(parsed.program),
+  ])
     .sort((left, right) => left.line - right.line || left.column - right.column);
   if (diagnostics.length > 0) return { ok: false, diagnostics };
 

@@ -7,11 +7,11 @@ describe("Phase 6 documentation website", () => {
     for (const page of ["install", "tutorial", "reference", "stdlib", "errors", "cookbook"]) {
       expect(source).toContain(`${page}:`);
     }
-    expect(source).toContain('href="/playground/"');
+    expect(source).toContain('href="${import.meta.env.BASE_URL}playground/"');
   });
   it("contains at least 30 standalone example programs", () => {
     const examples = readdirSync(new URL("../examples/", import.meta.url))
-      .filter((file) => file.endsWith(".motif") && file !== "brand.motif");
+      .filter((file) => file.endsWith(".lfx") && file !== "brand.lfx");
     expect(examples.length).toBeGreaterThanOrEqual(30);
   });
 });

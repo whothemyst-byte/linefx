@@ -1,9 +1,11 @@
-# Motif language v1
+# LineFX language v1
 
-Motif is a small, line-oriented language for drawing reproducible 2D motion
-graphics. A `.motif` file is a program; running it creates a canvas scene.
+LineFX is a small, line-oriented language for drawing reproducible 2D motion
+graphics. A `.lfx` file is a program; running it creates a canvas scene.
 Keywords are case-insensitive, names are case-sensitive, and each statement
 starts on a new line. Indentation is optional. `//` begins a comment.
+This is the normative current v1 grammar. The future unified creative-language
+design in [`VISION.md`](VISION.md) is a proposal, not supported syntax.
 
 ## Grammar
 
@@ -15,11 +17,17 @@ program       = { statement, newline } ;
 newline       = physical-newline | continuation, physical-newline ;
 continuation  = "\" ; (* trailing outside strings/comments *)
 block         = newline, { statement, newline } ;
-statement     = canvas | gradient | background | seed | let | set | add | shape | transform
+statement     = canvas | layout | font | gradient | background | seed | duration | scene | clip
+              | audio | transition | let | set | add | shape | transform
               | frame-rate | animate | sequence | parallel | loop | group | if
               | repeat | for | function | call | return | component | place
               | import | export ;
-canvas        = "canvas", expression, expression ;
+canvas        = "canvas", expression, expression
+              | "canvas", "preset", preset-name ;
+preset-name   = "square" | "portrait" | "story" | "landscape" ;
+layout        = "layout", name, "at", position, "width", expression,
+                "height", expression ;
+font          = "font", string, "weight", number, "from", string ;
 gradient      = "gradient", name, ("linear", "from", expression, expression,
                 "to", expression, expression
               | "radial", "at", expression, expression, "radius", expression),
@@ -34,29 +42,38 @@ set           = "set", name, ("to", expression
               | ".", name, "to", expression) ;
 add           = "add", expression, "to", name ;
 shape         = circle | rect | line | polygon | path | text | image ;
-circle        = "circle", [name], "at", position, "size", expression, style ;
-rect          = "rect", [name], "at", position, "width", expression,
+circle        = "circle", [name], [layout-clause], "at", position, "size", expression, style ;
+rect          = "rect", [name], [layout-clause], "at", position, "width", expression,
                 "height", expression, style ;
-line          = "line", [name], "from", position, "to", position, style ;
-polygon       = "polygon", [name], "at", position, "points",
+line          = "line", [name], [layout-clause], "from", position, "to", position, style ;
+polygon       = "polygon", [name], [layout-clause], "at", position, "points",
                 point, {",", point}, style ;
-path          = "path", [name], "at", position, style, newline,
+path          = "path", [name], [layout-clause], "at", position, style, newline,
                 {path-command, newline}, "end" ;
 path-command  = ("move" | "line"), expression, expression
               | "quadratic", expression, expression, expression, expression
               | ("cubic" | "curve"), expression, expression, expression,
                 expression, expression, expression
               | "close" ;
-text          = "text", [name], string, "at", position, "size", expression,
-                style ;
-image         = "image", [name], string, "at", position, "width", expression,
+text          = "text", [name], string, [layout-clause], "at", position,
+                "size", expression, style, { text-style },
+                ["from", expression, "to", expression] ;
+duration      = "duration", expression ;
+scene         = "scene", name, "for", expression, block, "end" ;
+clip          = "clip", name, "from", string, "trim", expression, "to", expression ;
+audio         = "audio", name, "from", string, "at", expression, "volume",
+                expression, ["trim", expression, "to", expression] ;
+transition    = "transition", name, "to", name, "fade", "over", expression ;
+image         = "image", [name], string, [layout-clause], "at", position, "width", expression,
                 "height", expression ;
+layout-clause = "in", name ;
 style         = { fill-style | stroke-style | opacity-style } ;
 fill-style    = ("color" | "fill"), color ;
 stroke-style  = "stroke", color, [expression] ;
 opacity-style = "opacity", expression ;
-position      = "center" | ("left" | "right"), ["top" | "bottom"]
-              | ("top" | "bottom"), ["left" | "right"]
+text-style    = ("font", string) | ("weight", expression) ;
+position      = ("center" | "left" | "right"), ["top" | "center" | "bottom"]
+              | ("top" | "center" | "bottom"), ["left" | "center" | "right"]
               | expression, expression ;
 transform     = ("move", name, "by", expression, expression)
               | ("rotate", name, "by", expression)
@@ -132,6 +149,23 @@ continuation. Token locations remain the original physical line and column.
 The formatter emits a trailing backslash for expression continuation and
 indents continuation lines.
 
+`canvas preset` accepts `square` (1080×1080), `portrait` (1080×1350),
+`story` (1080×1920), or `landscape` (1920×1080). These are fixed pixel sizes;
+the explicit `canvas width height` form remains available.
+
+`layout name at position width w height h` declares a positive-sized,
+top-level coordinate region. Declare layouts before shapes. They do not draw,
+clip, or reflow content. A shape opts into a region with `in name`; numeric
+positions and `center`, `left`, `right`, `top`, and `bottom` anchors then use
+the region's origin and dimensions. Shape widths, heights, and sizes remain
+canvas pixels.
+
+Text may use `font "family"` and `weight number`. The weight defaults to 400
+and must be a static multiple of 100 from 100 through 900. `sans`, `serif`,
+and `mono` are built in. Other families require a prior declaration such as
+`font "Brand Sans" weight 700 from "fonts/brand-bold.woff2"`. Local WOFF2,
+TTF, and OTF files are supported; remote fonts are not.
+
 ## Paths and curves
 
 Path commands are local coordinates relative to the path's anchor. `move`
@@ -141,7 +175,7 @@ and endpoint `x y`, `cubic` takes two control points and an endpoint, and
 the canvas nonzero rule; fill, stroke, opacity, and transforms reuse shape
 behavior. A program may contain at most 1,000 path segments.
 
-```motif
+```linefx
 canvas 640 640
 path ribbon at center fill coral stroke ivory 3
   move 0 0
@@ -164,6 +198,17 @@ In an unparenthesized coordinate pair, an attached minus starts a negative
 second coordinate (`10 -20`); put spaces around subtraction (`10 - 2`) or use
 parentheses when a coordinate expression would otherwise be ambiguous.
 
+All shape positions anchor the shape center. Text is centered horizontally
+and vertically on its position; v1 has no text-alignment style. Keep a text
+line's full width inside the canvas or opt it into a named layout with `in
+name` before `at`. For example:
+
+```linefx
+canvas preset story
+layout safe at 64 96 width 952 height 1728
+text headline "CREATE BEYOND" in safe at center size 72 color ivory
+```
+
 Hex colors can be bare (`#f08`) or quoted (`"#ff0088"`); quoted values must be
 valid three- or six-digit hex colors. Shapes are drawn in declaration order.
 Circle size is its diameter; rectangle
@@ -185,21 +230,68 @@ A component definition declares a reusable group with named parameters:
 `component badge(label, tint) ... end`. `place badge(120, coral) as hero at
 320 320` creates a placement. Component body coordinates are relative to the
 placement origin; `center` is the placement origin. Parameters are ordinary
-Motif values. Each placement has a unique identity, and a transform or
+LineFX values. Each placement has a unique identity, and a transform or
 animation can target that identity (`move hero by ...`, `rotate hero by ...`,
 `scale hero by ...`, or `animate hero ...`). Component body shape names are
 local and are prefixed per placement, so two placements can use the same local
 shape name without sharing target identity.
 
-An explicit export list makes names available to relative `.motif` imports:
+## Video timelines
 
-```motif
+Projects may add one positive `duration`, ordered `scene` blocks, and local
+video `clip` statements inside scenes. Clip trims use source-media times;
+clips play sequentially, are muted, and fill the canvas with a centered
+aspect-preserving cover crop. Short scenes trim the clip sequence; unused
+scene time holds the last frame. A `transition` fades adjacent scenes by
+overlapping them. The output duration must contain the complete scene
+timeline; extra time holds the final frame.
+A `background` inside a scene is scoped to that scene and follows its fades;
+transparent video compositing omits scene backgrounds so the source clip
+remains visible beneath the scene's artwork.
+
+Top-level `audio` tracks use a timeline start, a linear volume from 0 to 1,
+and an optional source trim. Tracks mix additively; video-clip audio is
+ignored. Timed text remains ordinary text: `from` and `to` are absolute
+composition times, must be static time values, and the end must be later than
+the start. Video and audio sources must be local project-root-relative files.
+The CLI checks real paths remain inside the project root and reports missing
+files; standalone HTML and SVG cannot package source video/audio. PNG
+snapshots include a source-video frame when Chrome and FFmpeg are available.
+Use `linefx export --format webm|mp4` for a full edit. WebM/MP4 export needs
+Chrome/Chromium/Edge and FFmpeg; WebM audio uses Opus and MP4 audio uses AAC.
+
+```linefx
+canvas preset landscape
+frame rate 30
+duration 5s
+
+scene opening for 3s
+  clip shot from "media/shot.mp4" trim 1s to 4s
+  text caption "A clear first line." at bottom center size 32 color ivory from 500ms to 2500ms
+end
+
+scene endcard for 2s
+  text endTitle "LINEFX" at center size 72 color ivory weight 700
+end
+
+audio score from "media/score.wav" at 0s volume 0.3 trim 1s to 4s
+transition opening to endcard fade over 500ms
+```
+
+The sample requires local files at `media/shot.mp4` and `media/score.wav`;
+it can be parsed and checked without them, but exporting needs them.
+
+An explicit export list makes names available to relative `.lfx` imports:
+
+```linefx
 export { palette, drawMark }
 ```
 
-`import { palette, drawMark } from "./brand.motif"` imports only those
+`import { palette, drawMark } from "./brand.lfx"` imports only those
 explicitly exported names. Imports are relative to the importing file and
-must end in `.motif`. A project source loader resolves files; the CLI resolves
+must end in `.lfx`. Legacy `.motif` files and imports remain readable and
+produce the non-fatal `LINEFX-W001` deprecation warning; use `.lfx` for new
+files. A project source loader resolves files; the CLI resolves
 relative files beneath the current project root, while browsers receive an
 explicit virtual-file map. Remote URLs, root escapes, duplicate exports,
 missing exports, and import cycles are diagnostics. Standalone HTML embeds
@@ -242,7 +334,7 @@ locals, not caller or outer variables. Function return values may have any of
 the three value types.
 
 Arithmetic other than `+`, as well as coordinates, sizes, animation values,
-loop bounds, and other numeric inputs, requires numbers; Motif does not
+loop bounds, and other numeric inputs, requires numbers; LineFX does not
 coerce strings or booleans into numbers. `+` adds two numbers or concatenates
 if either operand is a string. Equality compares both type and value.
 Ordering compares two numbers numerically or two strings lexically; mixing
@@ -253,11 +345,11 @@ the source line and column and a suggested correction.
 
 ## Example programs
 
-Every example is also available as a `.motif` file in [`examples/`](examples/).
+Every example is also available as a `.lfx` file in [`examples/`](examples/).
 
 ### 1. Coral orbit
 
-```motif
+```linefx
 canvas 640 640
 background midnightblue
 circle sun at center size 180 color coral
@@ -267,7 +359,7 @@ animate moon x to 200 over 2s easing ease in out
 
 ### 2. Stacked rectangles
 
-```motif
+```linefx
 canvas 640 640
 background "#f3eee4"
 rect card at center width 280 height 360 color ivory stroke "#253247" 3
@@ -276,7 +368,7 @@ rect inset at 320 320 width 190 height 250 color coral opacity 0.8
 
 ### 3. Crossing lines
 
-```motif
+```linefx
 canvas 640 640
 background "#101820"
 line slash from 120 160 to 520 480 stroke coral 8
@@ -285,7 +377,7 @@ line backslash from 520 160 to 120 480 stroke ivory 3
 
 ### 4. Polygon flower
 
-```motif
+```linefx
 canvas 640 640
 background midnightblue
 polygon petal at 320 320 points 0 -140, 50 -30, 140 0, 50 30, 0 140, -50 30, -140 0, -50 -30 color coral
@@ -293,15 +385,15 @@ polygon petal at 320 320 points 0 -140, 50 -30, 140 0, 50 30, 0 140, -50 30, -14
 
 ### 5. Centered title
 
-```motif
+```linefx
 canvas 640 640
 background "#16232b"
-text title "MOTIF" at center size 64 color ivory
+text title "LINEFX" at center size 64 color ivory
 ```
 
 ### 6. Repeated dots
 
-```motif
+```linefx
 canvas 640 640
 background "#f3eee4"
 let x be 100
@@ -313,7 +405,7 @@ end
 
 ### 7. A numbered grid
 
-```motif
+```linefx
 canvas 640 640
 background "#101820"
 for row from 0 to 3
@@ -325,7 +417,7 @@ end
 
 ### 8. Conditional color
 
-```motif
+```linefx
 canvas 640 640
 let temperature be 0.7
 if temperature > 0.5
@@ -338,7 +430,7 @@ circle sun at center size 160 color ivory
 
 ### 9. A reusable function
 
-```motif
+```linefx
 canvas 640 640
 function doubled(value)
   return value * 2
@@ -349,7 +441,7 @@ circle button at center size diameter color coral
 
 ### 10. Seeded variation
 
-```motif
+```linefx
 canvas 640 640
 seed 42
 background "#101820"
@@ -360,7 +452,7 @@ end
 
 ### 11. A palette list
 
-```motif
+```linefx
 canvas 640 640
 let palette be [coral, ivory, gold]
 set palette at 1 to midnightblue
@@ -372,19 +464,19 @@ end
 
 ### 12. A reusable card record
 
-```motif
+```linefx
 canvas 640 640
-let card be { title: "MOTIF", tint: coral, sizes: [80, 120] }
+let card be { title: "LINEFX", tint: coral, sizes: [80, 120] }
 let title be card.title
 set card.tint to gold
 set card.sizes to [99, 120]
 circle badge at center size card.sizes at 0 color card.tint
-text label "MOTIF" at 320 430 size 28 color ivory
+text label "LINEFX" at 320 430 size 28 color ivory
 ```
 
 ### 13. Reusable components
 
-```motif
+```linefx
 canvas 640 640
 component badge(label, tint)
   circle back at center size label color tint
@@ -397,7 +489,7 @@ rotate second by 15
 
 ### 14. Time and frames
 
-```motif
+```linefx
 canvas 640 640
 frame rate 60
 circle moon at 320 320 size 40 color ivory
@@ -410,7 +502,7 @@ frame rate; omission defaults to 60 fps.
 
 ### 15. Mouse and keyboard input
 
-```motif
+```linefx
 canvas 640 640
 circle cursor at mouse x mouse y size 24 color coral
 if key "Space" is down
@@ -427,7 +519,7 @@ register listeners or read arbitrary window state.
 
 ### 16. Named gradients
 
-```motif
+```linefx
 canvas 640 640
 gradient sunset linear from 0 0 to 1 1 stop 0 coral stop 1 gold end
 gradient glow radial at 0.5 0.5 radius 0.5 stop 0 ivory stop 1 coral end
@@ -446,7 +538,7 @@ from 0 to 1. Invalid offsets and stop colors produce diagnostics.
 
 ### 17. Local raster images
 
-```motif
+```linefx
 canvas 640 640
 background "#101820"
 image poster "assets/poster.webp" at center width 480 height 640
@@ -459,3 +551,76 @@ CLI resolves relative files beneath the project root; standalone HTML embeds
 validated data URLs. Remote URLs, paths escaping the project root, SVG, and
 unsupported formats are rejected. The requested width and height are bounds;
 the raster aspect ratio is preserved while fitting inside them.
+
+### 18. Poster layout and font weight
+
+```linefx
+canvas preset square
+background "#101820"
+layout safe at 88 88 width 904 height 904
+text title "MAKE IT MOVE" in safe at center size 76 color ivory font "sans" weight 700
+text note "A study in shape, color, and time." in safe at 452 850 size 25 color "#c5d0d0"
+```
+
+Canvas presets are fixed pixels: `square` is 1080×1080, `portrait` is
+1080×1350, `story` is 1080×1920, and `landscape` is 1920×1080. A layout
+declares a named, non-rendering coordinate region with a positive width and
+height. Shapes opt in with `in name`; numeric positions and edge/center
+anchors are relative to the region's top-left and size, while shape dimensions
+remain canvas pixels. Layouts are top-level and must appear before shapes.
+
+Text optionally accepts `font "family"` and `weight number` style clauses.
+Weight defaults to 400 and must be a static number from 100 to 900 in
+increments of 100. Built-in `sans`, `serif`, and `mono` families need no
+registration. To use a custom local font, declare its family and weight before
+referencing it:
+
+```linefx
+canvas 640 640
+font "Brand Sans" weight 400 from "fonts/brand-regular.woff2"
+font "Brand Sans" weight 700 from "fonts/brand-bold.woff2"
+text heading "A clear headline" at center size 48 font "Brand Sans" weight 700
+```
+
+Only local WOFF2, TTF, and OTF files are supported; each file and the total
+font set have the same limits as raster assets. Font data is validated and
+embedded in standalone HTML and SVG outputs. The browser playground accepts
+local font files through **Load assets**.
+
+### 19. Animated poster
+
+```linefx
+canvas preset story
+background "#101820"
+layout safe at 72 112 width 936 height 1696
+circle halo in safe at center size 600 color "#203640" opacity 0.7
+polygon diamond in safe at center points 0 -86, 62 0, 0 86, -62 0 color coral
+text title "A LITTLE MORE" in safe at 468 1510 size 66 color ivory font "sans" weight 700
+animate diamond rotation to 360 over 12s easing linear
+loop forever
+  animate halo opacity to 0.3 over 4s easing ease in out
+  animate halo opacity to 0.8 over 4s easing ease in out
+end
+```
+
+The source is also available as [`examples/32-animated-poster.lfx`](examples/32-animated-poster.lfx).
+`linefx export file.lfx --format webm --duration 12s` creates an opaque clip;
+`--duration` is required when the program contains `loop forever`.
+
+### 20. Transparent video element
+
+```linefx
+canvas preset landscape
+layout lowerThird at 96 760 width 1500 height 220
+rect plate in lowerThird at left width 1100 height 150 color "#101820" opacity 0.82
+text speaker "SPEAKER NAME" in lowerThird at 110 74 size 42 color ivory font "sans" weight 700
+animate speaker opacity to 0 over 500ms delay 4s easing ease in
+```
+
+Do not add a `background` statement when the canvas itself should be
+transparent. Export alpha-preserving output with
+`linefx export lower-third.lfx --format webm --transparent` or use
+`--format png --transparent` for a still. WebM alpha requires ffmpeg with
+`libvpx-vp9`; MP4 has no alpha support. An explicit language `background`
+remains opaque even when the page backing is transparent. The example project
+is [`examples/33-transparent-overlay.lfx`](examples/33-transparent-overlay.lfx).

@@ -19,7 +19,7 @@ function escapeJson(value) {
     })[character]);
 }
 export function generateProgram(ir) {
-    const prefix = "const __motifProgram = ";
+    const prefix = "const __linefxProgram = ";
     let code = prefix;
     let generatedLine = 0;
     let generatedColumn = prefix.length;

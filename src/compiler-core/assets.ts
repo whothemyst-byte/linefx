@@ -1,4 +1,5 @@
 export type AssetMap = Record<string, string>;
+export type FontMap = Record<string, string>;
 
 export const MAX_ASSET_BYTES = 10 * 1024 * 1024;
 export const MAX_TOTAL_ASSET_BYTES = 25 * 1024 * 1024;
@@ -7,6 +8,12 @@ export interface ValidatedAsset {
   dataUrl: string;
   bytes: number;
   mime: "image/png" | "image/jpeg" | "image/webp";
+}
+
+export interface ValidatedFont {
+  dataUrl: string;
+  bytes: number;
+  mime: "font/woff2" | "font/ttf" | "font/otf";
 }
 
 const decodeBase64 = (value: string): Uint8Array | undefined => {
@@ -45,6 +52,20 @@ export function validateAssetDataUrl(dataUrl: string): ValidatedAsset | undefine
   const mime = match[1]!.toLowerCase() as ValidatedAsset["mime"];
   const valid = mime === "image/png" ? hasPngSignature(bytes)
     : mime === "image/jpeg" ? hasJpegSignature(bytes) : hasWebpSignature(bytes);
+  return valid ? { dataUrl, bytes: bytes.length, mime } : undefined;
+}
+
+export function validateFontDataUrl(dataUrl: string): ValidatedFont | undefined {
+  const match = /^data:(font\/(?:woff2|ttf|otf));base64,(.+)$/i.exec(dataUrl);
+  if (!match) return undefined;
+  const bytes = decodeBase64(match[2]!);
+  if (!bytes) return undefined;
+  const mime = match[1]!.toLowerCase() as ValidatedFont["mime"];
+  const signature = String.fromCharCode(...bytes.slice(0, 4));
+  const trueTypeSignature = signature === "\u0000\u0001\u0000\u0000" || signature === "true";
+  const valid = mime === "font/woff2" ? signature === "wOF2"
+    : mime === "font/ttf" ? trueTypeSignature
+      : signature === "OTTO" || trueTypeSignature;
   return valid ? { dataUrl, bytes: bytes.length, mime } : undefined;
 }
 

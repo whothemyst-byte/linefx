@@ -12,15 +12,15 @@ function serverPath(context) {
   const bundled = path.join(context.extensionPath, "server", "dist-cli", "tools", "lsp.js");
   if (local) return local;
   if (fs.existsSync(bundled)) return bundled;
-  throw new Error("Motif LSP server not found. Build the Motif project or reinstall the extension.");
+  throw new Error("LineFX LSP server not found. Build the LineFX project or reinstall the extension.");
 }
 
 function activate(context) {
-  const output = vscode.window.createOutputChannel("Motif Language Server");
+  const output = vscode.window.createOutputChannel("LineFX Language Server");
   const child = spawn(process.execPath, [serverPath(context)], {
     stdio: ["pipe", "pipe", "pipe"],
   });
-  const diagnostics = vscode.languages.createDiagnosticCollection("motif");
+  const diagnostics = vscode.languages.createDiagnosticCollection("linefx");
   const pending = new Map();
   let nextId = 1;
   let buffer = Buffer.alloc(0);
@@ -63,7 +63,7 @@ function activate(context) {
             new vscode.Range(item.range.start.line, item.range.start.character,
               item.range.end.line, item.range.end.character),
             item.message,
-            vscode.DiagnosticSeverity.Error,
+            item.severity === 2 ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Error,
           ));
         diagnostics.set(uri, items);
       }
@@ -71,7 +71,7 @@ function activate(context) {
   });
   child.stderr.on("data", (chunk) => output.append(chunk.toString()));
   child.on("error", (error) => output.appendLine(error.message));
-  child.on("exit", (code) => output.appendLine(`Motif LSP exited with code ${code}`));
+  child.on("exit", (code) => output.appendLine(`LineFX LSP exited with code ${code}`));
 
   const ready = request("initialize", {
     processId: process.pid,
@@ -84,12 +84,12 @@ function activate(context) {
   }).then(() => notify("initialized", {}));
 
   const open = async (document) => {
-    if (document.languageId !== "motif") return;
+    if (document.languageId !== "linefx") return;
     await ready;
     notify("textDocument/didOpen", {
       textDocument: {
         uri: document.uri.toString(),
-        languageId: "motif",
+        languageId: "linefx",
         version: document.version,
         text: document.getText(),
       },
@@ -98,7 +98,7 @@ function activate(context) {
   context.subscriptions.push(
     vscode.workspace.onDidOpenTextDocument(open),
     vscode.workspace.onDidChangeTextDocument(async (event) => {
-      if (event.document.languageId !== "motif") return;
+      if (event.document.languageId !== "linefx") return;
       await ready;
       notify("textDocument/didChange", {
         textDocument: { uri: event.document.uri.toString(), version: event.document.version },
@@ -106,12 +106,12 @@ function activate(context) {
       });
     }),
     vscode.workspace.onDidCloseTextDocument(async (document) => {
-      if (document.languageId === "motif")
+      if (document.languageId === "linefx")
         await ready;
-      if (document.languageId === "motif")
+      if (document.languageId === "linefx")
         notify("textDocument/didClose", { textDocument: { uri: document.uri.toString() } });
     }),
-    vscode.languages.registerHoverProvider("motif", {
+    vscode.languages.registerHoverProvider("linefx", {
       provideHover: async (document, position) => {
         await ready;
         const result = await request("textDocument/hover", {
@@ -122,7 +122,7 @@ function activate(context) {
         return new vscode.Hover(result.contents.value);
       },
     }),
-    vscode.languages.registerCompletionItemProvider("motif", {
+    vscode.languages.registerCompletionItemProvider("linefx", {
       provideCompletionItems: async (document, position) => {
         await ready;
         const result = await request("textDocument/completion", {
@@ -139,7 +139,7 @@ function activate(context) {
         });
       },
     }, " "),
-    vscode.languages.registerDocumentSymbolProvider("motif", {
+    vscode.languages.registerDocumentSymbolProvider("linefx", {
       provideDocumentSymbols: async (document) => {
         await ready;
         const result = await request("textDocument/documentSymbol", {
@@ -155,7 +155,7 @@ function activate(context) {
         });
       },
     }),
-    vscode.languages.registerDocumentSemanticTokensProvider("motif", {
+    vscode.languages.registerDocumentSemanticTokensProvider("linefx", {
       provideDocumentSemanticTokens: async (document) => {
         await ready;
         const result = await request("textDocument/semanticTokens/full", {
@@ -165,7 +165,7 @@ function activate(context) {
       },
     }, new vscode.SemanticTokensLegend(
       ["keyword", "builtin", "number", "color", "string", "comment"], [])),
-    vscode.languages.registerDocumentFormattingEditProvider("motif", {
+    vscode.languages.registerDocumentFormattingEditProvider("linefx", {
       provideDocumentFormattingEdits: async (document) => {
         await ready;
         const result = await request("textDocument/formatting", {

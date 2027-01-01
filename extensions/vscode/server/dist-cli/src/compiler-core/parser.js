@@ -1,4 +1,4 @@
-import { diagnosticCodes, MotifError } from "./errors.js";
+import { diagnosticCodes, LineFXError } from "./errors.js";
 import { lex } from "./lexer.js";
 const binaryPrecedence = {
     or: 1,
@@ -50,7 +50,7 @@ export class Parser {
                 }
             }
             catch (error) {
-                if (!this.recovering || !(error instanceof MotifError))
+                if (!this.recovering || !(error instanceof LineFXError))
                     throw error;
                 this.diagnostics.push({
                     code: error.code,
@@ -145,7 +145,7 @@ export class Parser {
             case "export":
                 return this.parseExport(start);
             default:
-                this.fail(start, `I don't recognize "${String(start.value)}" as a statement.`, "Start with a Motif keyword such as circle, canvas, let, or animate.");
+                this.fail(start, `I don't recognize "${String(start.value)}" as a statement.`, "Start with a LineFX keyword such as circle, canvas, let, or animate.");
         }
     }
     parseCircle(start) {
@@ -493,7 +493,7 @@ export class Parser {
         }
         this.requireValue("}");
         this.requireWord("from");
-        const source = this.consumeKind("string", "Expected a relative .motif file path.", 'Write from "./brand.motif".');
+        const source = this.consumeKind("string", "Expected a relative .lfx file path.", 'Write from "./brand.lfx".');
         return { kind: "import", ...this.location(start), names, source: source.value };
     }
     parseExport(start) {
@@ -756,7 +756,7 @@ export class Parser {
         return { line: token.line, column: token.column };
     }
     fail(token, message, suggestion) {
-        throw new MotifError(message, token.line, token.column, suggestion, diagnosticCodes.parseSyntax);
+        throw new LineFXError(message, token.line, token.column, suggestion, diagnosticCodes.parseSyntax);
     }
 }
 export function parse(source) {

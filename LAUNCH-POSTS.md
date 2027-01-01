@@ -1,4 +1,4 @@
-# Motif launch posts
+# LineFX launch posts
 
 These drafts are for after the 1.0 gate and separate publication approval.
 Do not post while the package is private or the public repository path is
@@ -6,8 +6,8 @@ not approved.
 
 ## X / Twitter
 
-Motif is a readable programming language for motion graphics and generative
-design. Write `.motif` code, see it on a canvas, animate with timeline
+LineFX is a readable programming language for motion graphics and generative
+design. Write `.lfx` code, see it on a canvas, animate with timeline
 statements, and export standalone HTML/PNG/WebM. Try the playground, follow
 the 10-minute tutorial, and report bugs through the public issue path.
 
@@ -20,8 +20,8 @@ Prepare to replace placeholders:
 
 ## LinkedIn
 
-We are preparing Motif, a small readable language for motion graphics and
-generative design. Motif combines a browser playground, a CLI check/build
+We are preparing LineFX, a small readable language for motion graphics and
+generative design. LineFX combines a browser playground, a CLI check/build
 workflow, timeline animation, 30 examples, standalone HTML output, and
 browser PNG/WebM export. The project also includes formatter, dev server,
 LSP/VS Code tooling, a documentation website, cross-platform CI, and
@@ -37,9 +37,9 @@ and release URLs before posting.
 
 ## Reddit
 
-**Title:** Motif: readable code for motion graphics and generative design
+**Title:** LineFX: readable code for motion graphics and generative design
 
-Motif is a small language for canvas motion graphics. A `.motif` program
+LineFX is a small language for canvas motion graphics. A `.lfx` program
 defines a canvas, shapes, variables/functions, timeline animations,
 gradients, images, paths, and input. The browser playground updates live,
 has 30 numbered examples, and shares source through a URL hash without a
@@ -56,9 +56,9 @@ separate publication approval.
 
 ## Hacker News
 
-**Title:** Motif: a readable language for motion graphics and generative design
+**Title:** LineFX: a readable language for motion graphics and generative design
 
-Motif is a browser-first language and toolchain for canvas motion graphics.
+LineFX is a browser-first language and toolchain for canvas motion graphics.
 It has a live playground, 30 examples, timeline animation, standalone HTML
 builds, browser PNG/WebM export, CLI check/build, formatter, dev server,
 LSP/VS Code support, and a static documentation website.

@@ -1,4 +1,4 @@
-# Motif project workflow
+# LineFX project workflow
 
 ## Phase completion reports
 

@@ -32,7 +32,7 @@ describe("compiler and frame throughput budgets", () => {
     const samples: number[] = [];
     for (let run = 0; run < 5; run++) {
       const start = performance.now();
-      const result = compileSource(source, "benchmark.motif");
+      const result = compileSource(source, "benchmark.lfx");
       samples.push(performance.now() - start);
       expect(result.ok).toBe(true);
     }
@@ -42,7 +42,7 @@ describe("compiler and frame throughput budgets", () => {
   });
 
   it("renders a 500-shape frame under the 30fps budget", () => {
-    const result = compileSource(source, "benchmark.motif");
+    const result = compileSource(source, "benchmark.lfx");
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     const canvas = benchmarkCanvas();

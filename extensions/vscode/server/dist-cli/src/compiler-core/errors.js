@@ -1,84 +1,108 @@
 export const diagnosticCodes = {
-    lexNumberRange: "MOTIF-L001",
-    lexSuffix: "MOTIF-L002",
-    lexColor: "MOTIF-L003",
-    lexEscape: "MOTIF-L004",
-    lexString: "MOTIF-L005",
-    lexOperator: "MOTIF-L006",
-    lexCharacter: "MOTIF-L007",
-    parseSyntax: "MOTIF-P001",
-    duplicateFunction: "MOTIF-S001",
-    duplicateShape: "MOTIF-S002",
-    duplicateGroup: "MOTIF-S003",
-    missingCanvas: "MOTIF-S004",
-    multipleCanvases: "MOTIF-S005",
-    canvasOrder: "MOTIF-S006",
-    invalidQuotedColor: "MOTIF-S007",
-    unknownColor: "MOTIF-S008",
-    unknownVariable: "MOTIF-S009",
-    unknownFunction: "MOTIF-S010",
-    builtinArity: "MOTIF-S011",
-    functionArity: "MOTIF-S012",
-    duplicateVariable: "MOTIF-S013",
-    undeclaredAssignment: "MOTIF-S014",
-    unknownShape: "MOTIF-S015",
-    invalidValue: "MOTIF-S016",
-    duplicateParameter: "MOTIF-S017",
-    returnOutsideFunction: "MOTIF-S018",
-    duplicateComponent: "MOTIF-S019",
-    duplicatePlacement: "MOTIF-S020",
-    invalidComponentBody: "MOTIF-S021",
-    unknownComponent: "MOTIF-S022",
-    componentArity: "MOTIF-S023",
-    duplicateExport: "MOTIF-S024",
-    importCycle: "MOTIF-S025",
-    missingExport: "MOTIF-S026",
-    remoteImport: "MOTIF-S027",
-    importEscape: "MOTIF-S028",
-    missingImport: "MOTIF-S029",
-    frameRateOrder: "MOTIF-S030",
-    multipleFrameRates: "MOTIF-S031",
-    invalidFrameRate: "MOTIF-S032",
-    readOnlyTimeFrame: "MOTIF-S033",
-    duplicateGradient: "MOTIF-S034",
-    unknownGradient: "MOTIF-S035",
-    invalidGradientOffset: "MOTIF-S036",
-    invalidGradientColor: "MOTIF-S037",
-    invalidGradientCoordinate: "MOTIF-S038",
-    remoteAsset: "MOTIF-S039",
-    assetEscape: "MOTIF-S040",
-    unsupportedAsset: "MOTIF-S041",
-    assetTooLarge: "MOTIF-S042",
-    assetTotalTooLarge: "MOTIF-S043",
-    missingAsset: "MOTIF-S044",
-    runtimeInstructionBudget: "MOTIF-R001",
-    runtimeNumberType: "MOTIF-R002",
-    runtimeNonFinite: "MOTIF-R003",
-    runtimeDivisionByZero: "MOTIF-R004",
-    runtimeRecursionLimit: "MOTIF-R005",
-    runtimeMissingCanvas: "MOTIF-R006",
-    runtimeCanvasDimensions: "MOTIF-R007",
-    runtimeCanvasContext: "MOTIF-R008",
-    runtimeMissingAnimationTarget: "MOTIF-R009",
-    runtimeInvalidAnimationProperty: "MOTIF-R010",
-    runtimeLoopLimit: "MOTIF-R011",
-    runtimeListTarget: "MOTIF-R012",
-    runtimeListIndex: "MOTIF-R013",
-    runtimeDataBudget: "MOTIF-R014",
-    runtimeMissingField: "MOTIF-R015",
-    runtimeRecordTarget: "MOTIF-R016",
-    runtimeInvalidGradientOffset: "MOTIF-R017",
-    runtimeInvalidGradientColor: "MOTIF-R018",
-    runtimeInvalidGradientCoordinate: "MOTIF-R019",
-    runtimeMissingAsset: "MOTIF-R020",
-    runtimeBuiltinRange: "MOTIF-R021",
-    runtimeInvalidColor: "MOTIF-R022",
+    lexNumberRange: "LINEFX-L001",
+    lexSuffix: "LINEFX-L002",
+    lexColor: "LINEFX-L003",
+    lexEscape: "LINEFX-L004",
+    lexString: "LINEFX-L005",
+    lexOperator: "LINEFX-L006",
+    lexCharacter: "LINEFX-L007",
+    parseSyntax: "LINEFX-P001",
+    duplicateFunction: "LINEFX-S001",
+    duplicateShape: "LINEFX-S002",
+    duplicateGroup: "LINEFX-S003",
+    missingCanvas: "LINEFX-S004",
+    multipleCanvases: "LINEFX-S005",
+    canvasOrder: "LINEFX-S006",
+    invalidQuotedColor: "LINEFX-S007",
+    unknownColor: "LINEFX-S008",
+    unknownVariable: "LINEFX-S009",
+    unknownFunction: "LINEFX-S010",
+    builtinArity: "LINEFX-S011",
+    functionArity: "LINEFX-S012",
+    duplicateVariable: "LINEFX-S013",
+    undeclaredAssignment: "LINEFX-S014",
+    unknownShape: "LINEFX-S015",
+    invalidValue: "LINEFX-S016",
+    duplicateParameter: "LINEFX-S017",
+    returnOutsideFunction: "LINEFX-S018",
+    duplicateComponent: "LINEFX-S019",
+    duplicatePlacement: "LINEFX-S020",
+    invalidComponentBody: "LINEFX-S021",
+    unknownComponent: "LINEFX-S022",
+    componentArity: "LINEFX-S023",
+    duplicateExport: "LINEFX-S024",
+    importCycle: "LINEFX-S025",
+    missingExport: "LINEFX-S026",
+    remoteImport: "LINEFX-S027",
+    importEscape: "LINEFX-S028",
+    missingImport: "LINEFX-S029",
+    frameRateOrder: "LINEFX-S030",
+    multipleFrameRates: "LINEFX-S031",
+    invalidFrameRate: "LINEFX-S032",
+    readOnlyTimeFrame: "LINEFX-S033",
+    duplicateGradient: "LINEFX-S034",
+    unknownGradient: "LINEFX-S035",
+    invalidGradientOffset: "LINEFX-S036",
+    invalidGradientColor: "LINEFX-S037",
+    invalidGradientCoordinate: "LINEFX-S038",
+    remoteAsset: "LINEFX-S039",
+    assetEscape: "LINEFX-S040",
+    unsupportedAsset: "LINEFX-S041",
+    assetTooLarge: "LINEFX-S042",
+    assetTotalTooLarge: "LINEFX-S043",
+    missingAsset: "LINEFX-S044",
+    runtimeInstructionBudget: "LINEFX-R001",
+    runtimeNumberType: "LINEFX-R002",
+    runtimeNonFinite: "LINEFX-R003",
+    runtimeDivisionByZero: "LINEFX-R004",
+    runtimeRecursionLimit: "LINEFX-R005",
+    runtimeMissingCanvas: "LINEFX-R006",
+    runtimeCanvasDimensions: "LINEFX-R007",
+    runtimeCanvasContext: "LINEFX-R008",
+    runtimeMissingAnimationTarget: "LINEFX-R009",
+    runtimeInvalidAnimationProperty: "LINEFX-R010",
+    runtimeLoopLimit: "LINEFX-R011",
+    runtimeListTarget: "LINEFX-R012",
+    runtimeListIndex: "LINEFX-R013",
+    runtimeDataBudget: "LINEFX-R014",
+    runtimeMissingField: "LINEFX-R015",
+    runtimeRecordTarget: "LINEFX-R016",
+    runtimeInvalidGradientOffset: "LINEFX-R017",
+    runtimeInvalidGradientColor: "LINEFX-R018",
+    runtimeInvalidGradientCoordinate: "LINEFX-R019",
+    runtimeMissingAsset: "LINEFX-R020",
+    runtimeBuiltinRange: "LINEFX-R021",
+    runtimeInvalidColor: "LINEFX-R022",
+    deprecatedExtension: "LINEFX-W001",
 };
-export function isDiagnosticCode(value) {
-    return typeof value === "string" &&
-        Object.values(diagnosticCodes).some((code) => code === value);
+const knownDiagnosticCodes = new Set(Object.values(diagnosticCodes));
+for (const code of Object.values(diagnosticCodes)) {
+    if (code !== diagnosticCodes.deprecatedExtension) {
+        knownDiagnosticCodes.add(code.replace(/^LINEFX-/, "MOTIF-"));
+    }
 }
-export class MotifError extends Error {
+export function isDiagnosticCode(value) {
+    return typeof value === "string" && knownDiagnosticCodes.has(value);
+}
+export function legacyDiagnosticCode(code) {
+    if (!code.startsWith("LINEFX-") || code === diagnosticCodes.deprecatedExtension)
+        return undefined;
+    return code.replace(/^LINEFX-/, "MOTIF-");
+}
+export function legacyExtensionWarning(sourceName) {
+    if (!/\.motif$/i.test(sourceName))
+        return undefined;
+    return {
+        code: diagnosticCodes.deprecatedExtension,
+        line: 1,
+        column: 1,
+        message: `The .motif extension is deprecated for "${sourceName}".`,
+        suggestion: `Rename this file to .lfx and update imports that reference it.`,
+        severity: "warning",
+        sourceName,
+    };
+}
+export class LineFXError extends Error {
     line;
     column;
     suggestion;
@@ -91,13 +115,17 @@ export class MotifError extends Error {
         this.suggestion = suggestion;
         this.code = code;
         this.diagnostics = diagnostics;
-        this.name = "MotifError";
+        this.name = "LineFXError";
+    }
+    get legacyCode() {
+        return legacyDiagnosticCode(this.code);
     }
 }
+export { LineFXError as MotifError };
 export function errorFromDiagnostics(diagnostics) {
     const first = diagnostics[0];
     if (!first) {
-        return new MotifError("Motif could not compile this program.", 1, 1, "Review the source and try again.");
+        return new LineFXError("LineFX could not compile this program.", 1, 1, "Review the source and try again.");
     }
-    return new MotifError(first.message, first.line, first.column, first.suggestion, first.code, diagnostics);
+    return new LineFXError(first.message, first.line, first.column, first.suggestion, first.code, diagnostics);
 }

@@ -5,9 +5,35 @@ on:
 
 permissions:
   contents: read
+  id-token: write
+  attestations: write
 
 jobs:
+  validate-tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require a signed version tag
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" != "tag" || ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Dispatch this workflow from a signed vMAJOR.MINOR.PATCH tag."
+            exit 1
+          fi
+          if [[ "$(git cat-file -t "$GITHUB_REF_NAME")" != "tag" ]]; then
+            echo "::error::The version tag must be annotated and signed."
+            exit 1
+          fi
+          git cat-file tag "$GITHUB_REF_NAME" > "$RUNNER_TEMP/version-tag"
+          if ! grep -Eq '^-----BEGIN (PGP|SSH) SIGNATURE-----$' "$RUNNER_TEMP/version-tag"; then
+            echo "::error::The version tag has no PGP or SSH signature."
+            exit 1
+          fi
+
   artifacts:
+    needs: validate-tag
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
@@ -19,12 +45,20 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run licenses
       - run: npm test
       - run: npm run build
       - run: npm run build:website
+      - run: npm run package-smoke
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/**
+            dist-cli/**
+            dist-website/**
       - uses: actions/upload-artifact@v4
         with:
-          name: motif-${{ matrix.os }}
+          name: linefx-${{ matrix.os }}
           path: |
             dist/
             dist-cli/

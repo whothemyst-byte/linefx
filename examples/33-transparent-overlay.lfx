@@ -1,0 +1,10 @@
+canvas preset landscape
+layout lowerThird at 96 760 width 1500 height 220
+
+rect plate in lowerThird at left width 1100 height 150 color "#101820" opacity 0.82
+circle accent in lowerThird at left size 18 color coral
+text speaker "SPEAKER NAME" in lowerThird at 110 74 size 42 color ivory font "sans" weight 700
+text role "Designing with motion" in lowerThird at 110 132 size 26 color "#d2dce0" font "sans" weight 400
+animate plate opacity to 0 over 500ms delay 4s easing ease in
+animate speaker opacity to 0 over 500ms delay 4s easing ease in
+animate role opacity to 0 over 500ms delay 4s easing ease in

@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest a Motif enhancement
+about: Suggest a LineFX enhancement
 title: "[Feature]: "
 labels: enhancement
 assignees: ""

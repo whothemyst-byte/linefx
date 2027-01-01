@@ -1,4 +1,4 @@
-export const AUTOSAVE_KEY = "motif.playground.autosave.v1";
+export const AUTOSAVE_KEY = "linefx.playground.autosave.v1";
 export const MAX_SHARE_URL_LENGTH = 8000;
 const GZIP_VERSION_PREFIX = "gz1.";
 

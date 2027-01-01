@@ -37,7 +37,7 @@ function escapeJson(value: string): string {
 }
 
 export function generateProgram(ir: IRProgram): GeneratedProgram {
-  const prefix = "const __motifProgram = ";
+  const prefix = "const __linefxProgram = ";
   let code = prefix;
   let generatedLine = 0;
   let generatedColumn = prefix.length;

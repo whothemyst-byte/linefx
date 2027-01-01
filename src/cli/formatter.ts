@@ -2,7 +2,7 @@ import { lexRecovering } from "../compiler-core/lexer.js";
 
 const blockOpeners = new Set([
   "if", "for", "repeat", "function", "component", "group",
-  "sequence", "parallel", "loop", "gradient", "path",
+  "sequence", "parallel", "loop", "gradient", "path", "scene",
 ]);
 
 const splitComment = (line: string): { code: string; comment: string } => {
@@ -75,7 +75,7 @@ const reflow = (code: string, indent: string, comment: string): string[] => {
   return output;
 };
 
-export function formatMotif(source: string): string {
+export function formatLineFX(source: string): string {
   const physical = source.replace(/\r\n?/g, "\n").split("\n");
   const inputLines: string[] = [];
   for (let index = 0; index < physical.length; index++) {
@@ -131,3 +131,5 @@ export function formatMotif(source: string): string {
 
   return `${output.join("\n")}\n`;
 }
+
+export const formatMotif = formatLineFX;

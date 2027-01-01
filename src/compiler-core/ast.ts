@@ -9,8 +9,15 @@ export interface Program {
 
 export type Statement =
   | CanvasStatement
+  | LayoutStatement
+  | FontStatement
   | GradientStatement
   | FrameRateStatement
+  | DurationStatement
+  | SceneStatement
+  | ClipStatement
+  | AudioStatement
+  | TransitionStatement
   | BackgroundStatement
   | SeedStatement
   | LetStatement
@@ -50,6 +57,21 @@ export interface CanvasStatement extends BaseStatement {
   height: Expression;
 }
 
+export interface LayoutStatement extends BaseStatement {
+  kind: "layout";
+  name: string;
+  position: ShapePosition;
+  width: Expression;
+  height: Expression;
+}
+
+export interface FontStatement extends BaseStatement {
+  kind: "font";
+  family: string;
+  weight: number;
+  source: string;
+}
+
 export interface GradientStop extends Location {
   offset: Expression;
   color: Expression;
@@ -69,6 +91,44 @@ export interface GradientStatement extends BaseStatement {
 export interface FrameRateStatement extends BaseStatement {
   kind: "frameRate";
   value: Expression;
+}
+
+export interface DurationStatement extends BaseStatement {
+  kind: "duration";
+  value: Expression;
+}
+
+export interface SceneStatement extends BaseStatement {
+  kind: "scene";
+  name: string;
+  duration: Expression;
+  body: Statement[];
+}
+
+export interface ClipStatement extends BaseStatement {
+  kind: "clip";
+  name: string;
+  source: string;
+  trimStart: Expression;
+  trimEnd: Expression;
+}
+
+export interface AudioStatement extends BaseStatement {
+  kind: "audio";
+  name: string;
+  source: string;
+  at: Expression;
+  volume: Expression;
+  trimStart?: Expression;
+  trimEnd?: Expression;
+}
+
+export interface TransitionStatement extends BaseStatement {
+  kind: "transition";
+  from: string;
+  to: string;
+  type: "fade";
+  duration: Expression;
 }
 
 export interface BackgroundStatement extends BaseStatement {
@@ -132,10 +192,13 @@ export interface ShapeStyle {
   strokeColor?: Expression;
   strokeWidth?: Expression;
   opacity?: Expression;
+  fontFamily?: string;
+  fontWeight?: Expression;
 }
 
 interface BaseShapeStatement extends BaseStatement {
   name: string;
+  layout?: string;
   position: ShapePosition;
   style: ShapeStyle;
 }
@@ -154,6 +217,7 @@ export interface RectStatement extends BaseShapeStatement {
 export interface LineStatement extends BaseStatement {
   kind: "line";
   name: string;
+  layout?: string;
   from: ShapePosition;
   to: ShapePosition;
   style: ShapeStyle;
@@ -179,11 +243,14 @@ export interface TextStatement extends BaseShapeStatement {
   kind: "text";
   text: string;
   size: Expression;
+  from?: Expression;
+  to?: Expression;
 }
 
 export interface ImageStatement extends BaseStatement {
   kind: "image";
   name: string;
+  layout?: string;
   source: string;
   position: ShapePosition;
   width: Expression;

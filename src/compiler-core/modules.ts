@@ -1,5 +1,5 @@
 import type { Expression, Program, Statement } from "./ast.js";
-import { diagnosticCodes, MotifError } from "./errors.js";
+import { diagnosticCodes, LineFXError } from "./errors.js";
 import { parse } from "./parser.js";
 
 export type ProjectLoader = (sourceName: string) => string | undefined;
@@ -17,16 +17,16 @@ const normalize = (value: string): string =>
 
 const resolveSpecifier = (from: string, specifier: string): string => {
   if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(specifier) || specifier.startsWith("//")) {
-    throw new MotifError("Remote module URLs aren't supported.", 1, 1,
-      "Use a relative .motif path inside the project.", diagnosticCodes.remoteImport);
+    throw new LineFXError("Remote module URLs aren't supported.", 1, 1,
+      "Use a relative .lfx or .motif path inside the project.", diagnosticCodes.remoteImport);
   }
   if (!specifier.startsWith("./") && !specifier.startsWith("../")) {
-    throw new MotifError(`"${specifier}" isn't a relative module path.`, 1, 1,
-      'Use a path such as "./brand.motif".', diagnosticCodes.importEscape);
+    throw new LineFXError(`"${specifier}" isn't a relative module path.`, 1, 1,
+      'Use a path such as "./brand.lfx".', diagnosticCodes.importEscape);
   }
-  if (!specifier.endsWith(".motif")) {
-    throw new MotifError(`"${specifier}" isn't a .motif module.`, 1, 1,
-      "Use a relative path ending in .motif.", diagnosticCodes.importEscape);
+  if (!/\.(?:lfx|motif)$/i.test(specifier)) {
+    throw new LineFXError(`"${specifier}" isn't a LineFX module.`, 1, 1,
+      "Use a relative path ending in .lfx or .motif.", diagnosticCodes.importEscape);
   }
   const fromParts = normalize(from).split("/");
   fromParts.pop();
@@ -35,7 +35,7 @@ const resolveSpecifier = (from: string, specifier: string): string => {
     if (part === "." || part === "") continue;
     if (part === "..") {
       if (fromParts.length === 0) {
-        throw new MotifError("This import escapes the project root.", 1, 1,
+        throw new LineFXError("This import escapes the project root.", 1, 1,
           "Keep module paths beneath the project root.", diagnosticCodes.importEscape);
       }
       fromParts.pop();
@@ -52,6 +52,7 @@ const gatherNames = (statements: Statement[]): Set<string> => {
     if (statement.kind === "let" || statement.kind === "for" ||
         statement.kind === "function" || statement.kind === "component" ||
         statement.kind === "group" || statement.kind === "place" || statement.kind === "gradient" ||
+        statement.kind === "scene" || statement.kind === "clip" || statement.kind === "audio" ||
         ["circle", "rect", "line", "polygon", "text", "image"].includes(statement.kind)) {
       if ("name" in statement && typeof statement.name === "string") names.add(statement.name);
     }
@@ -102,7 +103,8 @@ const namespaceProgram = (
       return transformExpression(value as Expression);
     }
     if (allowStatement && typeof record.kind === "string" && [
-      "canvas", "gradient", "background", "seed", "let", "set", "setIndex", "setField", "add",
+      "canvas", "gradient", "duration", "scene", "clip", "audio", "transition",
+      "background", "seed", "let", "set", "setIndex", "setField", "add",
       "circle", "rect", "line", "polygon", "text", "image", "move", "rotate", "scale", "animate",
       "sequence", "parallel", "loop", "group", "if", "repeat", "for", "function", "call",
       "return", "component", "place", "import", "export",
@@ -122,6 +124,10 @@ const namespaceProgram = (
       clone.parameters = clone.parameters.map((name) => `${prefix}${name}`);
     }
     if (clone.kind === "place") clone.component = mapName(clone.component);
+    if (clone.kind === "transition") {
+      clone.from = mapName(clone.from);
+      clone.to = mapName(clone.to);
+    }
     if ("body" in clone && Array.isArray(clone.body)) {
       clone.body = clone.body.map(transformStatement);
     }
@@ -139,16 +145,18 @@ export function linkProject(
   source: string,
   sourceName: string,
   loadSource: ProjectLoader,
-): { program: Program; sourceText: string } {
+): { program: Program; sourceText: string; deprecatedSources: string[] } {
   const entryPath = normalize(sourceName);
   const modules = new Map<string, ModuleInfo>();
   const stack: string[] = [];
+  const deprecatedSources = new Set<string>();
   const visit = (path: string, text: string): ModuleInfo => {
     const existing = modules.get(path);
     if (existing) return existing;
+    if (/\.motif$/i.test(path)) deprecatedSources.add(path);
     if (stack.includes(path)) {
       const cycle = [...stack.slice(stack.indexOf(path)), path].join(" -> ");
-      throw new MotifError(`This module import cycle is unsupported: ${cycle}.`, 1, 1,
+      throw new LineFXError(`This module import cycle is unsupported: ${cycle}.`, 1, 1,
         "Remove the cycle so module loading is acyclic.", diagnosticCodes.importCycle);
     }
     stack.push(path);
@@ -160,7 +168,7 @@ export function linkProject(
       if (statement.kind === "export") {
         for (const name of statement.names) {
           if (exportNames.has(name)) {
-            throw new MotifError(`The export "${name}" is declared more than once.`, statement.line,
+            throw new LineFXError(`The export "${name}" is declared more than once.`, statement.line,
               statement.column, "Export each name only once.", diagnosticCodes.duplicateExport);
           }
           exportNames.add(name);
@@ -174,7 +182,7 @@ export function linkProject(
       const resolved = resolveSpecifier(path, imported.source);
       const dependencyText = loadSource(resolved);
       if (dependencyText === undefined) {
-        throw new MotifError(`I can't load module "${resolved}".`, 1, 1,
+        throw new LineFXError(`I can't load module "${resolved}".`, 1, 1,
           "Add this file beneath the project root.", diagnosticCodes.missingImport);
       }
       const dependency = visit(resolved, dependencyText);
@@ -182,19 +190,19 @@ export function linkProject(
       for (const name of imported.names) {
         const target = dependency.exports.get(name);
         if (!target) {
-          throw new MotifError(`The module "${resolved}" doesn't export "${name}".`, 1, 1,
+          throw new LineFXError(`The module "${resolved}" doesn't export "${name}".`, 1, 1,
             `Add export { ${name} } to "${resolved}".`, diagnosticCodes.missingExport);
         }
         importMap.set(name, target);
       }
     }
-    const prefix = `__motif_m${modules.size}_`;
+    const prefix = `__linefx_m${modules.size}_`;
     const localNames = gatherNames(program.statements);
     const namespaced = namespaceProgram(program, prefix, importMap, localNames);
     for (const name of exportNames) {
       const target = importMap.get(name) ?? (localNames.has(name) ? `${prefix}${name}` : undefined);
       if (!target) {
-        throw new MotifError(`The export "${name}" isn't declared in this module.`, 1, 1,
+        throw new LineFXError(`The export "${name}" isn't declared in this module.`, 1, 1,
           "Declare the name or import it before exporting it.", diagnosticCodes.missingExport);
       }
       exports.set(name, target);
@@ -218,5 +226,5 @@ export function linkProject(
   const entryCanvas = entry.statements.find((statement) => statement.kind === "canvas");
   if (entryCanvas) merged.unshift(entryCanvas);
   merged.push(...entry.statements.filter((statement) => statement !== entryCanvas));
-  return { program: { statements: merged }, sourceText: source };
+  return { program: { statements: merged }, sourceText: source, deprecatedSources: [...deprecatedSources] };
 };

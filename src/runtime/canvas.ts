@@ -2,6 +2,7 @@ import type { Expression, Program, ShapePosition, ShapeStyle, Statement } from "
 import type { IRProgram } from "../compiler-core/ir.js";
 import type { AssetMap } from "../compiler-core/assets.js";
 import type { Canvas2DContext, CanvasSurface, InputSnapshot } from "./canvas-types.js";
+import type { MediaTimeline, TimedScene } from "../compiler-core/timeline.js";
 
 const emptyIterator = <T>(): IterableIterator<T> =>
   ([] as T[])[Symbol.iterator]();
@@ -15,7 +16,7 @@ const neutralKeys = {
   [Symbol.iterator]: (): IterableIterator<string> => emptyIterator<string>(),
 } as unknown as ReadonlySet<string>;
 
-const cssNamedRgb: Record<string, string> = {
+export const cssNamedRgb: Record<string, string> = {
   aliceblue: "F0F8FF", antiquewhite: "FAEBD7", aqua: "00FFFF", aquamarine: "7FFFD4",
   azure: "F0FFFF", beige: "F5F5DC", bisque: "FFE4C4", black: "000000",
   blanchedalmond: "FFEBCD", blue: "0000FF", blueviolet: "8A2BE2", brown: "A52A2A",
@@ -79,8 +80,17 @@ interface DrawShape {
   strokeColor?: string | object;
   strokeWidth: number;
   opacity: number;
+  fontFamily?: string;
+  fontWeight?: number;
   rotation: number;
   scale: number;
+  visibleFrom?: number;
+  visibleTo?: number;
+  scene?: Pick<TimedScene, "start" | "duration" | "fadeIn" | "fadeOut">;
+}
+
+export interface RenderOptions {
+  transparentBackground?: boolean;
 }
 
 type PathCommand =
@@ -109,6 +119,8 @@ export function execute(
   time = 0,
   input?: InputSnapshot,
   assets?: AssetMap,
+  timeline?: MediaTimeline,
+  options: RenderOptions = {},
 ): number {
   const inputSnapshot = input ?? NEUTRAL_INPUT_SNAPSHOT;
   const program = "format" in source ? source.ast : source;
@@ -126,32 +138,35 @@ export function execute(
   let seed = 1;
   let randomState = 1;
   let background: string | null = null;
+  const sceneBackgrounds: Array<{ scene: TimedScene; color: string }> = [];
   let totalDuration = 0;
-  interface MotifRecord {
+  interface LineFXRecord {
     [field: string]: Value;
   }
-  type Value = number | string | boolean | Value[] | MotifRecord;
+  type Value = number | string | boolean | Value[] | LineFXRecord;
   let environments: Map<string, Value>[] = [new Map()];
   const functions = new Map<string, Extract<Statement, { kind: "function" }>>();
   const components = new Map<string, Extract<Statement, { kind: "component" }>>();
   const shapes = new Map<string, DrawShape[]>();
   let mostRecentShape: DrawShape | undefined;
   const groups = new Map<string, DrawShape[]>();
+  const layouts = new Map<string, { x: number; y: number; width: number; height: number }>();
   const groupStack: string[] = [];
   const transforms: Array<{ kind: "move" | "rotate" | "scale"; name: string; x?: number; y?: number; value?: number }> = [];
   const tracks: AnimationTrack[] = [];
   const returnFrames: Array<{ returned: boolean; value?: Value }> = [];
   let componentOrigin: { x: number; y: number } | undefined;
   let placementCounter = 0;
+  let activeScene: TimedScene | undefined;
 
   const fail = (
     node: { line: number; column: number },
     message: string,
     suggestion: string,
-    code = "MOTIF-R010",
+    code = "LINEFX-R010",
   ): never => {
     const error = new Error(message) as Error & { line: number; column: number; suggestion: string; code: string };
-    error.name = "MotifError";
+    error.name = "LineFXError";
     error.line = node.line;
     error.column = node.column;
     error.suggestion = suggestion;
@@ -181,14 +196,14 @@ export function execute(
   const listTarget = (name: string, node: { line: number; column: number }): Value[] => {
     const value = variable(name);
     if (!Array.isArray(value)) {
-      return fail(node, `The variable "${name}" isn't a list.`, 'Use "let name be [...]" before reading or changing this list.', "MOTIF-R012");
+      return fail(node, `The variable "${name}" isn't a list.`, 'Use "let name be [...]" before reading or changing this list.', "LINEFX-R012");
     }
     return value;
   };
   const listIndex = (value: Value, node: { line: number; column: number }, length: number): number => {
     const index = number(value, node, "List index");
     if (!Number.isInteger(index) || index < 0 || index >= length) {
-      fail(node, `List index ${index} is outside the list.`, "Use a whole-number index from 0 up to the last element.", "MOTIF-R013");
+      fail(node, `List index ${index} is outside the list.`, "Use a whole-number index from 0 up to the last element.", "LINEFX-R013");
     }
     return index;
   };
@@ -203,57 +218,57 @@ export function execute(
   };
   const createList = (elements: Value[], node: { line: number; column: number }): Value[] => {
     if (elements.reduce<number>((total, item) => total + dataValueCount(item), 0) > 10000) {
-      fail(node, "This list exceeds the safe data budget.", "Use fewer elements or smaller nested lists.", "MOTIF-R014");
+      fail(node, "This list exceeds the safe data budget.", "Use fewer elements or smaller nested lists.", "LINEFX-R014");
     }
     return elements;
   };
-  const createRecord = (fields: Array<[string, Value]>, node: { line: number; column: number }): MotifRecord => {
-    const record = Object.create(null) as MotifRecord;
+  const createRecord = (fields: Array<[string, Value]>, node: { line: number; column: number }): LineFXRecord => {
+    const record = Object.create(null) as LineFXRecord;
     for (const [field, value] of fields) record[field] = value;
     if (dataValueCount(record) > 10000) {
-      fail(node, "This record exceeds the safe data budget.", "Use fewer fields or smaller nested values.", "MOTIF-R014");
+      fail(node, "This record exceeds the safe data budget.", "Use fewer fields or smaller nested values.", "LINEFX-R014");
     }
     return record;
   };
-  const recordTarget = (name: string, node: { line: number; column: number }): MotifRecord => {
+  const recordTarget = (name: string, node: { line: number; column: number }): LineFXRecord => {
     const value = variable(name);
     if (!value || typeof value !== "object" || Array.isArray(value)) {
-      return fail(node, `The variable "${name}" isn't a record.`, 'Use "let name be {...}" before reading or changing this record.', "MOTIF-R016");
+      return fail(node, `The variable "${name}" isn't a record.`, 'Use "let name be {...}" before reading or changing this record.', "LINEFX-R016");
     }
-    return value as MotifRecord;
+    return value as LineFXRecord;
   };
   const recordField = (target: Value, field: string, node: { line: number; column: number }): Value => {
     if (!target || typeof target !== "object" || Array.isArray(target)) {
-      return fail(node, "This value isn't a record.", "Read a field from a record value.", "MOTIF-R016");
+      return fail(node, "This value isn't a record.", "Read a field from a record value.", "LINEFX-R016");
     }
-    const record = target as MotifRecord;
+    const record = target as LineFXRecord;
     if (!Object.prototype.hasOwnProperty.call(record, field)) {
-      return fail(node, `The record has no field named "${field}".`, "Check the field name or add it to the record literal.", "MOTIF-R015");
+      return fail(node, `The record has no field named "${field}".`, "Check the field name or add it to the record literal.", "LINEFX-R015");
     }
     return record[field]!;
   };
   const step = (node: { line: number; column: number }): void => {
     instructionBudget--;
     if (instructionBudget < 0) {
-      fail(node, "This program used too many instructions in one frame.", "Reduce the number of loop iterations or recursive calls.", "MOTIF-R001");
+      fail(node, "This program used too many instructions in one frame.", "Reduce the number of loop iterations or recursive calls.", "LINEFX-R001");
     }
   };
   const number = (value: Value, node: { line: number; column: number }, label: string): number => {
     if (typeof value !== "number") {
-      return fail(node, `${label} must be a number, not a ${typeof value}.`, "Use a numeric expression here.", "MOTIF-R002");
+      return fail(node, `${label} must be a number, not a ${typeof value}.`, "Use a numeric expression here.", "LINEFX-R002");
     }
-    if (!Number.isFinite(value)) fail(node, `${label} must be a finite number.`, "Use a finite numeric value.", "MOTIF-R003");
+    if (!Number.isFinite(value)) fail(node, `${label} must be a finite number.`, "Use a finite numeric value.", "LINEFX-R003");
     return value;
   };
   const rangeNumber = (value: Value, node: { line: number; column: number }, label: string, min: number, max: number): number => {
     const result = number(value, node, label);
     if (result < min || result > max) {
-      fail(node, `${label} must be from ${min} to ${max}.`, `Use a finite number from ${min} to ${max}.`, "MOTIF-R021");
+      fail(node, `${label} must be from ${min} to ${max}.`, `Use a finite number from ${min} to ${max}.`, "LINEFX-R021");
     }
     return result;
   };
   const parseColor = (value: Value, node: { line: number; column: number }): { r: number; g: number; b: number; a: number } => {
-    if (typeof value !== "string") return fail(node, "A color helper received a non-string color.", "Use a named CSS color, hex color, or color constructor result.", "MOTIF-R022");
+    if (typeof value !== "string") return fail(node, "A color helper received a non-string color.", "Use a named CSS color, hex color, or color constructor result.", "LINEFX-R022");
     const text = value;
     const lower = text.toLowerCase();
     if (lower === "transparent") return { r: 0, g: 0, b: 0, a: 0 };
@@ -268,7 +283,7 @@ export function execute(
         a: expanded.length === 8 ? parseInt(expanded.slice(6, 8), 16) / 255 : 1,
       };
     }
-    return fail(node, `The color "${text}" isn't a supported color value.`, "Use a standard CSS name, a 3/4/6/8-digit hex color, or a color constructor result.", "MOTIF-R022");
+    return fail(node, `The color "${text}" isn't a supported color value.`, "Use a standard CSS name, a 3/4/6/8-digit hex color, or a color constructor result.", "LINEFX-R022");
   };
   const channelHex = (channel: number): string => Math.round(channel).toString(16).padStart(2, "0");
   const canonicalColor = (r: number, g: number, b: number, a = 1): string =>
@@ -362,11 +377,11 @@ export function execute(
         if (node.operator === "-") return a - b;
         if (node.operator === "*") return a * b;
         if (node.operator === "/") {
-          if (b === 0) fail(node, "This expression divides by zero.", "Use a non-zero divisor.", "MOTIF-R004");
+          if (b === 0) fail(node, "This expression divides by zero.", "Use a non-zero divisor.", "LINEFX-R004");
           return a / b;
         }
         if (node.operator === "%") {
-          if (b === 0) fail(node, "This expression divides by zero.", "Use a non-zero divisor.", "MOTIF-R004");
+          if (b === 0) fail(node, "This expression divides by zero.", "Use a non-zero divisor.", "LINEFX-R004");
           return a % b;
         }
         return 0;
@@ -378,7 +393,7 @@ export function execute(
       case "index": {
         const target = expression(node.target, depth);
         if (!Array.isArray(target)) {
-          return fail(node, "This value isn't a list.", "Read an index from a list variable.", "MOTIF-R012");
+          return fail(node, "This value isn't a list.", "Read an index from a list variable.", "LINEFX-R012");
         }
         const index = listIndex(expression(node.index, depth), node, target.length);
         return target[index]!;
@@ -401,7 +416,7 @@ export function execute(
     depth: number,
   ): Value => {
     if (depth >= 128) {
-      fail(node, "This function call is too deeply nested.", "Reduce recursive calls or add a base case.", "MOTIF-R005");
+      fail(node, "This function call is too deeply nested.", "Reduce recursive calls or add a base case.", "LINEFX-R005");
     }
     const values = args.map((argument) => expression(argument, depth));
     if (name.toLowerCase() === "random") {
@@ -419,7 +434,7 @@ export function execute(
     if (lower === "max") return Math.max(numeric(0, "Max input"), numeric(1, "Max input"));
     if (lower === "clamp") {
       const value = numeric(0, "Clamp value"), minimum = numeric(1, "Clamp minimum"), maximum = numeric(2, "Clamp maximum");
-      if (minimum > maximum) fail(node, "Clamp minimum is greater than its maximum.", "Use a minimum that is no greater than the maximum.", "MOTIF-R021");
+      if (minimum > maximum) fail(node, "Clamp minimum is greater than its maximum.", "Use a minimum that is no greater than the maximum.", "LINEFX-R021");
       return Math.min(Math.max(value, minimum), maximum);
     }
     if (lower === "floor") return Math.floor(numeric(0, "Floor input"));
@@ -427,7 +442,7 @@ export function execute(
     if (lower === "round") return Math.round(numeric(0, "Round input"));
     if (lower === "sqrt") {
       const value = numeric(0, "Square root input");
-      if (value < 0) fail(node, "Square root input must be non-negative.", "Use a finite number from 0 upward.", "MOTIF-R021");
+      if (value < 0) fail(node, "Square root input must be non-negative.", "Use a finite number from 0 upward.", "LINEFX-R021");
       return Math.sqrt(value);
     }
     if (lower === "sin") return Math.sin(numeric(0, "Sine degrees") * Math.PI / 180);
@@ -499,30 +514,43 @@ export function execute(
     const bottom = lattice(x0, y0 + 1) * (1 - fx) + lattice(x0 + 1, y0 + 1) * fx;
     return top * (1 - fy) + bottom * fy;
   };
-  const position = (value: ShapePosition): [number, number] => {
+  const position = (value: ShapePosition, layoutName?: string): [number, number] => {
+    const layout = layoutName ? layouts.get(layoutName) : undefined;
     if (value.kind === "coordinates") {
       const x = number(expression(value.x), value.x, "X coordinate");
       const y = number(expression(value.y), value.y, "Y coordinate");
-      return componentOrigin ? [x + componentOrigin.x, y + componentOrigin.y] : [x, y];
+      return [
+        x + (layout?.x ?? 0) + (componentOrigin?.x ?? 0),
+        y + (layout?.y ?? 0) + (componentOrigin?.y ?? 0),
+      ];
     }
-    const width = canvas.width;
-    const height = canvas.height;
+    const width = layout?.width ?? canvas.width;
+    const height = layout?.height ?? canvas.height;
     const anchor: [number, number] = [
-      value.x === "left" ? 0 : value.x === "right" ? width : width / 2,
-      value.y === "top" ? 0 : value.y === "bottom" ? height : height / 2,
+      (layout?.x ?? 0) + (value.x === "left" ? 0 : value.x === "right" ? width : width / 2),
+      (layout?.y ?? 0) + (value.y === "top" ? 0 : value.y === "bottom" ? height : height / 2),
     ];
-    if (componentOrigin && value.x === "center" && value.y === "center") {
+    if (!layout && componentOrigin && value.x === "center" && value.y === "center") {
       return [componentOrigin.x, componentOrigin.y];
     }
-    return anchor;
+    return componentOrigin ? [anchor[0] + componentOrigin.x, anchor[1] + componentOrigin.y] : anchor;
   };
-  const style = (value: ShapeStyle, kind: string): Pick<DrawShape, "color" | "strokeColor" | "strokeWidth" | "opacity"> => ({
+  const style = (value: ShapeStyle, kind: string): Pick<DrawShape,
+    "color" | "strokeColor" | "strokeWidth" | "opacity" | "fontFamily" | "fontWeight"> => ({
     color: value.color ? String(expression(value.color)) : kind === "line" ? "coral" : "coral",
     strokeColor: value.strokeColor ? String(expression(value.strokeColor)) : kind === "line" ? "coral" : undefined,
     strokeWidth: value.strokeWidth ? number(expression(value.strokeWidth), value.strokeWidth, "Stroke width") : 1,
     opacity: value.opacity ? number(expression(value.opacity), value.opacity, "Opacity") : 1,
+    fontFamily: value.fontFamily ?? "sans",
+    fontWeight: value.fontWeight ? number(expression(value.fontWeight), value.fontWeight, "Font weight") : 400,
   });
   const addShape = (shape: DrawShape): void => {
+    if (activeScene) {
+      shape.visibleFrom = Math.max(shape.visibleFrom ?? activeScene.start, activeScene.start);
+      shape.visibleTo = Math.min(shape.visibleTo ?? activeScene.start + activeScene.duration,
+        activeScene.start + activeScene.duration);
+      shape.scene = activeScene;
+    }
     const named = shapes.get(shape.name) ?? [];
     named.push(shape);
     shapes.set(shape.name, named);
@@ -600,13 +628,47 @@ export function execute(
     switch (statement.kind) {
       case "canvas":
         return 0;
+      case "layout": {
+        const [x, y] = position(statement.position);
+        const width = number(expression(statement.width, depth), statement.width, "Layout width");
+        const height = number(expression(statement.height, depth), statement.height, "Layout height");
+        if (width <= 0 || height <= 0) {
+          fail(statement, "Layout width and height must be greater than zero.",
+            "Use positive dimensions for the layout region.", "LINEFX-R023");
+        }
+        layouts.set(statement.name, { x, y, width, height });
+        return 0;
+      }
+      case "font":
+        return 0;
       case "gradient":
         return 0;
       case "frameRate":
         return 0;
       case "background":
-        background = String(expression(statement.color, depth));
+        if (activeScene) {
+          sceneBackgrounds.push({ scene: activeScene, color: String(expression(statement.color, depth)) });
+        } else {
+          background = String(expression(statement.color, depth));
+        }
         return 0;
+      case "duration":
+      case "clip":
+      case "audio":
+      case "transition":
+        return 0;
+      case "scene": {
+        const scene = timeline?.scenes.find((item) => item.name === statement.name);
+        if (!scene) return 0;
+        const previousScene = activeScene;
+        activeScene = scene;
+        try {
+          runStatements(statement.body, depth, scene.start, "parallel", repeating);
+        } finally {
+          activeScene = previousScene;
+        }
+        return scene.duration;
+      }
       case "seed":
         seed = number(expression(statement.value, depth), statement, "Seed");
         randomState = seed | 0;
@@ -626,13 +688,13 @@ export function execute(
       case "setField": {
         const target = recordTarget(statement.name, statement);
         if (!Object.prototype.hasOwnProperty.call(target, statement.field)) {
-          fail(statement, `The record has no field named "${statement.field}".`, "Check the field name or add it to the record literal.", "MOTIF-R015");
+          fail(statement, `The record has no field named "${statement.field}".`, "Check the field name or add it to the record literal.", "LINEFX-R015");
         }
         const added = expression(statement.value, depth);
         const oldCount = dataValueCount(target[statement.field]!);
         const nextCount = dataValueCount(target) - oldCount + dataValueCount(added);
         if (nextCount > 10000) {
-          fail(statement, "This record exceeds the safe data budget.", "Use a smaller nested value.", "MOTIF-R014");
+          fail(statement, "This record exceeds the safe data budget.", "Use a smaller nested value.", "LINEFX-R014");
         }
         target[statement.field] = added;
         return 0;
@@ -641,20 +703,20 @@ export function execute(
         const target = listTarget(statement.name, statement);
         const added = expression(statement.value, depth);
         if (target.length >= 10000 || dataValueCount(added) + dataValueCount(target) > 10000) {
-          fail(statement, "This list exceeds the safe data budget.", "Use a smaller list or remove elements before adding more.", "MOTIF-R014");
+          fail(statement, "This list exceeds the safe data budget.", "Use a smaller list or remove elements before adding more.", "LINEFX-R014");
         }
         target.push(added);
         return 0;
       }
       case "circle": {
-        const [x, y] = position(statement.position);
+        const [x, y] = position(statement.position, statement.layout);
         addShape({ kind: "circle", name: statement.name, x, y,
           size: number(expression(statement.size, depth), statement.size, "Circle size"),
           ...style(statement.style, "circle"), rotation: 0, scale: 1 });
         return 0;
       }
       case "rect": {
-        const [x, y] = position(statement.position);
+        const [x, y] = position(statement.position, statement.layout);
         addShape({ kind: "rect", name: statement.name, x, y,
           width: number(expression(statement.width, depth), statement.width, "Rectangle width"),
           height: number(expression(statement.height, depth), statement.height, "Rectangle height"),
@@ -662,14 +724,14 @@ export function execute(
         return 0;
       }
       case "line": {
-        const [x, y] = position(statement.from);
-        const [x2, y2] = position(statement.to);
+        const [x, y] = position(statement.from, statement.layout);
+        const [x2, y2] = position(statement.to, statement.layout);
         addShape({ kind: "line", name: statement.name, x, y, x2, y2,
           ...style(statement.style, "line"), rotation: 0, scale: 1 });
         return 0;
       }
       case "polygon": {
-        const [x, y] = position(statement.position);
+        const [x, y] = position(statement.position, statement.layout);
         addShape({ kind: "polygon", name: statement.name, x, y,
           points: statement.points.map(([px, py]) => [
             number(expression(px, depth), px, "Polygon point"),
@@ -679,7 +741,7 @@ export function execute(
         return 0;
       }
       case "path": {
-        const [x, y] = position(statement.position);
+        const [x, y] = position(statement.position, statement.layout);
         const commands = statement.commands.map((command): PathCommand => {
           if (command.kind === "close") return { kind: "close" };
           if (command.kind === "move" || command.kind === "line") {
@@ -708,18 +770,20 @@ export function execute(
         return 0;
       }
       case "text": {
-        const [x, y] = position(statement.position);
+        const [x, y] = position(statement.position, statement.layout);
         addShape({ kind: "text", name: statement.name, x, y, text: statement.text,
           size: number(expression(statement.size, depth), statement.size, "Text size"),
+          ...(statement.from ? { visibleFrom: number(expression(statement.from, depth), statement.from, "Caption start") } : {}),
+          ...(statement.to ? { visibleTo: number(expression(statement.to, depth), statement.to, "Caption end") } : {}),
           ...style(statement.style, "text"), rotation: 0, scale: 1 });
         return 0;
       }
       case "image": {
-        const [x, y] = position(statement.position);
+        const [x, y] = position(statement.position, statement.layout);
         const source = statement.source.replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+/g, "/");
         const dataUrl = assets?.[source];
         if (!dataUrl) {
-          fail(statement, `The image asset "${source}" isn't available.`, "Add the local raster file to the project asset map.", "MOTIF-R020");
+          fail(statement, `The image asset "${source}" isn't available.`, "Add the local raster file to the project asset map.", "LINEFX-R020");
         }
         addShape({ kind: "image", name: statement.name, x, y, source: dataUrl,
           width: number(expression(statement.width, depth), statement.width, "Image width"),
@@ -742,7 +806,7 @@ export function execute(
         const delay = statement.delay ? Math.max(0, number(expression(statement.delay, depth), statement.delay, "Animation delay")) : 0;
         const target = number(expression(statement.value, depth), statement.value, "Animation target");
         if (!statement.name && !mostRecentShape) {
-          fail(statement, "There's no earlier shape for this animation to target.", "Draw a shape first, or name the shape after animate.", "MOTIF-R009");
+          fail(statement, "There's no earlier shape for this animation to target.", "Draw a shape first, or name the shape after animate.", "LINEFX-R009");
         }
         tracks.push({ ...(statement.name ? { name: statement.name } : { target: mostRecentShape! }), property: statement.property,
           value: target, line: statement.line, column: statement.column,
@@ -770,7 +834,7 @@ export function execute(
           return Infinity;
         }
         const count = Math.floor(number(expression(statement.count, depth), statement.count, "Loop count"));
-        if (count < 0 || count > 10000) fail(statement, "This loop count is outside the safe range.", "Use a count from 0 to 10,000.", "MOTIF-R011");
+        if (count < 0 || count > 10000) fail(statement, "This loop count is outside the safe range.", "Use a count from 0 to 10,000.", "LINEFX-R011");
         let duration = 0;
         for (let index = 0; index < count; index++) {
           step(statement);
@@ -784,7 +848,7 @@ export function execute(
           depth, start, "parallel", repeating).duration;
       case "repeat": {
         const count = Math.floor(number(expression(statement.count, depth), statement.count, "Repeat count"));
-        if (count < 0 || count > 10000) fail(statement, "This repeat count is outside the safe range.", "Use a count from 0 to 10,000.", "MOTIF-R011");
+        if (count < 0 || count > 10000) fail(statement, "This repeat count is outside the safe range.", "Use a count from 0 to 10,000.", "LINEFX-R011");
         for (let index = 0; index < count; index++) {
           step(statement);
           runStatements(statement.body, depth, start, "parallel", repeating);
@@ -795,13 +859,13 @@ export function execute(
         const first = number(expression(statement.start, depth), statement.start, "For-loop start");
         const last = number(expression(statement.end, depth), statement.end, "For-loop end");
         const increment = number(expression(statement.step, depth), statement.step, "For-loop step");
-        if (increment === 0) fail(statement, "A for-loop step can't be zero.", "Use a positive or negative step so the loop can advance.", "MOTIF-R011");
+        if (increment === 0) fail(statement, "A for-loop step can't be zero.", "Use a positive or negative step so the loop can advance.", "LINEFX-R011");
         environments.push(new Map());
         try {
           for (let value = first, iterations = 0;
             increment > 0 ? value <= last : value >= last;
             value += increment, iterations++) {
-            if (iterations >= 10000) fail(statement, "This for-loop exceeded its safe iteration limit.", "Use a smaller range or a larger step.", "MOTIF-R011");
+            if (iterations >= 10000) fail(statement, "This for-loop exceeded its safe iteration limit.", "Use a smaller range or a larger step.", "LINEFX-R011");
             step(statement);
             declare(statement.name, value);
             runStatements(statement.body, depth, start, "parallel", repeating);
@@ -858,19 +922,19 @@ export function execute(
     (statement): statement is Extract<Statement, { kind: "canvas" }> => statement.kind === "canvas",
   );
   if (!canvasSetup) {
-    return fail({ line: 1, column: 1 }, "This program doesn't set up a canvas.", "Add a line such as: canvas 640 640", "MOTIF-R006");
+    return fail({ line: 1, column: 1 }, "This program doesn't set up a canvas.", "Add a line such as: canvas 640 640", "LINEFX-R006");
   }
   const width = number(expression(canvasSetup.width), canvasSetup, "Canvas width");
   const height = number(expression(canvasSetup.height), canvasSetup, "Canvas height");
   if (width < 1 || height < 1 || width > 8192 || height > 8192) {
-    fail(canvasSetup, "Canvas dimensions must be between 1 and 8192 pixels.", "Use a positive width and height no larger than 8192.", "MOTIF-R007");
+    fail(canvasSetup, "Canvas dimensions must be between 1 and 8192 pixels.", "Use a positive width and height no larger than 8192.", "LINEFX-R007");
   }
   const actualWidth = Math.round(width);
   const actualHeight = Math.round(height);
   if (canvas.width !== actualWidth) canvas.width = actualWidth;
   if (canvas.height !== actualHeight) canvas.height = actualHeight;
   const context = canvas.getContext("2d") ??
-    fail(canvasSetup, "This browser couldn't create a 2D canvas.", "Try another browser or refresh the playground.", "MOTIF-R008");
+    fail(canvasSetup, "This browser couldn't create a 2D canvas.", "Try another browser or refresh the playground.", "LINEFX-R008");
 
   const hoistFunctions = (statements: Statement[]): void => {
     for (const statement of statements) {
@@ -895,6 +959,7 @@ export function execute(
   hoistComponents(program.statements);
   const runResult = runStatements(program.statements, 0, 0, "parallel");
   totalDuration = Math.max(totalDuration, runResult.duration);
+  if (timeline) totalDuration = Math.max(totalDuration, timeline.duration);
 
   for (const transform of transforms) {
     for (const shape of valuesFor(transform.name)) {
@@ -915,7 +980,7 @@ export function execute(
     for (const shape of targets) {
       const initial = getAnimatedValue(shape, track.property);
       if (initial === undefined) {
-        return fail(track, `The "${track.property}" property isn't numeric on "${track.name ?? shape.name}".`, "Animate a numeric property such as x, y, size, opacity, or scale.", "MOTIF-R010");
+        return fail(track, `The "${track.property}" property isn't numeric on "${track.name ?? shape.name}".`, "Animate a numeric property such as x, y, size, opacity, or scale.", "LINEFX-R010");
       }
       const relativeTime = time - track.start;
       if (relativeTime < 0) continue;
@@ -929,12 +994,42 @@ export function execute(
   }
 
   context.clearRect(0, 0, actualWidth, actualHeight);
-  if (background !== null) {
+  if (background !== null && !options.transparentBackground) {
     context.fillStyle = background;
     context.fillRect(0, 0, actualWidth, actualHeight);
   }
+  if (!options.transparentBackground) {
+    for (const item of sceneBackgrounds) {
+      if (time < item.scene.start || time >= item.scene.start + item.scene.duration) continue;
+      let opacity = 1;
+      if (item.scene.fadeIn && time < item.scene.start + item.scene.fadeIn) {
+        opacity = Math.max(0, (time - item.scene.start) / item.scene.fadeIn);
+      }
+      const sceneEnd = item.scene.start + item.scene.duration;
+      if (item.scene.fadeOut && time >= sceneEnd - item.scene.fadeOut) {
+        opacity = Math.min(opacity, Math.max(0, (sceneEnd - time) / item.scene.fadeOut));
+      }
+      context.save();
+      context.globalAlpha = opacity;
+      context.fillStyle = item.color;
+      context.fillRect(0, 0, actualWidth, actualHeight);
+      context.restore();
+    }
+  }
   for (const shapeList of shapes.values()) {
-    for (const shape of shapeList) draw(context, shape);
+    for (const shape of shapeList) {
+      if ((shape.visibleFrom !== undefined && time < shape.visibleFrom) ||
+          (shape.visibleTo !== undefined && time >= shape.visibleTo)) continue;
+      let sceneOpacity = 1;
+      if (shape.scene?.fadeIn && time < shape.scene.start + shape.scene.fadeIn) {
+        sceneOpacity = Math.min(sceneOpacity, Math.max(0, (time - shape.scene.start) / shape.scene.fadeIn));
+      }
+      const sceneEnd = shape.scene ? shape.scene.start + shape.scene.duration : 0;
+      if (shape.scene?.fadeOut && time >= sceneEnd - shape.scene.fadeOut) {
+        sceneOpacity = Math.min(sceneOpacity, Math.max(0, (sceneEnd - time) / shape.scene.fadeOut));
+      }
+      draw(context, shape, sceneOpacity);
+    }
   }
   return totalDuration;
 
@@ -970,9 +1065,9 @@ export function execute(
     }
   }
 
-  function draw(ctx: Canvas2DContext, shape: DrawShape): void {
+  function draw(ctx: Canvas2DContext, shape: DrawShape, opacityFactor = 1): void {
     ctx.save();
-    ctx.globalAlpha = Math.max(0, Math.min(1, shape.opacity));
+    ctx.globalAlpha = Math.max(0, Math.min(1, shape.opacity * opacityFactor));
     ctx.translate(shape.x, shape.y);
     ctx.rotate(shape.rotation * Math.PI / 180);
     ctx.scale(shape.scale, shape.scale);
@@ -1012,8 +1107,8 @@ export function execute(
       if (shape.strokeColor) ctx.stroke();
     } else if (shape.kind === "image") {
       const cache = (canvas as CanvasSurface & {
-        __motifImageCache?: Map<string, { image: unknown; loaded: boolean; aspect: number }>;
-      }).__motifImageCache ??= new Map();
+        __linefxImageCache?: Map<string, { image: unknown; loaded: boolean; aspect: number }>;
+      }).__linefxImageCache ??= new Map();
       let entry = cache.get(shape.source!);
       if (!entry) {
         const ImageConstructor = (globalThis as { Image?: new () => {
@@ -1043,7 +1138,13 @@ export function execute(
       const drawHeight = entry.aspect >= width / height ? width / entry.aspect : height;
       ctx.drawImage(entry.image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
     } else {
-      ctx.font = `${shape.size}px sans-serif`;
+      const fontFamily = shape.fontFamily ?? "sans";
+      const builtinFamily = fontFamily.toLowerCase();
+      const family = builtinFamily === "sans" ? "sans-serif"
+        : builtinFamily === "serif" ? "serif"
+          : builtinFamily === "mono" ? "monospace"
+            : `"${fontFamily.replace(/\\/g, "\\\\").replace(/"/g, "\\\"").replace(/\n/g, "\\a ").replace(/\r/g, "\\d ")}"`;
+      ctx.font = `${shape.fontWeight ?? 400} ${shape.size}px ${family}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(shape.text!, 0, 0);
@@ -1105,7 +1206,7 @@ export function execute(
     const normalized = (value: Value, node: { line: number; column: number }, label: string): number => {
       const result = number(value, node, label);
       if (!Number.isFinite(result) || result < 0 || result > 1) {
-        fail(node, `${label} must be a finite number from 0 to 1.`, "Use a normalized value from 0 to 1.", "MOTIF-R019");
+        fail(node, `${label} must be a finite number from 0 to 1.`, "Use a normalized value from 0 to 1.", "LINEFX-R019");
       }
       return result;
     };
@@ -1124,7 +1225,7 @@ export function execute(
     const stops = definition.stops.map((stop) => {
       const offset = number(expression(stop.offset), stop.offset, "Gradient stop offset");
       if (!Number.isFinite(offset) || offset < 0 || offset > 1) {
-        fail(stop.offset, "A gradient stop offset must be a finite number from 0 to 1.", "Use an offset such as 0, 0.5, or 1.", "MOTIF-R017");
+        fail(stop.offset, "A gradient stop offset must be a finite number from 0 to 1.", "Use an offset such as 0, 0.5, or 1.", "LINEFX-R017");
       }
       return { offset, color: String(expression(stop.color)) };
     }).sort((a, b) => a.offset - b.offset);
@@ -1132,7 +1233,7 @@ export function execute(
       try {
         canvasGradient.addColorStop(stop.offset, stop.color);
       } catch {
-        fail(definition, `The gradient stop color "${stop.color}" isn't a valid canvas color.`, "Use a named color or a quoted 3- or 6-digit hex color.", "MOTIF-R018");
+        fail(definition, `The gradient stop color "${stop.color}" isn't a valid canvas color.`, "Use a named color or a quoted 3- or 6-digit hex color.", "LINEFX-R018");
       }
     }
     return canvasGradient;

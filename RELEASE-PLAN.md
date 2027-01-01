@@ -1,4 +1,4 @@
-# Motif release plan
+# LineFX release plan
 
 This plan defines evidence-based gates for alpha, beta, and 1.0. It is
 preparation only. It does not authorize npm publish, push, deploy, GitHub
@@ -10,16 +10,16 @@ Alpha is complete when all of the following are true:
 
 - **Core language:** the parser, semantic analyzer, IR/lowering, runtime,
   deterministic random/noise behavior, and stable diagnostic identifiers
-  pass the existing test suite. A representative `.motif` program executes
+  pass the existing test suite. A representative `.lfx` program executes
   without an unsupported-language fallback.
-- **CLI check/build:** `npm run motif -- check <example>` exits zero for a
+- **CLI check/build:** `npm run linefx -- check <example>` exits zero for a
   valid example and non-zero with a stable diagnostic for an invalid
-  example; `npm run motif -- build <example>` creates a standalone HTML
+  example; `npm run linefx -- build <example>` creates a standalone HTML
   file that opens without a backend.
 - **Playground:** a fresh browser session loads the playground, chooses
   examples, edits source, updates the canvas, reports diagnostics, and
   performs PNG/WebM export where browser support exists.
-- **30 examples:** all 30 numbered standalone `.motif` files are present,
+- **30 examples:** all 30 numbered standalone `.lfx` files are present,
   valid, listed in the gallery, and compile/check successfully. Support
   modules remain excluded from the gallery.
 - **Tests/build:** `npm test`, `npm run build`, and `npm run benchmark`
@@ -60,7 +60,7 @@ Beta is complete when all alpha criteria remain true and:
 
 - **Public package install:** the package name is available and approved;
   a clean machine can install the published package with npm, run
-  `motif --help`, check an example, and build standalone HTML.
+  `linefx --help`, check an example, and build standalone HTML.
 - **Tutorial:** the 10-minute tutorial is tested end-to-end by a new user
   on supported platforms; every command and expected output is current.
 - **Export:** CLI/browser export paths are tested for supported formats,
@@ -69,7 +69,7 @@ Beta is complete when all alpha criteria remain true and:
 - **Report bug:** a public bug report path is live, a bug template asks for
   version/OS/reproduction, and maintainers can receive/triage reports.
 - **Trademark clearance:** a qualified federal trademark clearance search
-  for "Motif" in relevant software/computer-program classes is complete,
+  for "LineFX" in relevant software/computer-program classes is complete,
   conflicts are resolved or a coexistence plan is approved, and the
   package/product name decision is recorded.
 - **MIT:** the root `LICENSE` is MIT, package metadata and notices agree,

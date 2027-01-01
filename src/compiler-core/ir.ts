@@ -9,7 +9,7 @@ export interface IRNode {
 }
 
 export interface IRProgram {
-  format: "motif-ir";
+  format: "linefx-ir";
   version: 1;
   sourceName: string;
   sourceText: string;
@@ -41,5 +41,5 @@ export function lowerToIR(program: Program, sourceText: string, sourceName = "<i
     for (const child of Object.values(node)) visit(child, childParentId);
   };
   visit(program);
-  return { format: "motif-ir", version: 1, sourceName, sourceText, ast: program, nodes };
+  return { format: "linefx-ir", version: 1, sourceName, sourceText, ast: program, nodes };
 }

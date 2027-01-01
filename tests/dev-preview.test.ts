@@ -18,14 +18,18 @@ const previewName = browserAvailable
 
 describe("browser dev preview", () => {
   previewTest(previewName, async () => {
-    const build = spawnSync("npm", ["run", "build:cli", "--silent"], {
+    const buildCommand = process.env.npm_execpath ? process.execPath : "npm";
+    const buildArgs = process.env.npm_execpath
+      ? [process.env.npm_execpath, "run", "build:cli", "--silent"]
+      : ["run", "build:cli", "--silent"];
+    const build = spawnSync(buildCommand, buildArgs, {
       cwd: process.cwd(),
       encoding: "utf8",
-      shell: true,
+      shell: false,
     });
     expect(build.status, build.stderr).toBe(0);
-    const directory = mkdtempSync(path.join(process.cwd(), ".tmp-motif-dev-"));
-    const source = path.join(directory, "preview.motif");
+    const directory = mkdtempSync(path.join(process.cwd(), ".tmp-linefx-dev-"));
+    const source = path.join(directory, "preview.lfx");
     writeFileSync(source, "canvas 100 100\ncircle mark at center size 20");
     const port = 31000 + Math.floor(Math.random() * 1000);
     const child = spawn(process.execPath, [
@@ -49,7 +53,7 @@ describe("browser dev preview", () => {
         await page.goto(url, { waitUntil: "domcontentloaded", timeout: 15000 });
         const content = await page.content();
         expect(content).toContain("<canvas");
-        expect(content).toContain('new EventSource("/__motif_reload")');
+        expect(content).toContain('new EventSource("/__linefx_reload")');
         expect(content).toContain("source.onmessage");
       } finally {
         await browser.close();

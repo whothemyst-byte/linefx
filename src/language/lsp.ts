@@ -1,6 +1,6 @@
-import { compileSource } from "../compiler-core/index.js";
+import { compileSource, legacyExtensionWarning } from "../compiler-core/index.js";
 import type { Program, Statement } from "../compiler-core/ast.js";
-import { formatMotif } from "../cli/formatter.js";
+import { formatLineFX } from "../cli/formatter.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -9,7 +9,8 @@ type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type Handler = (request: Record<string, Json>) => unknown | Promise<unknown>;
 
 const keywords = [
-  "canvas", "background", "seed", "let", "set", "add", "circle", "rect",
+  "canvas", "background", "seed", "duration", "scene", "clip", "audio",
+  "transition", "trim", "volume", "fade", "let", "set", "add", "circle", "rect",
   "line", "polygon", "path", "text", "image", "move", "rotate", "scale",
   "animate", "sequence", "parallel", "loop", "group", "if", "else", "repeat",
   "for", "function", "call", "return", "component", "place", "import",
@@ -38,6 +39,11 @@ const hoverDocs: Record<string, string> = {
   function: "Declare a reusable function.",
   component: "Declare a reusable component.",
   group: "Group statements under a named group.",
+  duration: "Set a positive output duration.",
+  scene: "Declare a timed scene; scenes play in source order.",
+  clip: "Trim a local video file inside a scene.",
+  audio: "Add a local audio track with timeline offset and linear volume.",
+  transition: "Fade between two adjacent scenes.",
   sequence: "Run animations in sequence.",
   parallel: "Run animations in parallel.",
   loop: "Repeat a block forever or a fixed number of times.",
@@ -47,9 +53,11 @@ const position = (line: number, character: number): Json => ({ line, character }
 const range = (line: number, start: number, end: number): Json =>
   ({ start: position(line, start), end: position(line, end) });
 
-const diagnostic = (code: string, line: number, column: number, message: string, suggestion: string): Json =>
+const diagnostic = (
+  code: string, line: number, column: number, message: string, suggestion: string, severity = 1,
+): Json =>
   ({ range: range(Math.max(0, line - 1), Math.max(0, column - 1), Math.max(0, column - 1)),
-    severity: 1, source: "motif", code, message: `${message} Fix: ${suggestion}` });
+    severity, source: "linefx", code, message: `${message} Fix: ${suggestion}` });
 
 const symbolKind = (kind: string): number =>
   kind === "function" ? 12 : kind === "component" ? 5 : kind === "group" ? 19 :
@@ -63,7 +71,7 @@ const declarationKind = (kind: string): string =>
 const extractLocalSymbols = (source: string): LocalSymbol[] => {
   const output: LocalSymbol[] = [];
   const add = (name: string, kind: string, line: number, start: number): void => {
-    if (/^(?:canvas|background|seed|let|set|add|circle|rect|line|polygon|path|text|image|move|rotate|scale|animate|sequence|parallel|loop|group|if|else|repeat|for|function|call|return|component|place|import|export|gradient|frame|rate|end|forever|times|at|size|from|to|be|with|linear|radial)$/.test(name)) return;
+    if (/^(?:canvas|background|seed|duration|scene|clip|audio|transition|trim|volume|fade|let|set|add|circle|rect|line|polygon|path|text|image|move|rotate|scale|animate|sequence|parallel|loop|group|if|else|repeat|for|function|call|return|component|place|import|export|gradient|frame|rate|end|forever|times|at|size|from|to|be|with|linear|radial)$/.test(name)) return;
     output.push({ name, kind: declarationKind(kind), line, start });
   };
   const lines = source.split(/\r?\n/);
@@ -211,7 +219,7 @@ export function createLspServer(): {
         if (entry.isSymbolicLink()) continue;
         if (entry.isDirectory()) {
           if (!["node_modules", ".git", "dist", "dist-cli"].includes(entry.name)) visit(full);
-        } else if (entry.isFile() && entry.name.endsWith(".motif")) {
+        } else if (entry.isFile() && /\.(?:lfx|motif)$/i.test(entry.name)) {
           try {
             const real = fs.realpathSync(full);
             if (real !== root && !real.startsWith(root + path.sep)) continue;
@@ -257,8 +265,27 @@ export function createLspServer(): {
   };
   const publishDiagnostics = (uri: string, source: string): Json => {
     const result = compileSource(source, uri);
-    const items = result.ok ? [] : result.diagnostics.map((item) =>
+    const items: Json[] = result.ok ? [] : result.diagnostics.map((item) =>
       diagnostic(item.code, item.line, item.column, item.message, item.suggestion));
+    const deprecatedFile = legacyExtensionWarning(uri);
+    if (deprecatedFile) {
+      items.push(diagnostic(deprecatedFile.code, deprecatedFile.line, deprecatedFile.column,
+        deprecatedFile.message, deprecatedFile.suggestion, 2));
+    }
+    const seenImports = new Set<string>();
+    const legacyImport = /\bfrom\s+"([^"]+\.motif)"/gi;
+    for (const match of source.matchAll(legacyImport)) {
+      const specifier = match[1]!;
+      if (seenImports.has(specifier)) continue;
+      seenImports.add(specifier);
+      const index = match.index ?? 0;
+      const preceding = source.slice(0, index);
+      const line = preceding.split(/\r?\n/).length;
+      const column = index - preceding.lastIndexOf("\n");
+      items.push(diagnostic("LINEFX-W001", line, column,
+        `The imported module "${specifier}" uses the deprecated .motif extension.`,
+        "Rename the module to .lfx and update this import.", 2));
+    }
     return { uri, diagnostics: items };
   };
   const handle: Handler = async (request: Record<string, Json>) => {
@@ -313,7 +340,7 @@ export function createLspServer(): {
     if (method === "textDocument/completion") {
       const items = [...keywords, ...builtins].map((label) => ({
         label, kind: keywords.includes(label) ? 14 : 3,
-        detail: keywords.includes(label) ? "Motif keyword" : "Motif built-in",
+        detail: keywords.includes(label) ? "LineFX keyword" : "LineFX built-in",
       }));
       const local = new Map<string, { kind: string }>();
       for (const source of documents.values())
@@ -324,7 +351,7 @@ export function createLspServer(): {
       }
       for (const [label, detail] of local)
         items.push({ label, kind: localCompletionKind(detail.kind),
-          detail: detail.kind === "local" ? "Workspace symbol" : "Motif local symbol" });
+          detail: detail.kind === "local" ? "Workspace symbol" : "LineFX local symbol" });
       return { isIncomplete: false, items };
     }
     if (method === "workspace/symbol") {
@@ -348,7 +375,7 @@ export function createLspServer(): {
     if (method === "textDocument/formatting") {
       const textDocument = params.textDocument as Record<string, Json>;
       const source = documents.get(String(textDocument.uri)) ?? "";
-      const formatted = formatMotif(source);
+      const formatted = formatLineFX(source);
       if (formatted === source) return [];
       const lines = source.split(/\r?\n/);
       const last = lines[lines.length - 1] ?? "";

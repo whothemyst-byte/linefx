@@ -1,16 +1,19 @@
 import type {
   Expression,
+  FontStatement,
   FunctionStatement,
+  LayoutStatement,
   Program,
   ShapePosition,
   Statement,
 } from "./ast.js";
 import { assetPathError } from "./assets.js";
-import { diagnosticCodes, MotifError, type Diagnostic, type DiagnosticCode } from "./errors.js";
+import { diagnosticCodes, LineFXError, type Diagnostic, type DiagnosticCode } from "./errors.js";
 
 const namedColors = new Set(
   `aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen transparent`.split(" "),
 );
+const builtinFonts = new Set(["sans", "serif", "mono"]);
 
 interface BuiltinDefinition {
   min: number;
@@ -45,6 +48,8 @@ export function check(program: Program): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
   const functions = new Map<string, FunctionStatement>();
   const gradients = new Map<string, Extract<Statement, { kind: "gradient" }>>();
+  const layouts = new Map<string, LayoutStatement>();
+  const fonts = new Map<string, FontStatement>();
   const shapes = new Map<string, Statement>();
   const components = new Map<string, Extract<Statement, { kind: "component" }>>();
   const placements = new Set<string>();
@@ -57,8 +62,27 @@ export function check(program: Program): Diagnostic[] {
   ): void => {
     diagnostics.push({ ...node, code, message, suggestion });
   };
+  const fontKey = (family: string, weight: number): string =>
+    `${family.toLowerCase()}:${weight}`;
   const walkDeclarations = (statements: Statement[]): void => {
     for (const statement of statements) {
+      if (statement.kind === "layout") {
+        if (layouts.has(statement.name)) {
+          report(statement, `The layout "${statement.name}" is defined more than once.`,
+            "Give each layout a unique name.", diagnosticCodes.duplicateLayout);
+        } else {
+          layouts.set(statement.name, statement);
+        }
+      }
+      if (statement.kind === "font") {
+        const key = fontKey(statement.family, statement.weight);
+        if (fonts.has(key)) {
+          report(statement, `The font "${statement.family}" at weight ${statement.weight} is registered more than once.`,
+            "Keep only one declaration for each family and weight.", diagnosticCodes.duplicateFont);
+        } else {
+          fonts.set(key, statement);
+        }
+      }
       if (statement.kind === "function") {
         if (functions.has(statement.name)) {
           report(statement, `The function "${statement.name}" is defined more than once.`, "Give each function a unique name.", diagnosticCodes.duplicateFunction);
@@ -124,6 +148,21 @@ export function check(program: Program): Diagnostic[] {
   }
   if (canvases.length > 0 && program.statements[0] !== canvases[0]) {
     report(canvases[0]!, "The canvas must be the first statement.", "Move the canvas statement to the top of the file.", diagnosticCodes.canvasOrder);
+  }
+  const containsArtwork = (statement: Statement): boolean =>
+    isShape(statement) || statement.kind === "group" ||
+    nestedStatements(statement).some((body) => body.some(containsArtwork));
+  let shapeSeen = false;
+  for (const statement of program.statements) {
+    if (statement.kind === "font" && shapeSeen) {
+      report(statement, "Font declarations must appear before shapes that use them.",
+        "Move the font declaration above the artwork.", diagnosticCodes.invalidFontDeclaration);
+    }
+    if (statement.kind === "layout" && shapeSeen) {
+      report(statement, "Layouts must be declared before shapes that use them.",
+        "Move the layout declaration above the first shape or group.", diagnosticCodes.layoutOrder);
+    }
+    if (containsArtwork(statement)) shapeSeen = true;
   }
   const frameRates = program.statements.filter((statement) => statement.kind === "frameRate");
   if (frameRates.length > 1) {
@@ -261,6 +300,23 @@ export function check(program: Program): Diagnostic[] {
       checkExpression(position.y, scope);
     }
   };
+  const checkLayoutReference = (node: { line: number; column: number; layout?: string }): void => {
+    if (node.layout && !layouts.has(node.layout)) {
+      report(node, `I can't find a layout named "${node.layout}".`,
+        "Declare the layout before using it, or check its spelling.", diagnosticCodes.unknownLayout);
+    }
+  };
+  const checkFontWeight = (expression: Expression | undefined, node: { line: number; column: number }): number | undefined => {
+    if (!expression) return 400;
+    if (expression.kind !== "literal" || typeof expression.value !== "number" ||
+        !Number.isInteger(expression.value) || expression.value < 100 ||
+        expression.value > 900 || expression.value % 100 !== 0) {
+      report(expression ?? node, "Font weight must be a static number from 100 to 900 in increments of 100.",
+        "Use a numeric weight such as 400 or 700.", diagnosticCodes.invalidFontWeight);
+      return undefined;
+    }
+    return expression.value;
+  };
   const checkStyle = (
     style: { color?: Expression; strokeColor?: Expression; strokeWidth?: Expression; opacity?: Expression },
     scope: Set<string>,
@@ -286,12 +342,64 @@ export function check(program: Program): Diagnostic[] {
           checkExpression(statement.width, scope);
           checkExpression(statement.height, scope);
           break;
+        case "layout":
+          if (statements !== program.statements) {
+            report(statement, "Layouts can only be declared at the top level.",
+              "Move this layout declaration below canvas and above the shapes that use it.", diagnosticCodes.layoutOrder);
+          }
+          checkPosition(statement.position, scope);
+          checkExpression(statement.width, scope);
+          checkExpression(statement.height, scope);
+          checkPositiveLiteral(statement.width, "Layout width", report);
+          checkPositiveLiteral(statement.height, "Layout height", report);
+          break;
+        case "font":
+          if (statements !== program.statements) {
+            report(statement, "Fonts can only be registered at the top level.",
+              "Move this font declaration to the top level.", diagnosticCodes.invalidFontDeclaration);
+          }
+          if (!statement.family.trim() || builtinFonts.has(statement.family.toLowerCase())) {
+            report(statement, "A custom font needs a non-empty family name that isn't a built-in font name.",
+              'Use a name such as "Brand Sans".', diagnosticCodes.invalidFontDeclaration);
+          }
+          if (!Number.isInteger(statement.weight) || statement.weight < 100 ||
+              statement.weight > 900 || statement.weight % 100 !== 0) {
+            report(statement, "Font weight must be from 100 to 900 in increments of 100.",
+              "Use a numeric weight such as 400 or 700.", diagnosticCodes.invalidFontWeight);
+          }
+          {
+            const pathError = assetPathError(statement.source);
+            if (pathError === "remote") {
+              report(statement, "Remote font URLs aren't supported.",
+                "Use a relative local WOFF2, TTF, or OTF path.", diagnosticCodes.remoteAsset);
+            } else if (pathError === "escape") {
+              report(statement, "This font path escapes the project root.",
+                "Use a relative path such as fonts/brand.woff2.", diagnosticCodes.assetEscape);
+            }
+          }
+          if (!/\.(?:woff2|ttf|otf)$/i.test(statement.source)) {
+            report(statement, "Only WOFF2, TTF, and OTF font files are supported.",
+              "Use a local .woff2, .ttf, or .otf file.", diagnosticCodes.unsupportedFont);
+          }
+          break;
         case "gradient":
           break;
         case "frameRate":
           if (statements !== program.statements) {
             report(statement, "Frame rate can only be declared at the top level.", "Move frame rate after canvas and before statements that use time values.", diagnosticCodes.frameRateOrder);
           }
+          break;
+        case "duration":
+        case "clip":
+        case "audio":
+        case "transition":
+          break;
+        case "scene":
+          if (statements !== program.statements) {
+            report(statement, "Scenes can only be declared at the top level.",
+              "Move this scene block below the canvas declaration.", diagnosticCodes.invalidTimeline);
+          }
+          checkStatements(statement.body, scope, inFunction, shapeTargets, inComponentBody);
           break;
         case "background":
           checkExpression(statement.color, scope, true);
@@ -356,22 +464,26 @@ export function check(program: Program): Diagnostic[] {
           }
           break;
         case "circle":
+          checkLayoutReference(statement);
           checkPosition(statement.position, scope);
           checkExpression(statement.size, scope);
           checkStyle(statement.style, scope);
           break;
         case "rect":
+          checkLayoutReference(statement);
           checkPosition(statement.position, scope);
           checkExpression(statement.width, scope);
           checkExpression(statement.height, scope);
           checkStyle(statement.style, scope);
           break;
         case "line":
+          checkLayoutReference(statement);
           checkPosition(statement.from, scope);
           checkPosition(statement.to, scope);
           checkStyle(statement.style, scope);
           break;
         case "polygon":
+          checkLayoutReference(statement);
           checkPosition(statement.position, scope);
           for (const [x, y] of statement.points) {
             checkExpression(x, scope);
@@ -380,6 +492,7 @@ export function check(program: Program): Diagnostic[] {
           checkStyle(statement.style, scope);
           break;
         case "path":
+          checkLayoutReference(statement);
           checkPosition(statement.position, scope);
           for (const command of statement.commands) {
             if (command.kind === "move" || command.kind === "line") {
@@ -401,12 +514,38 @@ export function check(program: Program): Diagnostic[] {
           }
           checkStyle(statement.style, scope);
           break;
-        case "text":
+        case "text": {
+          checkLayoutReference(statement);
           checkPosition(statement.position, scope);
           checkExpression(statement.size, scope);
+          const captionStart = statement.from ? literalTime(statement.from) : undefined;
+          const captionEnd = statement.to ? literalTime(statement.to) : undefined;
+          if (statement.from && captionStart === undefined) {
+            report(statement.from, "Caption start must be a static time literal.",
+              "Use a value such as from 2s.", diagnosticCodes.invalidTimeline);
+          }
+          if (statement.to && captionEnd === undefined) {
+            report(statement.to, "Caption end must be a static time literal.",
+              "Use a value such as to 4s.", diagnosticCodes.invalidTimeline);
+          }
+          if (statement.from && statement.to && captionStart !== undefined &&
+              captionEnd !== undefined && captionEnd <= captionStart) {
+            report(statement.to, "Caption end must be later than its start.",
+              "Set the end time after the start time.", diagnosticCodes.invalidTimeline);
+          }
           checkStyle(statement.style, scope);
+          const fontWeight = checkFontWeight(statement.style.fontWeight, statement);
+          const fontFamily = statement.style.fontFamily ?? "sans";
+          if (!builtinFonts.has(fontFamily.toLowerCase()) && fontWeight !== undefined &&
+              !fonts.has(fontKey(fontFamily, fontWeight))) {
+            report(statement, `Font family "${fontFamily}" isn't registered at weight ${fontWeight}.`,
+              `Register that family and weight with a local font declaration, or use sans, serif, or mono.`,
+              diagnosticCodes.unknownFontFamily);
+          }
           break;
+        }
         case "image":
+          checkLayoutReference(statement);
           {
             const pathError = assetPathError(statement.source);
             if (pathError === "remote") {
@@ -577,6 +716,7 @@ export function check(program: Program): Diagnostic[] {
     }
   }
   checkStatements(program.statements, topScope, false);
+  checkTimeline(program, report);
   for (const component of components.values()) {
     const parameterNames = new Set<string>();
     for (const parameter of component.parameters) {
@@ -621,7 +761,7 @@ export function check(program: Program): Diagnostic[] {
 export function validate(program: Program): void {
   const [diagnostic] = check(program);
   if (diagnostic) {
-    throw new MotifError(diagnostic.message, diagnostic.line, diagnostic.column, diagnostic.suggestion, diagnostic.code);
+    throw new LineFXError(diagnostic.message, diagnostic.line, diagnostic.column, diagnostic.suggestion, diagnostic.code);
   }
 }
 
@@ -635,6 +775,7 @@ function nestedStatements(statement: Statement): Statement[][] {
     case "parallel":
     case "loop":
     case "group":
+    case "scene":
     case "repeat":
     case "function":
     case "for":
@@ -644,6 +785,175 @@ function nestedStatements(statement: Statement): Statement[][] {
       return [statement.consequent, statement.alternate];
     default:
       return [];
+  }
+}
+
+function checkTimeline(
+  program: Program,
+  report: (node: { line: number; column: number }, message: string, suggestion: string, code: DiagnosticCode) => void,
+): void {
+  const top = program.statements;
+  const durations = top.filter((statement) => statement.kind === "duration");
+  if (durations.length > 1) {
+    for (const extra of durations.slice(1)) {
+      report(extra, "A project can declare its output duration only once.",
+        "Keep one duration statement near the canvas declaration.", diagnosticCodes.invalidTimeline);
+    }
+  }
+  const outputDuration = durations[0] ? literalTime(durations[0].value) : undefined;
+  if (durations[0] && (outputDuration === undefined || outputDuration <= 0)) {
+    report(durations[0], "Output duration must be a positive static time.",
+      "Use a time literal such as duration 8s.", diagnosticCodes.invalidTimeline);
+  }
+
+  const scenes = top.filter((statement) => statement.kind === "scene");
+  const sceneIndices = new Map<string, number>();
+  const sceneDurations: number[] = [];
+  const clipNames = new Set<string>();
+  const audioNames = new Set<string>();
+  for (const [index, scene] of scenes.entries()) {
+    if (sceneIndices.has(scene.name)) {
+      report(scene, `The scene "${scene.name}" is declared more than once.`,
+        "Give each scene a unique name.", diagnosticCodes.duplicateScene);
+    } else {
+      sceneIndices.set(scene.name, index);
+    }
+    const sceneDuration = literalTime(scene.duration);
+    sceneDurations[index] = sceneDuration ?? 0;
+    if (sceneDuration === undefined || sceneDuration <= 0) {
+      report(scene.duration, "Scene duration must be a positive static time.",
+        "Use a time literal such as scene opening for 3s.", diagnosticCodes.invalidTimeline);
+    }
+    for (const item of scene.body) {
+      if (item.kind === "clip") {
+        if (clipNames.has(item.name)) {
+          report(item, `The clip "${item.name}" is declared more than once.`,
+            "Give each clip a unique name.", diagnosticCodes.invalidMedia);
+        }
+        clipNames.add(item.name);
+        validateMediaSource(item.source, "video", item, report);
+        const from = literalTime(item.trimStart);
+        const to = literalTime(item.trimEnd);
+        if (from === undefined || to === undefined || from < 0 || to <= from) {
+          report(item, "A video trim must use a non-negative start and a later static end time.",
+            'Write trim 1s to 4s with the end greater than the start.', diagnosticCodes.invalidTimeline);
+        }
+      } else if (item.kind === "audio") {
+        report(item, "Audio tracks can only be declared at the top level.",
+          "Move the audio statement outside the scene block.", diagnosticCodes.invalidTimeline);
+      } else if (containsMedia(item)) {
+        report(item, "Media statements can't be nested inside scene artwork blocks.",
+          "Place clips directly inside the scene and audio tracks at the top level.", diagnosticCodes.invalidTimeline);
+      }
+    }
+  }
+  for (const statement of top) {
+    if (statement.kind === "clip") {
+      report(statement, "A video clip must be inside a scene.",
+        "Move it into a scene block.", diagnosticCodes.invalidTimeline);
+    }
+    if (statement.kind === "audio") {
+      if (audioNames.has(statement.name)) {
+        report(statement, `The audio track "${statement.name}" is declared more than once.`,
+          "Give each audio track a unique name.", diagnosticCodes.invalidMedia);
+      }
+      audioNames.add(statement.name);
+      validateMediaSource(statement.source, "audio", statement, report);
+      const start = literalTime(statement.at);
+      const volume = literalTime(statement.volume);
+      const trimStart = statement.trimStart ? literalTime(statement.trimStart) : undefined;
+      const trimEnd = statement.trimEnd ? literalTime(statement.trimEnd) : undefined;
+      if (start === undefined || start < 0) {
+        report(statement.at, "Audio start must be a non-negative static time.",
+          "Use a time literal such as at 0s.", diagnosticCodes.invalidTimeline);
+      }
+      if (volume === undefined || volume < 0 || volume > 1) {
+        report(statement.volume, "Audio volume must be a static value from 0 to 1.",
+          "Use a linear gain such as volume 0.3.", diagnosticCodes.invalidTimeline);
+      }
+      if (statement.trimStart && (trimStart === undefined || trimEnd === undefined ||
+          trimStart < 0 || trimEnd <= trimStart)) {
+        report(statement, "An audio trim must use a non-negative start and a later static end time.",
+          "Write trim 1s to 4s with the end greater than the start.", diagnosticCodes.invalidTimeline);
+      }
+    }
+  }
+
+  const transitions = top.filter((statement) => statement.kind === "transition");
+  const transitionByPair = new Map<string, number>();
+  for (const transition of transitions) {
+    const from = sceneIndices.get(transition.from);
+    const to = sceneIndices.get(transition.to);
+    const duration = literalTime(transition.duration);
+    if (from === undefined || to === undefined) {
+      report(transition, "A transition refers to an unknown scene.",
+        "Use the names of two scenes declared in this file.", diagnosticCodes.unknownScene);
+      continue;
+    }
+    if (to !== from + 1 || duration === undefined || duration <= 0 ||
+        duration > sceneDurations[from]! || duration > sceneDurations[to]!) {
+      report(transition, "A fade must connect adjacent scenes and fit within both scene durations.",
+        "Place the transition between neighboring scenes and choose a positive duration no longer than either scene.", diagnosticCodes.invalidTransition);
+      continue;
+    }
+    const key = `${from}:${to}`;
+    if (transitionByPair.has(key)) {
+      report(transition, "Only one transition is allowed between a pair of scenes.",
+        "Keep a single fade declaration for these adjacent scenes.", diagnosticCodes.invalidTransition);
+    } else {
+      transitionByPair.set(key, duration);
+    }
+  }
+  if ((scenes.length > 0 || top.some((statement) => statement.kind === "audio")) &&
+      scenes.length === 0 && outputDuration === undefined) {
+    report(top.find((statement) => statement.kind === "audio")!,
+      "Audio-only projects need an explicit output duration.",
+      "Add a duration statement, for example duration 8s.", diagnosticCodes.invalidTimeline);
+  }
+  if (outputDuration !== undefined && scenes.length > 0) {
+    let derivedDuration = sceneDurations.reduce((total, value) => total + value, 0);
+    for (const duration of transitionByPair.values()) derivedDuration -= duration;
+    if (outputDuration < derivedDuration) {
+      report(durations[0]!, "Output duration is shorter than the scene timeline.",
+        "Increase duration or shorten the scenes and transitions.", diagnosticCodes.invalidTimeline);
+    }
+  }
+
+  function containsMedia(statement: Statement): boolean {
+    if (statement.kind === "clip" || statement.kind === "audio") return true;
+    return nestedStatements(statement).some((body) => body.some(containsMedia));
+  }
+}
+
+function literalTime(expression: Expression): number | undefined {
+  if ((expression.kind === "literal" || expression.kind === "time") &&
+      typeof expression.value === "number" && Number.isFinite(expression.value)) {
+    return expression.value;
+  }
+  return undefined;
+}
+
+function validateMediaSource(
+  source: string,
+  kind: "video" | "audio",
+  node: { line: number; column: number },
+  report: (node: { line: number; column: number }, message: string, suggestion: string, code: DiagnosticCode) => void,
+): void {
+  const pathError = assetPathError(source);
+  if (pathError === "remote") {
+    report(node, `Remote ${kind} URLs aren't supported.`,
+      `Use a local ${kind} file beneath the project root.`, diagnosticCodes.remoteAsset);
+  } else if (pathError === "escape") {
+    report(node, `This ${kind} path escapes the project root.`,
+      `Use a relative path such as media/${kind === "video" ? "shot.mp4" : "score.wav"}.`, diagnosticCodes.assetEscape);
+  }
+  const extensions = kind === "video" ? /\.(?:mp4|mov|m4v|mkv|webm)$/i : /\.(?:wav|mp3|m4a|aac|ogg|flac)$/i;
+  if (!extensions.test(source)) {
+    report(node, `This ${kind} file extension isn't supported.`,
+      kind === "video"
+        ? "Use a local MP4, MOV, M4V, MKV, or WebM file."
+        : "Use a local WAV, MP3, M4A, AAC, OGG, or FLAC file.",
+      diagnosticCodes.invalidMedia);
   }
 }
 

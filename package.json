@@ -1,8 +1,16 @@
 {
-  "name": "motif-language",
+  "name": "linefx",
   "version": "1.0.1",
   "publishConfig": {
     "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/whothemyst-byte/linefx.git"
+  },
+  "homepage": "https://github.com/whothemyst-byte/linefx#readme",
+  "bugs": {
+    "url": "https://github.com/whothemyst-byte/linefx/issues"
   },
   "files": [
     "dist-cli",
@@ -12,10 +20,12 @@
     "README.md",
     "LICENSE",
     "SPEC.md",
+    "VISION.md",
     "ERROR-CODES.md",
     "CHANGELOG.md",
     "DECISIONS.md",
     "NAME-CHECK.md",
+    "RENAME-PLAN.md",
     "DEPENDENCY-LICENSES.md",
     "SECRET-SCAN.md",
     "PHASE-1-PROPOSALS.md",
@@ -25,11 +35,13 @@
     "DEMO-VIDEO-SCRIPT.md",
     "LAUNCH-POSTS.md",
     "RELEASE-CHECKLIST.md",
+    "PUBLIC-QUALITY-EVIDENCE.md",
     "website"
   ],
   "license": "MIT",
   "type": "module",
   "bin": {
+    "linefx": "dist-cli/tools/cli.js",
     "motif": "dist-cli/tools/cli.js"
   },
   "scripts": {
@@ -44,6 +56,8 @@
     "build:website": "vite build --config website/vite.config.ts",
     "build:core": "tsc --noEmit -p tsconfig.core.json",
     "build:cli": "tsc -p tsconfig.cli.json",
+    "package-smoke": "node tools/package-smoke.mjs",
+    "linefx": "node dist-cli/tools/cli.js",
     "motif": "node dist-cli/tools/cli.js",
     "dev": "vite",
     "licenses": "node tools/license-check.mjs"

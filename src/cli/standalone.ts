@@ -11,7 +11,7 @@ export function standaloneHtml(title: string, javascript: string): string {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${safeTitle} — Motif</title>
+  <title>${safeTitle} — LineFX</title>
   <style>
     :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101820; color: #f3eee4; }
     * { box-sizing: border-box; }
@@ -21,18 +21,30 @@ export function standaloneHtml(title: string, javascript: string): string {
 </head>
 <body>
   <canvas aria-label="${safeTitle}"></canvas>
-  <script>
+  <script type="module">
 ${javascript}
     const canvas = document.querySelector("canvas");
-    const duration = renderMotif(canvas, 0);
+    const showError = (error) => {
+      const panel = document.createElement("pre");
+      panel.textContent = error instanceof Error ? error.message : String(error);
+      panel.style.cssText = "position:fixed;inset:auto 1rem 1rem;margin:0;padding:1rem;background:#3b1717;color:#fff;white-space:pre-wrap";
+      document.body.append(panel);
+      console.error(error);
+    };
+    try {
+    await renderLineFX.loadFonts();
+    const duration = renderLineFX(canvas, 0);
     if (duration > 0) {
       const started = performance.now();
       const frame = (now) => {
         const elapsed = now - started;
-        renderMotif(canvas, Number.isFinite(duration) ? Math.min(elapsed, duration) : elapsed);
+        renderLineFX(canvas, Number.isFinite(duration) ? Math.min(elapsed, duration) : elapsed);
         if (!Number.isFinite(duration) || elapsed < duration) requestAnimationFrame(frame);
       };
       requestAnimationFrame(frame);
+    }
+    } catch (error) {
+      showError(error);
     }
   </script>
 </body>

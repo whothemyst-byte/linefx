@@ -1,0 +1,15 @@
+canvas preset landscape
+frame rate 30
+duration 5s
+
+scene opening for 3s
+  clip shot from "media/shot.mp4" trim 1s to 4s
+  text caption "A clear first line." at bottom center size 32 color ivory from 500ms to 2500ms
+end
+
+scene endcard for 2s
+  text endTitle "LINEFX" at center size 72 color ivory weight 700
+end
+
+audio score from "media/score.wav" at 0s volume 0.3 trim 1s to 4s
+transition opening to endcard fade over 500ms

@@ -85,6 +85,103 @@ function createCanvas(): {
 }
 
 describe("canvas runtime and compiler", () => {
+  it("resolves preset canvas sizes and positions relative to named layouts", () => {
+    const { canvas, translations } = createCanvas();
+    compile([
+      "canvas preset story",
+      "layout safe at 10 20 width 80 height 60",
+      "circle mark in safe at top left size 20",
+      "circle centerMark at center size 20",
+    ].join("\n")).render(canvas);
+
+    expect(canvas.width).toBe(1080);
+    expect(canvas.height).toBe(1920);
+    expect(translations).toContainEqual([10, 20]);
+    expect(translations).toContainEqual([540, 960]);
+  });
+
+  it("seeks scenes and timed captions deterministically, including overlapping fades", () => {
+    const source = [
+      "canvas 100 100",
+      "scene intro for 2s",
+      "  circle first at center size 20",
+      '  text caption "A line" at center size 16 from 500ms to 1500ms',
+      "end",
+      "scene outro for 2s",
+      "  circle second at center size 20",
+      "end",
+      "transition intro to outro fade over 500ms",
+    ].join("\n");
+    const compiled = compile(source);
+    const before = createCanvas();
+    compiled.render(before.canvas, 250);
+    expect(before.calls.filter((call) => call === "arc")).toHaveLength(1);
+    expect(before.calls.filter((call) => call === "fillText")).toHaveLength(0);
+
+    const transition = createCanvas();
+    compiled.render(transition.canvas, 1750);
+    expect(transition.calls.filter((call) => call === "arc")).toHaveLength(2);
+    expect(transition.calls.filter((call) => call === "fillText")).toHaveLength(0);
+
+    const caption = createCanvas();
+    compiled.render(caption.canvas, 1000);
+    expect(caption.calls.filter((call) => call === "fillText")).toHaveLength(1);
+  });
+
+  it("shows each scene background only during that scene and its fade", () => {
+    const compiled = compile([
+      "canvas 100 100",
+      "scene first for 1s",
+      "  background coral",
+      "end",
+      "scene second for 1s",
+      "  background navy",
+      "end",
+      "transition first to second fade over 500ms",
+    ].join("\n"));
+    const before = createCanvas();
+    compiled.render(before.canvas, 250);
+    expect(before.calls.filter((call) => call === "fillRect")).toHaveLength(1);
+
+    const transparent = createCanvas();
+    compiled.render(transparent.canvas, 250, undefined, { transparentBackground: true });
+    expect(transparent.calls.filter((call) => call === "fillRect")).toHaveLength(0);
+
+    const overlap = createCanvas();
+    compiled.render(overlap.canvas, 750);
+    expect(overlap.calls.filter((call) => call === "fillRect")).toHaveLength(2);
+  });
+
+  it("loads local font faces before rendering and reuses the loaded face", async () => {
+    const added: unknown[] = [];
+    let loadCount = 0;
+    class MockFontFace {
+      constructor(_family: string, _source: string, _descriptors: { weight: string }) {}
+      load(): Promise<MockFontFace> {
+        loadCount += 1;
+        return Promise.resolve(this);
+      }
+    }
+    vi.stubGlobal("FontFace", MockFontFace);
+    vi.stubGlobal("document", { fonts: { add: (font: unknown) => added.push(font) } });
+    try {
+      const source = [
+        "canvas 100 100",
+        'font "Display" weight 700 from "fonts/display.woff2"',
+        'text title "Hello" at center size 24 font "Display" weight 700',
+      ].join("\n");
+      const compiled = compile(source, "poster.lfx", {}, {
+        "fonts/display.woff2": "data:font/woff2;base64,d09GMg==",
+      });
+      await compiled.loadFonts();
+      await compiled.loadFonts();
+      expect(loadCount).toBe(1);
+      expect(added).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("draws validated local raster assets with aspect-preserving bounds", async () => {
     class MockImage {
       complete = false;
@@ -204,7 +301,7 @@ describe("canvas runtime and compiler", () => {
       invalid.render(invalidCanvas.canvas);
       throw new Error("Expected invalid list index to fail");
     } catch (error) {
-      expect(error).toMatchObject({ code: "MOTIF-R013" });
+      expect(error).toMatchObject({ code: "LINEFX-R013" });
     }
 
     const values = Array.from({ length: 10001 }, (_, index) => String(index)).join(", ");
@@ -214,7 +311,7 @@ describe("canvas runtime and compiler", () => {
       budget.render(budgetCanvas.canvas);
       throw new Error("Expected list budget to fail");
     } catch (error) {
-      expect(error).toMatchObject({ code: "MOTIF-R014" });
+      expect(error).toMatchObject({ code: "LINEFX-R014" });
     }
 
     const fields = Array.from({ length: 10001 }, (_, index) => `f${index}: ${index}`).join(", ");
@@ -224,20 +321,20 @@ describe("canvas runtime and compiler", () => {
       recordBudget.render(recordCanvas.canvas);
       throw new Error("Expected record budget to fail");
     } catch (error) {
-      expect(error).toMatchObject({ code: "MOTIF-R014" });
+      expect(error).toMatchObject({ code: "LINEFX-R014" });
     }
   }, 15000);
 
   it("reads and updates records with nested lists and missing-field diagnostics", () => {
     const source = [
       "canvas 100 100",
-      'let card be { title: "MOTIF", tint: coral, sizes: [10, 20] }',
+      'let card be { title: "LINEFX", tint: coral, sizes: [10, 20] }',
       "let cards be [{ tint: coral }]",
       "let cardTint be cards at 0.tint",
       "let title be card.title",
       "set card.tint to gold",
       "set card.sizes to [99, 20]",
-      "if card.title == \"MOTIF\" and card.tint == \"gold\" and card.sizes at 0 == 99 and cardTint == \"coral\"",
+      "if card.title == \"LINEFX\" and card.tint == \"gold\" and card.sizes at 0 == 99 and cardTint == \"coral\"",
       "  background coral",
       "end",
       "circle dot at center size card.sizes at 0 color ivory",
@@ -254,15 +351,15 @@ describe("canvas runtime and compiler", () => {
       missing.render(missingCanvas.canvas);
       throw new Error("Expected missing field to fail");
     } catch (error) {
-      expect(error).toMatchObject({ code: "MOTIF-R015" });
+      expect(error).toMatchObject({ code: "LINEFX-R015" });
     }
   });
 
   it("generates a self-contained JavaScript renderer and draws a named shape", () => {
     const compiled = compile("canvas 200 100\nbackground ivory\ncircle sun at center size 40 color coral");
     const { canvas, calls } = createCanvas();
-    expect(compiled.javascript).toContain("function renderMotif(canvas, time = 0, input = NEUTRAL_INPUT_SNAPSHOT)");
-    const renderer = new Function(`${compiled.javascript}\nreturn renderMotif;`)() as
+    expect(compiled.javascript).toContain("function renderLineFX(canvas, time = 0, input = NEUTRAL_INPUT_SNAPSHOT, options = {})");
+    const renderer = new Function(`${compiled.javascript}\nreturn renderLineFX;`)() as
       (target: HTMLCanvasElement, time?: number) => number;
     expect(renderer(canvas, 0)).toBe(0);
     expect(canvas.width).toBe(200);
@@ -519,13 +616,13 @@ describe("canvas runtime and compiler", () => {
   });
 
   it("compiles and renders each documented example", () => {
-    const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".motif"));
-    expect(examples).toHaveLength(31);
+    const examples = readdirSync(new URL("../examples/", import.meta.url)).filter((file) => file.endsWith(".lfx"));
+    expect(examples).toHaveLength(35);
     for (const example of examples) {
-      if (example === "brand.motif" || example === "14-modules.motif") continue;
+      if (example === "brand.lfx" || example === "14-modules.lfx") continue;
       const source = readFileSync(new URL(`../examples/${example}`, import.meta.url), "utf8");
       const { canvas } = createCanvas();
-      const compiled = example === "18-images.motif"
+      const compiled = example === "18-images.lfx"
         ? compile(source, "<input>", {
             "assets/poster.webp": `data:image/webp;base64,${readFileSync(new URL("../assets/poster.webp", import.meta.url)).toString("base64")}`,
           })
@@ -536,13 +633,17 @@ describe("canvas runtime and compiler", () => {
 
   it("compiles and renders the documented programs embedded in SPEC.md", () => {
     const spec = readFileSync(new URL("../SPEC.md", import.meta.url), "utf8");
-    const programs = [...spec.matchAll(/```motif\r?\n([\s\S]*?)\r?\n```/g)].map((match) => match[1]!);
-    expect(programs).toHaveLength(19);
+    const programs = [...spec.matchAll(/```linefx\r?\n([\s\S]*?)\r?\n```/g)].map((match) => match[1]!);
+    expect(programs).toHaveLength(25);
     const posterDataUrl = `data:image/webp;base64,${readFileSync(new URL("../assets/poster.webp", import.meta.url)).toString("base64")}`;
+    const fontAssets = {
+      "fonts/brand-regular.woff2": "data:font/woff2;base64,d09GMg==",
+      "fonts/brand-bold.woff2": "data:font/woff2;base64,d09GMg==",
+    };
     programs.forEach((source, index) => {
       if (source.trimStart().startsWith("export {")) return;
       const { canvas } = createCanvas();
-      const compiled = compile(source, "<input>", { "assets/poster.webp": posterDataUrl });
+      const compiled = compile(source, "<input>", { "assets/poster.webp": posterDataUrl }, fontAssets);
       expect(() => compiled.render(canvas), `SPEC example ${index + 1}`).not.toThrow();
     });
   });

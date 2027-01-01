@@ -1,4 +1,4 @@
-# Motif Phase 1: language proposals
+# LineFX Phase 1: language proposals
 
 **Status: proposals for review.** These additions are not part of the v1
 grammar and have not been implemented. Each item needs approval before its
@@ -24,7 +24,7 @@ specified and tested with the corresponding feature.
 **Recommendation:** Add ordered, zero-based list values with literal syntax
 and explicit mutation:
 
-```motif
+```linefx
 canvas 640 640
 let palette be [coral, ivory, gold]
 let accent be palette at 0
@@ -48,10 +48,10 @@ over an unbounded or externally supplied collection.
 **Recommendation:** Add named-field record literals, dot field reads, and
 `set` field updates:
 
-```motif
+```linefx
 canvas 640 640
-let card be { title: "MOTIF", tint: coral }
-let isMotif be card.title == "MOTIF"
+let card be { title: "LINEFX", tint: coral }
+let isMotif be card.title == "LINEFX"
 circle badge at center size 120 color card.tint
 set card.tint to gold
 ```
@@ -69,7 +69,7 @@ access remains familiar and statically parseable.
 **Recommendation:** Add a declarative `component` definition that expands
 into an independently targetable group instance:
 
-```motif
+```linefx
 canvas 640 640
 component badge(label, tint)
   circle back at center size label color tint
@@ -79,7 +79,7 @@ place badge(120, coral) as hero at 320 320
 
 Component-local coordinates are relative to the instance origin. Each
 placement gets a unique instance identity, so transforms do not accidentally
-affect every use of a component definition. Parameters are ordinary Motif
+affect every use of a component definition. Parameters are ordinary LineFX
 values; this initial proposal uses numeric and color parameters and does not
 add dynamic text interpolation. Reusing the existing drawing functions would
 be smaller, but would not provide instance identity or reliable per-instance
@@ -90,15 +90,15 @@ callbacks, and arbitrary UI-widget behavior.
 
 ### 4. Modules and imports
 
-**Recommendation:** Add explicit exports and relative `.motif` imports:
+**Recommendation:** Add explicit exports and relative `.lfx` imports:
 
-```motif
+```linefx
 canvas 640 640
-import { palette, drawMark } from "./brand.motif"
+import { palette, drawMark } from "./brand.lfx"
 call drawMark(palette)
 ```
 
-`brand.motif` must explicitly export both imported names. Resolve imports only
+`brand.lfx` must explicitly export both imported names. Resolve imports only
 through a project-provided source/asset loader. The CLI resolves relative
 files beneath the project root; the browser receives an explicit virtual-file
 map. Reject remote URLs, paths escaping the project root, duplicate exports,
@@ -114,7 +114,7 @@ resolution are deliberately out of scope.
 **Recommendation:** Preserve milliseconds and existing `ms`/`s` literals,
 then add an explicit frame rate and frame-duration unit:
 
-```motif
+```linefx
 canvas 640 640
 frame rate 60
 circle moon at 320 320 size 40
@@ -136,7 +136,7 @@ composition time, not a real-time application clock.
 
 **Recommendation:** Make a snapshot of input state available to expressions:
 
-```motif
+```linefx
 canvas 640 640
 circle cursor at mouse x mouse y size 24 color coral
 if key "Space" is down
@@ -159,7 +159,7 @@ input recording in the first input proposal.
 **Recommendation:** Add named linear and radial gradient resources with
 ordered color stops and normalized coordinates:
 
-```motif
+```linefx
 canvas 640 640
 gradient sunset
   linear from 0 0 to 1 1
@@ -182,7 +182,7 @@ definitions in the first gradient proposal.
 **Recommendation:** Support local raster assets through explicit project
 assets:
 
-```motif
+```linefx
 canvas 640 640
 image poster "assets/poster.webp" at center width 480 height 640
 ```
@@ -201,7 +201,7 @@ filesystem access outside the selected project.
 **Recommendation:** Add a path block with line, quadratic, cubic, and close
 commands, all expressed in local coordinates:
 
-```motif
+```linefx
 canvas 640 640
 path ribbon at center fill coral stroke ivory 3
   move 0 0
@@ -227,7 +227,7 @@ and per-node path animation in the first proposal.
 **Recommendation:** Extend pure built-ins with common numeric helpers
 (`abs`, `min`, `max`, `clamp`, `floor`, `ceil`, `round`, `sqrt`, `sin`,
 `cos`, `lerp`) and color constructors/mix helpers (`rgb`, `hsl`, `mix`,
-`lighten`, `darken`). Trigonometric inputs remain degrees to match Motif's
+`lighten`, `darken`). Trigonometric inputs remain degrees to match LineFX's
 angle convention. Color interpolation uses sRGB and returns a canonical
 CSS-compatible color value. Validate arity, finite values, and documented
 ranges; functions remain deterministic and cannot call host APIs.
@@ -242,7 +242,7 @@ a broad statistics, physics, or matrix library.
   behavior; minor releases add syntax, standard-library entries, or tooling
   features; breaking language or documented public-API changes require 2.0.
 - Treat the audited post-Phase-0 v1 grammar and behavior as the compatibility
-  baseline. Existing valid `.motif` programs must continue to parse and render
+  baseline. Existing valid `.lfx` programs must continue to parse and render
   equivalently throughout 1.x, except for documented security fixes.
 - New syntax should not invalidate existing identifiers merely by reserving a
   new keyword; use contextual recognition or an explicit migration path.
@@ -255,7 +255,7 @@ a broad statistics, physics, or matrix library.
 
 ## Deliberately outside this proposal set
 
-Motif remains a language for visual compositions, not a general-purpose
+LineFX remains a language for visual compositions, not a general-purpose
 application or systems language. This proposal set does not include arbitrary
 JavaScript, threads, network services, a package registry, unrestricted file
 access, database access, or a backend requirement for the playground.
