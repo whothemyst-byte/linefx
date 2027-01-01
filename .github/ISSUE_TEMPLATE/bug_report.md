@@ -3,7 +3,7 @@ name: Bug report
 about: Report a reproducible LineFX defect
 title: "[Bug]: "
 labels: bug
-assignees: ""
+assignees: "whothemyst-byte"
 ---
 
 ## Description

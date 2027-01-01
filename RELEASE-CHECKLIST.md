@@ -7,6 +7,11 @@ authorization.
 ## Before the gate
 
 - [ ] Confirm branch/commit and clean scoped working tree.
+- [ ] Confirm the release version was approved by the maintainer and recorded
+      using `RELEASE-RECORD-TEMPLATE.md`.
+- [ ] Create an annotated, signed `vMAJOR.MINOR.PATCH` tag for the approved
+      commit; verify the signer and tag locally before dispatching the artifact
+      workflow from that tag.
 - [ ] Record Node/npm/OS/browser versions.
 - [ ] Confirm requested gate: alpha, beta, or 1.0.
 - [ ] Open `RELEASE-PLAN.md` and assign evidence owner for every criterion.
@@ -53,7 +58,11 @@ authorization.
 - [ ] MIT license/package metadata/dependency notices consistent.
 - [ ] Security review/advisory path/dependency/secret scans passed.
 - [ ] Critical/high issues resolved or formally accepted with owner/date.
-- [ ] Release record signed/approved with CI commit and version.
+- [ ] Release record signed/approved with CI commit, version, tag signer,
+      artifact checksums, and GitHub build-provenance attestation links.
+- [ ] Verify attestations against the generated artifacts before distribution.
+- [ ] Package publication, GitHub release creation, and legacy npm package
+      deprecation have each received separate explicit approval.
 
 ## Final local commit
 

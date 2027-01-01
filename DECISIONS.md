@@ -495,3 +495,21 @@
 - The fresh-agent acceptance record is maintained in
   `PHASE-6-AGENT-TEST.md`; automated checks and lint are not a substitute for
   opening rendered frames and reviewing text fit.
+
+## Public operations
+
+- GitHub Issues stay enabled for public bug and feature reports. The bug
+  template assigns the current repository owner, `@whothemyst-byte`, and
+  `.github/CODEOWNERS` records the same current ownership. Governance documents
+  issue disposition and a five-business-day best-effort initial-response
+  target, not a service-level guarantee.
+- GitHub private vulnerability reporting is enabled. Suspected vulnerabilities
+  are handled privately, prioritized, and coordinated for disclosure according
+  to `SECURITY.md`.
+- Dependabot checks npm and GitHub Actions weekly; GitHub vulnerability alerts
+  and Dependabot security updates are enabled. Automated updates still require
+  maintainer review of CI, license impact, and compatibility.
+- Release artifacts require an annotated, signed version tag, a passing
+  release workflow, and GitHub build-provenance attestations. Version approval
+  and artifact evidence belong in the release record. Publishing and npm
+  deprecation remain separate explicit approvals.
