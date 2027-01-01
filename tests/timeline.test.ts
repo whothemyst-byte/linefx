@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -46,11 +46,12 @@ describe("media timeline", () => {
       await writeFile(path.join(root, "media", "accent.wav"), "");
       const timeline = compile(source).timeline!;
       const graph = timelineFilterGraph(timeline, root, 1920, 1080, 4);
+      const realRoot = await realpath(root);
       expect(graph.args).toEqual([
-        "-i", path.join(root, "media", "shot.mp4"),
-        "-i", path.join(root, "media", "end.mp4"),
-        "-i", path.join(root, "media", "score.wav"),
-        "-i", path.join(root, "media", "accent.wav"),
+        "-i", path.join(realRoot, "media", "shot.mp4"),
+        "-i", path.join(realRoot, "media", "end.mp4"),
+        "-i", path.join(realRoot, "media", "score.wav"),
+        "-i", path.join(realRoot, "media", "accent.wav"),
       ]);
       expect(graph.filterComplex).toContain("scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080");
       expect(graph.filterComplex).toContain("xfade=transition=fade:duration=0.5:offset=2.5");
