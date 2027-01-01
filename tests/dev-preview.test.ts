@@ -18,10 +18,14 @@ const previewName = browserAvailable
 
 describe("browser dev preview", () => {
   previewTest(previewName, async () => {
-    const build = spawnSync("npm", ["run", "build:cli", "--silent"], {
+    const buildCommand = process.env.npm_execpath ? process.execPath : "npm";
+    const buildArgs = process.env.npm_execpath
+      ? [process.env.npm_execpath, "run", "build:cli", "--silent"]
+      : ["run", "build:cli", "--silent"];
+    const build = spawnSync(buildCommand, buildArgs, {
       cwd: process.cwd(),
       encoding: "utf8",
-      shell: true,
+      shell: false,
     });
     expect(build.status, build.stderr).toBe(0);
     const directory = mkdtempSync(path.join(process.cwd(), ".tmp-linefx-dev-"));

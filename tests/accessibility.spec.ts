@@ -28,7 +28,7 @@ test("keyboard tab order reaches controls, examples, and source editor", async (
   await expect(page.locator("#share")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.locator("#load-assets")).toBeFocused();
-  for (let index = 0; index < 30; index += 1) {
+  for (let index = 0; index < 33; index += 1) {
     await page.keyboard.press("Tab");
     await expect(page.locator(".example-item").nth(index)).toBeFocused();
   }
@@ -57,7 +57,7 @@ test("keyboard focus remains visibly outlined", async ({ page }) => {
   expect(exampleOutline.style).not.toBe("none");
   expect(exampleOutline.width).not.toBe("0px");
 
-  for (let index = 1; index < 30; index += 1) {
+  for (let index = 1; index < 33; index += 1) {
     await page.keyboard.press("Tab");
   }
   await page.keyboard.press("Tab");
@@ -72,7 +72,7 @@ test("keyboard focus remains visibly outlined", async ({ page }) => {
 
 test("example list buttons have accessible names and current state", async ({ page }) => {
   const buttons = page.locator(".example-list .example-item");
-  await expect(buttons).toHaveCount(30);
+  await expect(buttons).toHaveCount(33);
   await expect(page.getByRole("button", { name: /Coral orbit/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Stacked rectangles/ })).toBeVisible();
   await expect(buttons.first()).toHaveAttribute("aria-current", "true");
