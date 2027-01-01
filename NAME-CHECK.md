@@ -11,8 +11,9 @@ review. The npm package and CLI are `linefx`; source files use `.lfx`.
   plugin exists. Search/discovery confusion is an accepted conflict.
 - No legal trademark clearance has been completed. This report is not legal
   advice or permission to publish under the name.
-- The GitHub repository is still `whothemyst-byte/motif`. Renaming it and
-  deprecating the old npm package require separate user approval.
+- The GitHub repository is now `whothemyst-byte/linefx`. The old
+  `whothemyst-byte/motif` name redirects; deprecating the old npm package
+  still requires separate approval.
 
 The Motif and alternative-name research below is retained as historical
 context; it no longer recommends a product name.
@@ -38,8 +39,8 @@ trademark clearance.
   `motif-language` repository in the top results; `ilbilgeulukoy/motif-language-app`
   is a separate mobile language-learning app.
 - The initial local workspace was inside `whothemyst-byte/Quan-Voice`. The
-  user later identified `whothemyst-byte/motif` as the correct repository,
-  which is the source of this LineFX checkout.
+  project later moved to `whothemyst-byte/motif` and was subsequently renamed
+  to `whothemyst-byte/linefx`.
 
 ### npm
 

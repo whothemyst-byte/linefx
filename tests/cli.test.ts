@@ -24,17 +24,17 @@ describe("standalone HTML output", () => {
     };
     expect(packageJson.repository).toEqual({
       type: "git",
-      url: "git+https://github.com/whothemyst-byte/motif.git",
+      url: "git+https://github.com/whothemyst-byte/linefx.git",
     });
-    expect(packageJson.homepage).toBe("https://github.com/whothemyst-byte/motif#readme");
+    expect(packageJson.homepage).toBe("https://github.com/whothemyst-byte/linefx#readme");
     expect(packageJson.bugs).toEqual({
-      url: "https://github.com/whothemyst-byte/motif/issues",
+      url: "https://github.com/whothemyst-byte/linefx/issues",
     });
 
     expect(readFileSync("SECURITY.md", "utf8"))
-      .toContain("https://github.com/whothemyst-byte/motif/security/advisories/new");
+      .toContain("https://github.com/whothemyst-byte/linefx/security/advisories/new");
     expect(readFileSync(".github/ISSUE_TEMPLATE/config.yml", "utf8"))
-      .toContain("https://github.com/whothemyst-byte/motif/security/advisories/new");
+      .toContain("https://github.com/whothemyst-byte/linefx/security/advisories/new");
   });
 
   it("embeds the generated renderer without external assets", () => {

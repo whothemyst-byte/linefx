@@ -52,7 +52,7 @@ connection.
 Requirements: Node.js 20.19+ or 22.12+, npm.
 
 ```sh
-git clone https://github.com/whothemyst-byte/motif.git linefx
+git clone https://github.com/whothemyst-byte/linefx.git linefx
 cd linefx
 npm install
 npm run dev

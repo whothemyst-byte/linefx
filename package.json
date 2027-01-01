@@ -6,11 +6,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/whothemyst-byte/motif.git"
+    "url": "git+https://github.com/whothemyst-byte/linefx.git"
   },
-  "homepage": "https://github.com/whothemyst-byte/motif#readme",
+  "homepage": "https://github.com/whothemyst-byte/linefx#readme",
   "bugs": {
-    "url": "https://github.com/whothemyst-byte/motif/issues"
+    "url": "https://github.com/whothemyst-byte/linefx/issues"
   },
   "files": [
     "dist-cli",

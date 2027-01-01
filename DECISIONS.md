@@ -2,9 +2,8 @@
 
 ## Rename from Motif
 
-- The product, CLI, and npm package are named **LineFX**; new source files use
-  `.lfx`. The GitHub repository remains `whothemyst-byte/motif` until the user
-  separately approves a repository rename.
+- The product, CLI, npm package, and GitHub repository are named **LineFX**;
+  new source files use `.lfx`.
 - The name check found no exact `linefx` npm package or GitHub repository in
   the preliminary searches, but `linefx.com` is registered and an exact
   "Line FX" Figma effects plugin exists. These are accepted discovery conflicts,

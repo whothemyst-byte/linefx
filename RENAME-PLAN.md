@@ -1,17 +1,16 @@
 # Repository and npm migration plan
 
-**Status:** prepared only. No repository rename, package publication, or npm
-deprecation has been performed. Each external action below requires the user's
-explicit approval.
+**Status:** the GitHub repository rename to `whothemyst-byte/linefx` has been
+completed. Package publication and npm package deprecation remain separate
+approval-gated external actions.
 
 ## GitHub repository rename
 
-Proposed destination: `whothemyst-byte/linefx`.
+Completed destination: `whothemyst-byte/linefx`.
 
-1. Before approval, check that the destination repository name is available and
-   confirm the GitHub owner and repository settings.
-2. With explicit approval, rename the repository in GitHub settings. Do not
-   create a second public repository or transfer ownership as part of this step.
+1. Confirm that the destination repository exists under the LineFX name.
+2. Keep one repository; do not create a second public repository or transfer
+   ownership as part of this migration.
 3. Update local `origin` URLs, clone instructions, badges, workflows, website
    links, and repository references to `whothemyst-byte/linefx`.
 4. Verify the renamed repository, default branch, GitHub Pages/actions, package
@@ -35,6 +34,5 @@ Target package: `linefx`. Legacy package: `motif-language`.
 
 ## Current gate
 
-This implementation stage does not perform any of these registry or GitHub
-actions. The user must approve the repository rename, package publication, and
-legacy package deprecation as separate external actions.
+The GitHub repository rename is complete. Package publication and legacy npm
+package deprecation remain separate approval-gated external actions.
