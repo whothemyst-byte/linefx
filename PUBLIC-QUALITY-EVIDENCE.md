@@ -1,8 +1,8 @@
 # Public quality evidence
 
-This record captures the local public-quality evidence run for LineFX. It does
-not claim remote GitHub Actions results or a clean-machine install on systems
-that were not executed.
+This record captures local checks, clean-clone verification, and linked
+GitHub-hosted CI/deployment evidence for LineFX. It does not claim a public npm
+installation or trademark clearance.
 
 ## Environment
 
@@ -39,9 +39,7 @@ that were not executed.
 The accessibility suite is Chromium-only by test declaration. Firefox and
 WebKit entries are reported as skipped rather than pass/fail evidence.
 
-The cross-platform CI workflow also declares Linux, macOS, and Windows runners
-for tests, builds, license checks, benchmarks, and package smoke. Its
-GitHub-hosted runs must still be reviewed for a definitive remote CI matrix.
+GitHub-hosted cross-platform and browser CI results are recorded below.
 
 ## Clean tarball install evidence
 
@@ -54,10 +52,8 @@ repository, initializes a separate npm project, installs the tarball, and runs:
 - `linefx build hello.lfx`
 - legacy `.motif` check through the LineFX CLI
 
-This is a clean temporary-install smoke test, not evidence of publication or a
-clean clone on macOS/Linux. Public release evidence requires successful
-GitHub Actions runs on all three supported OS runners and a clean clone/new-user
-tutorial transcript.
+This is a clean temporary-install smoke test, not evidence of publication.
+Package smoke runs passed on Linux, macOS, and Windows in the linked CI run.
 
 ## Clean-clone tutorial and exports
 
@@ -81,18 +77,39 @@ Node.js 24.13.0 and npm 11.6.2:
 
 The website and playground were built locally with repository subpath bases.
 The site assets resolve under `/linefx/`; the playground assets and both
-website navigation links resolve under `/linefx/playground/`. The deployment
-workflow and live Pages URL still require successful GitHub Actions deployment
-evidence before they can be claimed as publicly available.
+website navigation links resolve under `/linefx/playground/`.
+
+## Remote CI and live website
+
+- Pull-request CI: [run 53120552942](https://github.com/whothemyst-byte/linefx/actions/runs/53120552942)
+  passed Linux, macOS, Windows, browser, fuzz, and package-smoke jobs.
+- Post-merge main CI: [run 53120726864](https://github.com/whothemyst-byte/linefx/actions/runs/53120726864)
+  passed the same platform/browser matrix.
+- GitHub Pages deployment:
+  [run 53120726848](https://github.com/whothemyst-byte/linefx/actions/runs/53120726848)
+  passed. The published documentation site is
+  [whothemyst-byte.github.io/linefx](https://whothemyst-byte.github.io/linefx/);
+  its `/playground/` route loaded the 33-example editor and preview. Browser
+  export controls reported PNG and five-second WebM success.
+- The repository homepage points to the live site. GitHub Issues and the
+  LineFX bug template are enabled; the template assigns `@whothemyst-byte`.
+  Private vulnerability reporting, vulnerability alerts, and Dependabot
+  security updates are enabled.
+- The `main` branch requires a pull request, all eight platform/browser/fuzz/
+  package-smoke checks, and resolved conversations. Direct/admin bypass,
+  force-pushes, and branch deletion are disabled; no second-person approval
+  count is required while there is one named maintainer.
 
 ## Remaining release gates
 
-- The GitHub Actions Linux/macOS/Windows and browser CI runs for the proposed
-  changes must pass and be linked here after merge.
 - The npm package `linefx` is not published. The current environment's npm
   session is unauthenticated, and the project name-check records that qualified
   trademark clearance is incomplete. Publication remains blocked until npm
   maintainer authentication and the documented legal clearance gate are
   satisfied.
+- No signed version tag or release record has been created; release artifacts
+  have not been generated or attested for a public version.
 - Deprecation of the already-published `motif-language` package remains a
   separate, unapproved action.
+- Dependabot update pull requests are open for maintainer review; automation
+  does not merge them without review.
