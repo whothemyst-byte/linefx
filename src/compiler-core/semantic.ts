@@ -838,6 +838,13 @@ function checkTimeline(
           report(item, "A video trim must use a non-negative start and a later static end time.",
             'Write trim 1s to 4s with the end greater than the start.', diagnosticCodes.invalidTimeline);
         }
+        if (item.volume) {
+          const volume = literalTime(item.volume);
+          if (volume === undefined || volume < 0 || volume > 1) {
+            report(item.volume, "Clip volume must be a static value from 0 to 1.",
+              "Use a linear gain such as volume 0.5.", diagnosticCodes.invalidTimeline);
+          }
+        }
       } else if (item.kind === "audio") {
         report(item, "Audio tracks can only be declared at the top level.",
           "Move the audio statement outside the scene block.", diagnosticCodes.invalidTimeline);
@@ -947,12 +954,12 @@ function validateMediaSource(
     report(node, `This ${kind} path escapes the project root.`,
       `Use a relative path such as media/${kind === "video" ? "shot.mp4" : "score.wav"}.`, diagnosticCodes.assetEscape);
   }
-  const extensions = kind === "video" ? /\.(?:mp4|mov|m4v|mkv|webm)$/i : /\.(?:wav|mp3|m4a|aac|ogg|flac)$/i;
+  const extensions = kind === "video" ? /\.(?:mp4|mov|m4v|mkv|webm)$/i : /\.(?:wav|mp3|m4a|aac|ogg|flac|mp4)$/i;
   if (!extensions.test(source)) {
     report(node, `This ${kind} file extension isn't supported.`,
       kind === "video"
         ? "Use a local MP4, MOV, M4V, MKV, or WebM file."
-        : "Use a local WAV, MP3, M4A, AAC, OGG, or FLAC file.",
+        : "Use a local WAV, MP3, M4A, AAC, OGG, FLAC, or MP4 file.",
       diagnosticCodes.invalidMedia);
   }
 }

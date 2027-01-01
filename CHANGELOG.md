@@ -14,6 +14,19 @@
 - No package was published, no npm package was deprecated, and the GitHub
   repository was not renamed.
 
+## 1.0.2 - prepared 2027-01-01
+
+- Keep clip audio by default with clip `volume` and `mute` controls; accept MP4
+  audio sources.
+- Discover Chrome/Chromium on macOS and Linux and support `LINEFX_CHROME`.
+- Bound Chrome/FFmpeg subprocesses and print export progress.
+- Render and verify actual PNG and MP4 files in the Linux/macOS/Windows CI
+  matrix; the render check fails if browser, FFmpeg, or H.264 support is absent.
+- Exclude internal planning, audit, and launch reports from the npm package.
+- Drafted a `.motif` language deprecation notice; no notice was issued.
+- Not published. Publication and any deprecation action require explicit
+  approval.
+
 ## 0.1-alpha release preparation - 2026-12-30
 
 - Defined alpha exit criteria for the core language, CLI check/build,

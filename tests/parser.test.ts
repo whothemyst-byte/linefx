@@ -32,7 +32,7 @@ describe("parse", () => {
       "canvas preset landscape",
       "duration 6s",
       "scene opening for 3s",
-      '  clip shot from "media/shot.mp4" trim 1s to 4s',
+      '  clip shot from "media/shot.mp4" trim 1s to 4s volume 0.6',
       '  text caption "Hello" at bottom center size 32 from 500ms to 2500ms',
       "end",
       'audio score from "media/score.wav" at 0s volume 0.3 trim 1s to 3s',
@@ -49,7 +49,8 @@ describe("parse", () => {
         duration: { kind: "time", value: 3000 },
         body: [
           { kind: "clip", name: "shot", source: "media/shot.mp4",
-            trimStart: { kind: "time", value: 1000 }, trimEnd: { kind: "time", value: 4000 } },
+            trimStart: { kind: "time", value: 1000 }, trimEnd: { kind: "time", value: 4000 },
+            volume: { kind: "literal", value: 0.6 } },
           { kind: "text", name: "caption", from: { kind: "time", value: 500 },
             to: { kind: "time", value: 2500 } },
         ],

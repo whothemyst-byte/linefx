@@ -60,7 +60,8 @@ text          = "text", [name], string, [layout-clause], "at", position,
                 ["from", expression, "to", expression] ;
 duration      = "duration", expression ;
 scene         = "scene", name, "for", expression, block, "end" ;
-clip          = "clip", name, "from", string, "trim", expression, "to", expression ;
+clip          = "clip", name, "from", string, "trim", expression, "to", expression,
+                ["volume", expression], ["mute"] ;
 audio         = "audio", name, "from", string, "at", expression, "volume",
                 expression, ["trim", expression, "to", expression] ;
 transition    = "transition", name, "to", name, "fade", "over", expression ;
@@ -240,9 +241,10 @@ shape name without sharing target identity.
 
 Projects may add one positive `duration`, ordered `scene` blocks, and local
 video `clip` statements inside scenes. Clip trims use source-media times;
-clips play sequentially, are muted, and fill the canvas with a centered
-aspect-preserving cover crop. Short scenes trim the clip sequence; unused
-scene time holds the last frame. A `transition` fades adjacent scenes by
+clips play sequentially and fill the canvas with a centered aspect-preserving
+cover crop. Clip audio is included by default; optional `volume` sets its
+linear gain from 0 to 1, and `mute` disables it. Short scenes trim the clip
+sequence; unused scene time holds the last frame. A `transition` fades adjacent scenes by
 overlapping them. The output duration must contain the complete scene
 timeline; extra time holds the final frame.
 A `background` inside a scene is scoped to that scene and follows its fades;
@@ -250,8 +252,8 @@ transparent video compositing omits scene backgrounds so the source clip
 remains visible beneath the scene's artwork.
 
 Top-level `audio` tracks use a timeline start, a linear volume from 0 to 1,
-and an optional source trim. Tracks mix additively; video-clip audio is
-ignored. Timed text remains ordinary text: `from` and `to` are absolute
+and an optional source trim. WAV, MP3, M4A, AAC, OGG, FLAC, and MP4 files are
+accepted as audio sources. All tracks mix additively. Timed text remains ordinary text: `from` and `to` are absolute
 composition times, must be static time values, and the end must be later than
 the start. Video and audio sources must be local project-root-relative files.
 The CLI checks real paths remain inside the project root and reports missing
@@ -266,7 +268,7 @@ frame rate 30
 duration 5s
 
 scene opening for 3s
-  clip shot from "media/shot.mp4" trim 1s to 4s
+  clip shot from "media/shot.mp4" trim 1s to 4s volume 0.5
   text caption "A clear first line." at bottom center size 32 color ivory from 500ms to 2500ms
 end
 
@@ -280,6 +282,8 @@ transition opening to endcard fade over 500ms
 
 The sample requires local files at `media/shot.mp4` and `media/score.wav`;
 it can be parsed and checked without them, but exporting needs them.
+Clip audio is enabled by default; append `mute` to a clip statement to silence
+that source.
 
 An explicit export list makes names available to relative `.lfx` imports:
 
