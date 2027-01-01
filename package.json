@@ -4,6 +4,14 @@
   "publishConfig": {
     "access": "public"
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/whothemyst-byte/motif.git"
+  },
+  "homepage": "https://github.com/whothemyst-byte/motif#readme",
+  "bugs": {
+    "url": "https://github.com/whothemyst-byte/motif/issues"
+  },
   "files": [
     "dist-cli",
     "src",

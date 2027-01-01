@@ -50,7 +50,7 @@ officially represents the community in public spaces.
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the project maintainers through a private GitHub security advisory
-at https://github.com/whothemyst-byte/Quan-Voice/security/advisories/new.
+at https://github.com/whothemyst-byte/motif/security/advisories/new.
 All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the

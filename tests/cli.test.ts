@@ -16,6 +16,27 @@ import {
 } from "../src/cli/export.js";
 
 describe("standalone HTML output", () => {
+  it("publishes repository metadata for issue and security reporting", () => {
+    const packageJson = JSON.parse(readFileSync(path.join(process.cwd(), "package.json"), "utf8")) as {
+      repository?: { type?: string; url?: string };
+      homepage?: string;
+      bugs?: { url?: string };
+    };
+    expect(packageJson.repository).toEqual({
+      type: "git",
+      url: "git+https://github.com/whothemyst-byte/motif.git",
+    });
+    expect(packageJson.homepage).toBe("https://github.com/whothemyst-byte/motif#readme");
+    expect(packageJson.bugs).toEqual({
+      url: "https://github.com/whothemyst-byte/motif/issues",
+    });
+
+    expect(readFileSync("SECURITY.md", "utf8"))
+      .toContain("https://github.com/whothemyst-byte/motif/security/advisories/new");
+    expect(readFileSync(".github/ISSUE_TEMPLATE/config.yml", "utf8"))
+      .toContain("https://github.com/whothemyst-byte/motif/security/advisories/new");
+  });
+
   it("embeds the generated renderer without external assets", () => {
     const { javascript } = compile("canvas 200 200\ncircle mark at center size 40");
     const html = standaloneHtml("Study", javascript);
