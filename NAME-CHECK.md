@@ -140,10 +140,9 @@ availability could not be confirmed reliably.
 
 ## Decision
 
-**Keep Motif.**
-
+**LineFX is the selected product and repository name.** The GitHub repository
+is `whothemyst-byte/linefx`; the planned npm package and CLI name is `linefx`.
 Trademark clearance remains incomplete. The official USPTO interactive search
 application or qualified trademark counsel is required before making a
-definitive federal trademark clearance determination. This decision preserves
-the current product name for open-source readiness; it does not clear "Motif"
-for trademark use.
+definitive federal trademark clearance determination. This report does not
+clear "LineFX" for trademark use.

@@ -168,7 +168,8 @@ See [`SPEC.md`](SPEC.md) for grammar and examples.
 - [`SECURITY.md`](SECURITY.md) — vulnerability reporting
 - [`CHANGELOG.md`](CHANGELOG.md) — release history
 
-The static documentation website source is in [`website/`](website/).
+The [LineFX documentation website](https://whothemyst-byte.github.io/linefx/)
+and [`website/`](website/) source are published through GitHub Pages.
 
 ```sh
 npm run build:website

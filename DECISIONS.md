@@ -513,3 +513,7 @@
   release workflow, and GitHub build-provenance attestations. Version approval
   and artifact evidence belong in the release record. Publishing and npm
   deprecation remain separate explicit approvals.
+- Publish the static documentation site at the repository GitHub Pages URL and
+  the playground beneath its `/playground/` path. Vite's `BASE_URL` keeps the
+  website's playground links correct for both local root hosting and the
+  repository's `/linefx/` Pages path.

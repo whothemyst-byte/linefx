@@ -8,7 +8,7 @@ const pages: Array<{ id: Page; label: string }> = [
   { id: "cookbook", label: "Cookbook" },
 ];
 const content: Record<Page, string> = {
-  home: `<section class="hero"><p class="kicker">A LANGUAGE FOR MOVING SHAPES</p><h1>Write motion.<br><em>See it move.</em></h1><p class="lede">LineFX is a readable, deterministic language for posters, motion graphics, transparent video elements, and generative design.</p><div class="hero-actions"><a href="#install">Install LineFX</a><a href="/playground/">Open playground</a></div></section><section class="feature-grid"><article><b>01</b><h2>Readable</h2><p>Plain-English keywords and newline statements.</p></article><article><b>02</b><h2>Deterministic</h2><p>Seeded random/noise and requested-time rendering.</p></article><article><b>03</b><h2>Portable</h2><p>Browser playground, Node CLI, and standalone HTML.</p></article><article><b>04</b><h2>Designed for output</h2><p>Size presets, layout regions, local fonts, and alpha export.</p></article></section>`,
+  home: `<section class="hero"><p class="kicker">A LANGUAGE FOR MOVING SHAPES</p><h1>Write motion.<br><em>See it move.</em></h1><p class="lede">LineFX is a readable, deterministic language for posters, motion graphics, transparent video elements, and generative design.</p><div class="hero-actions"><a href="#install">Install LineFX</a><a href="${import.meta.env.BASE_URL}playground/">Open playground</a></div></section><section class="feature-grid"><article><b>01</b><h2>Readable</h2><p>Plain-English keywords and newline statements.</p></article><article><b>02</b><h2>Deterministic</h2><p>Seeded random/noise and requested-time rendering.</p></article><article><b>03</b><h2>Portable</h2><p>Browser playground, Node CLI, and standalone HTML.</p></article><article><b>04</b><h2>Designed for output</h2><p>Size presets, layout regions, local fonts, and alpha export.</p></article></section>`,
   install: `<section><p class="kicker">GET STARTED</p><h1>Install</h1><h2>Fresh clone</h2><pre><code>npm install
 npm run dev</code></pre><p>Open the local URL printed by Vite.</p><h2>CLI</h2><pre><code>npm run build
 npm link
@@ -43,7 +43,7 @@ function pageFromHash(): Page {
 }
 function render(): void {
   const page = pageFromHash();
-  app.innerHTML = `<header><a class="brand" href="#home">linefx<span>.</span></a><nav>${pages.map((item) => `<a href="#${item.id}" class="${item.id === page ? "active" : ""}">${item.label}</a>`).join("")}<a href="/playground/">Playground</a></nav></header><main>${content[page]}</main><footer><span>MADE OF SHAPES & TIME</span><span>LineFX 1.0</span></footer>`;
+  app.innerHTML = `<header><a class="brand" href="#home">linefx<span>.</span></a><nav>${pages.map((item) => `<a href="#${item.id}" class="${item.id === page ? "active" : ""}">${item.label}</a>`).join("")}<a href="${import.meta.env.BASE_URL}playground/">Playground</a></nav></header><main>${content[page]}</main><footer><span>MADE OF SHAPES & TIME</span><span>LineFX 1.0</span></footer>`;
 }
 window.addEventListener("hashchange", render);
 render();
