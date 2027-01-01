@@ -35,6 +35,14 @@ maintainer vote.
 - Do not post suspected vulnerabilities in public issues. Use the private
   reporting process in `SECURITY.md`.
 
+## Main branch protection
+
+The `main` branch requires pull requests and passing platform, browser, fuzz,
+and package-smoke CI checks. Direct pushes, force pushes, deletions, and
+administrator bypass are disabled. Since the project currently has one named
+maintainer, a separate approval-count requirement is not enabled; the
+maintainer reviews and merges pull requests after checks pass.
+
 ## Contributions
 
 All changes enter through pull requests. Maintainers may request changes,
