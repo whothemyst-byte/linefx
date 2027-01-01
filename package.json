@@ -55,6 +55,7 @@
     "build:website": "vite build --config website/vite.config.ts",
     "build:core": "tsc --noEmit -p tsconfig.core.json",
     "build:cli": "tsc -p tsconfig.cli.json",
+    "package-smoke": "node tools/package-smoke.mjs",
     "linefx": "node dist-cli/tools/cli.js",
     "motif": "node dist-cli/tools/cli.js",
     "dev": "vite",

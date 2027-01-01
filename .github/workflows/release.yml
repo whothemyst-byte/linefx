@@ -19,9 +19,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run licenses
       - run: npm test
       - run: npm run build
       - run: npm run build:website
+      - run: npm run package-smoke
       - uses: actions/upload-artifact@v4
         with:
           name: linefx-${{ matrix.os }}

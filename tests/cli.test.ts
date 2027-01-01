@@ -37,6 +37,23 @@ describe("standalone HTML output", () => {
       .toContain("https://github.com/whothemyst-byte/linefx/security/advisories/new");
   });
 
+  it("defines cross-platform CI and release package smoke coverage", () => {
+    const ci = readFileSync(".github/workflows/ci.yml", "utf8");
+    expect(ci).toContain("ubuntu-latest");
+    expect(ci).toContain("macos-latest");
+    expect(ci).toContain("windows-latest");
+    expect(ci).toContain("npm run licenses");
+    expect(ci).toContain("npm test");
+    expect(ci).toContain("npm run build");
+    expect(ci).toContain("npm run package-smoke");
+
+    const release = readFileSync(".github/workflows/release.yml", "utf8");
+    expect(release).toContain("ubuntu-latest");
+    expect(release).toContain("macos-latest");
+    expect(release).toContain("windows-latest");
+    expect(release).toContain("npm run package-smoke");
+  });
+
   it("embeds the generated renderer without external assets", () => {
     const { javascript } = compile("canvas 200 200\ncircle mark at center size 40");
     const html = standaloneHtml("Study", javascript);
