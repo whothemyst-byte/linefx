@@ -5,6 +5,8 @@ export interface TimedClip {
   source: string;
   trimStart: number;
   trimEnd: number;
+  volume: number;
+  muted: boolean;
 }
 
 export interface TimedScene {
@@ -69,6 +71,8 @@ export function buildTimeline(program: Program): MediaTimeline | undefined {
           source: clip.source,
           trimStart: timeValue(clip.trimStart),
           trimEnd: timeValue(clip.trimEnd),
+          volume: clip.volume ? timeValue(clip.volume) : 1,
+          muted: clip.muted ?? false,
         })),
     };
   });

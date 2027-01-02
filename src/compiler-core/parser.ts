@@ -462,7 +462,12 @@ export class Parser {
     const trimStart = this.expression();
     this.requireWord("to");
     const trimEnd = this.expression();
-    return { kind: "clip", ...this.location(start), name, source: source.value as string, trimStart, trimEnd };
+    const volume = this.matchWord("volume") ? this.expression() : undefined;
+    const muted = this.matchWord("mute");
+    return {
+      kind: "clip", ...this.location(start), name, source: source.value as string,
+      trimStart, trimEnd, ...(volume ? { volume } : {}), ...(muted ? { muted: true } : {}),
+    };
   }
 
   private parseAudio(start: Token): AudioStatement {

@@ -111,6 +111,8 @@ export interface ClipStatement extends BaseStatement {
   source: string;
   trimStart: Expression;
   trimEnd: Expression;
+  volume?: Expression;
+  muted?: boolean;
 }
 
 export interface AudioStatement extends BaseStatement {

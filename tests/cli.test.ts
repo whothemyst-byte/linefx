@@ -12,6 +12,7 @@ import {
   exportFrameCount,
   exportFrameTime,
   exportLineFX,
+  findBrowser,
   probeFfmpegEncoders,
 } from "../src/cli/export.js";
 
@@ -46,6 +47,7 @@ describe("standalone HTML output", () => {
     expect(ci).toContain("npm test");
     expect(ci).toContain("npm run build");
     expect(ci).toContain("npm run package-smoke");
+    expect(ci).toContain("npm run render-smoke");
 
     const release = readFileSync(".github/workflows/release.yml", "utf8");
     expect(release).toContain("ubuntu-latest");
@@ -346,6 +348,21 @@ describe("standalone HTML output", () => {
     expect(await runCli(["export", "--check-tools", "--format", "html"])).toBe(0);
     expect(await runCli(["export", "--check-tools", "--format", "png"])).toBeTypeOf("number");
   }, 15000);
+
+  it("uses the LINEFX_CHROME executable override", () => {
+    const directory = mkdtempSync(path.join(process.cwd(), ".tmp-linefx-"));
+    const browser = path.join(directory, "custom-browser");
+    const previous = process.env.LINEFX_CHROME;
+    try {
+      writeFileSync(browser, "");
+      process.env.LINEFX_CHROME = browser;
+      expect(findBrowser()).toBe(browser);
+    } finally {
+      if (previous === undefined) delete process.env.LINEFX_CHROME;
+      else process.env.LINEFX_CHROME = previous;
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
 
   it("detects ffmpeg encoder availability", async () => {
     const ffmpeg = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";

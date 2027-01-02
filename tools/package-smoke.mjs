@@ -44,6 +44,28 @@ try {
     throw new Error(`npm pack did not return JSON:\n${packOutput}`);
   }
   const packedJson = JSON.parse(packOutput.slice(jsonStart, jsonEnd + 1));
+  const internalReports = [
+    "AUDIT.md",
+    "BENCHMARKS.md",
+    "DEMO-VIDEO-SCRIPT.md",
+    "LAUNCH-POSTS.md",
+    "MOTIF-DEPRECATION-DRAFT.md",
+    "NAME-CHECK.md",
+    "PHASE-1-PROPOSALS.md",
+    "PHASE-5-AUDIT.md",
+    "PUBLIC-QUALITY-EVIDENCE.md",
+    "RELEASE-PLAN.md",
+    "RELEASE-CHECKLIST.md",
+    "RENAME-PLAN.md",
+    "SECRET-SCAN.md",
+  ];
+  const packedFiles = packedJson[0].files.map(({ path: file }) => file);
+  const includedInternalReports = packedFiles.filter((file) =>
+    file.startsWith("RELEASE-NOTES/") ||
+    internalReports.some((report) => file === report || file.endsWith(`/${report}`)));
+  if (includedInternalReports.length) {
+    throw new Error(`Internal reports were included in the npm package: ${includedInternalReports.join(", ")}`);
+  }
   const tarball = path.join(packed, packedJson[0].filename);
 
   runNpm(["init", "-y"], install);

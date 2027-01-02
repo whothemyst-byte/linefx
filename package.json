@@ -1,6 +1,6 @@
 {
   "name": "linefx",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "publishConfig": {
     "access": "public"
   },
@@ -24,18 +24,7 @@
     "ERROR-CODES.md",
     "CHANGELOG.md",
     "DECISIONS.md",
-    "NAME-CHECK.md",
-    "RENAME-PLAN.md",
     "DEPENDENCY-LICENSES.md",
-    "SECRET-SCAN.md",
-    "PHASE-1-PROPOSALS.md",
-    "PHASE-5-AUDIT.md",
-    "RELEASE-PLAN.md",
-    "RELEASE-NOTES",
-    "DEMO-VIDEO-SCRIPT.md",
-    "LAUNCH-POSTS.md",
-    "RELEASE-CHECKLIST.md",
-    "PUBLIC-QUALITY-EVIDENCE.md",
     "website"
   ],
   "license": "MIT",
@@ -57,6 +46,7 @@
     "build:core": "tsc --noEmit -p tsconfig.core.json",
     "build:cli": "tsc -p tsconfig.cli.json",
     "package-smoke": "node tools/package-smoke.mjs",
+    "render-smoke": "node scripts/render-smoke.mjs",
     "linefx": "node dist-cli/tools/cli.js",
     "motif": "node dist-cli/tools/cli.js",
     "dev": "vite",

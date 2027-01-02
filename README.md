@@ -94,7 +94,10 @@ linefx export --check-tools --format mp4
 
 `export` supports `png`, `svg`, `gif`, `webm`, `mp4`, and `html`.
 PNG/GIF/WebM/MP4 CLI export uses optional system Chrome/Chromium/Edge and
-ffmpeg executables. Run `linefx export --check-tools` to probe them.
+ffmpeg executables. Chrome is searched on macOS, Linux, and Windows; set
+`LINEFX_CHROME` to select a specific browser executable. Export subprocesses
+have bounded timeouts and report capture/render progress. Run
+`linefx export --check-tools` to probe the installed tools.
 Pass `--transparent` with PNG or WebM to preserve a clear canvas; explicit
 LineFX backgrounds remain opaque. MP4 cannot preserve alpha. Animated exports
 use the program's duration; a program containing `loop forever` needs an
@@ -102,10 +105,14 @@ explicit `--duration`, for example `--duration 5s`.
 
 Video projects use ordered `scene` blocks, trimmed local `clip` sources,
 optional adjacent-scene fades, absolute caption ranges, and top-level `audio`
-tracks. Clips are muted, centered cover-cropped, and concatenated within each
-scene; a scene pads its final frame if it outlasts its clip sequence. Audio
-tracks use linear gain and are mixed additively. Video/audio paths resolve
-beneath the project root, including symlink checks. `build`/standalone HTML
+tracks. Clip audio is kept by default; use `volume 0.5` to lower it or `mute`
+to silence it. Clips are centered cover-cropped and concatenated within each
+scene; a scene pads its final frame if it outlasts its clip sequence. Top-level
+audio tracks use linear gain and are mixed additively with clip audio. WAV,
+MP3, M4A, AAC, OGG, FLAC, and MP4 files can be audio sources. Full animated
+video-timeline exports include clip audio when present and use `ffprobe`
+(normally included with FFmpeg) to detect audio streams. Video/audio paths
+resolve beneath the project root, including symlink checks. `build`/standalone HTML
 and SVG cannot package source video or audio. `linefx snapshot` automatically
 uses PNG for a video timeline and composites the requested source frame; this
 needs Chrome/Chromium/Edge and FFmpeg. Use WebM/MP4 for full video exports.
@@ -160,10 +167,7 @@ See [`SPEC.md`](SPEC.md) for grammar and examples.
 - [`VISION.md`](VISION.md) — proposed unified creative-language direction
 - [`README.md`](README.md) — install and tutorial
 - [`ERROR-CODES.md`](ERROR-CODES.md) — stable diagnostic codes
-- [`BENCHMARKS.md`](BENCHMARKS.md) — performance budgets
 - [`DECISIONS.md`](DECISIONS.md) — technical decisions
-- [`NAME-CHECK.md`](NAME-CHECK.md) — name check and known conflicts
-- [`RENAME-PLAN.md`](RENAME-PLAN.md) — approval-gated repository/package migration
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — contributor workflow
 - [`SECURITY.md`](SECURITY.md) — vulnerability reporting
 - [`CHANGELOG.md`](CHANGELOG.md) — release history

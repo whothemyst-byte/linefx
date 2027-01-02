@@ -20,7 +20,7 @@ Source
 - Fade adjacent scenes with transition <from> to <to> fade over <time>. Audio tracks use audio <name> from "media/score.wav" at <time> volume <0..1> [trim <in> to <out>].
 - Scene backgrounds follow their scene fades; transparent video compositing omits them so source footage remains visible.
 - Text can use absolute visibility bounds: text caption "Words" at bottom center size 32 from 1s to 2s.
-- Video clips are muted, cover-cropped, sequential within scenes, and padded by holding the last frame when needed. Audio tracks mix additively; captions use composition time.
+- Video clips keep audio by default; use the volume option to set gain or mute to silence it. Clips are cover-cropped, sequential within scenes, and padded by holding the last frame when needed. Audio tracks mix additively; captions use composition time.
 - Video/audio paths must exist beneath the project root. Export full timelines as WebM/MP4; HTML and SVG cannot package source video/audio. Video-timeline snapshots use PNG and need Chrome plus FFmpeg.
 - See linefx docs for the compact syntax overview and SPEC.md for the full v1 grammar.
 
