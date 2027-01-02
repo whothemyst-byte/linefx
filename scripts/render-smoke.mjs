@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,7 +28,7 @@ if (!`${encoderCheck.stdout}\n${encoderCheck.stderr}`.match(/\blibx264\b/)) {
 }
 console.log("FFmpeg: libx264 is available.");
 
-const temp = await mkdtemp(path.join(tmpdir(), "linefx-render-smoke-"));
+const temp = realpathSync(await mkdtemp(path.join(tmpdir(), "linefx-render-smoke-")));
 const source = path.join(temp, "render.lfx");
 const png = path.join(temp, "render.png");
 const mp4 = path.join(temp, "render.mp4");
