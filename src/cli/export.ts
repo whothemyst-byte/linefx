@@ -57,6 +57,7 @@ function buildTimelineInputs(
   let inputIndex = 0;
   let videoCount = 0;
   const audioLabels: string[] = [];
+  const clipAudioLabels: string[] = [];
   const hasVideoSource = timeline.scenes.some((scene) => scene.clips.length > 0);
   for (const [sceneIndex, scene] of timeline.scenes.entries()) {
     if (!scene.clips.length) {
@@ -81,8 +82,8 @@ function buildTimelineInputs(
       if (!clip.muted && audibleDuration > 0 &&
           (clipAudioSources === undefined || clipAudioSources.has(clip.source))) {
         const audioLabel = `clipaudio${sceneIndex}_${clipIndex}`;
-        filters.push(`[${inputIndex}:a]atrim=start=${ffmpegSeconds(clip.trimStart)}:end=${ffmpegSeconds(clip.trimStart + audibleDuration)},asetpts=PTS-STARTPTS,volume=${clip.volume},adelay=delays=${Math.round(scene.start + clipOffset)}:all=1[${audioLabel}]`);
-        audioLabels.push(`[${audioLabel}]`);
+        filters.push(`[${inputIndex}:a]atrim=start=${ffmpegSeconds(clip.trimStart)}:end=${ffmpegSeconds(clip.trimStart + audibleDuration)},asetpts=PTS-STARTPTS,volume=${clip.volume},adelay=delays=${Math.round(scene.start + clipOffset)}:all=1,apad=pad_dur=${ffmpegSeconds(timeline.duration)},atrim=duration=${ffmpegSeconds(timeline.duration)}[${audioLabel}]`);
+        clipAudioLabels.push(`[${audioLabel}]`);
       }
       clipOffset += duration;
       inputIndex += 1;
@@ -131,15 +132,16 @@ function buildTimelineInputs(
     const trimStart = track.trimStart ?? 0;
     const trimEnd = Math.min(track.trimEnd ?? trimStart + timeline.duration,
       trimStart + Math.max(0, timeline.duration - track.at));
-    filters.push(`[${input}:a]atrim=start=${ffmpegSeconds(trimStart)}:end=${ffmpegSeconds(trimEnd)},asetpts=PTS-STARTPTS,volume=${track.volume},adelay=delays=${audioDelays[index]}:all=1[audio${index}]`);
+    filters.push(`[${input}:a]atrim=start=${ffmpegSeconds(trimStart)}:end=${ffmpegSeconds(trimEnd)},asetpts=PTS-STARTPTS,volume=${track.volume},adelay=delays=${audioDelays[index]}:all=1,apad=pad_dur=${ffmpegSeconds(timeline.duration)},atrim=duration=${ffmpegSeconds(timeline.duration)}[audio${index}]`);
     audioLabels.push(`[audio${index}]`);
   }
-  if (audioLabels.length === 1) {
-    filters.push(`${audioLabels[0]}atrim=duration=${ffmpegSeconds(timeline.duration)},asetpts=PTS-STARTPTS[mixedaudio]`);
-  } else if (audioLabels.length > 1) {
-    filters.push(`${audioLabels.join("")}amix=inputs=${audioLabels.length}:duration=longest:normalize=0,atrim=duration=${ffmpegSeconds(timeline.duration)},asetpts=PTS-STARTPTS[mixedaudio]`);
+  const mixLabels = [...audioLabels, ...clipAudioLabels];
+  if (mixLabels.length === 1) {
+    filters.push(`${mixLabels[0]}atrim=duration=${ffmpegSeconds(timeline.duration)},asetpts=PTS-STARTPTS[mixedaudio]`);
+  } else if (mixLabels.length > 1) {
+    filters.push(`${mixLabels.join("")}amix=inputs=${mixLabels.length}:duration=longest:normalize=0,atrim=duration=${ffmpegSeconds(timeline.duration)},asetpts=PTS-STARTPTS[mixedaudio]`);
   }
-  return { args, filters, videoCount, audioIndices, audioLabels };
+  return { args, filters, videoCount, audioIndices, audioLabels: mixLabels };
 }
 
 export function timelineFilterGraph(

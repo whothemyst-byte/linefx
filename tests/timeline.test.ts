@@ -59,10 +59,12 @@ describe("media timeline", () => {
       expect(graph.filterComplex).toContain("scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080");
       expect(graph.filterComplex).toContain("xfade=transition=fade:duration=0.5:offset=2.5");
       expect(graph.filterComplex).toContain("adelay=delays=500:all=1");
-      expect(graph.filterComplex).toContain("[0:a]atrim=start=1:end=3,asetpts=PTS-STARTPTS,volume=0.5,adelay=delays=0:all=1[clipaudio0_0]");
+      expect(graph.filterComplex).toContain("[0:a]atrim=start=1:end=3,asetpts=PTS-STARTPTS,volume=0.5,adelay=delays=0:all=1,apad=pad_dur=5,atrim=duration=5[clipaudio0_0]");
       expect(graph.filterComplex).not.toContain("clipaudio1_0");
       expect(graph.filterComplex).toContain("[basevideo][4:v]overlay=shortest=1:eof_action=pass:format=auto[composite]");
       expect(graph.filterComplex).toContain("amix=inputs=3:duration=longest:normalize=0");
+      expect(graph.filterComplex).toContain("[audio0][audio1][clipaudio0_0]amix=inputs=3:duration=longest:normalize=0");
+      expect(graph.filterComplex).toContain("[2:a]atrim=start=1:end=3,asetpts=PTS-STARTPTS,volume=0.7,adelay=delays=500:all=1,apad=pad_dur=5,atrim=duration=5[audio0]");
       expect(graph.videoCount).toBe(2);
       expect(graph.audioIndices).toEqual([2, 3]);
     } finally {
